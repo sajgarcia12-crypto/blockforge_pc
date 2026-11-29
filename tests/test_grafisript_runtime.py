@@ -25,6 +25,18 @@ class RuntimeTests(unittest.TestCase):
  def test_2d_object_movement_sprite_scene(self):
   code='Crear jugador Heroe\nMover Heroe a 12, 34\nCambiar sprite de Heroe a "hero.png"\nMostrar posición de Heroe\nCambiar escena a "Nivel2"'
   rt=Runtime();self.assertEqual(rt.run(code),'Heroe: (12, 34)');self.assertEqual(rt.objects["Heroe"]["sprite"],"hero.png");self.assertEqual(rt.scene,"Nivel2")
+ def test_scene_objects_are_available_to_script(self):
+  scene=[{"name":"Heroe","x":4,"y":8,"size":32,"color":"#ff0000"}]
+  rt=Runtime(scene_objects=scene)
+  rt.run('Mover Heroe a 20, 30')
+  self.assertEqual(rt.objects["Heroe"]["x"],20)
+  self.assertEqual(rt.objects["Heroe"]["y"],30)
+  self.assertEqual(rt.objects["Heroe"]["size"],32)
+ def test_created_objects_are_exposed(self):
+  rt=Runtime()
+  rt.run('Crear jugador Heroe\nMover Heroe a 12, 34')
+  self.assertEqual(rt.objects["Heroe"]["x"],12)
+  self.assertEqual(rt.objects["Heroe"]["y"],34)
  def test_unknown_command(self):
   with self.assertRaises(GrafisriptError):Runtime().run('OrdenInventada')
 if __name__=='__main__':unittest.main()
