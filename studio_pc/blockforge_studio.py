@@ -329,7 +329,7 @@ class Studio(tk.Tk):
         win=tk.Toplevel(self);win.title("BlockForge · Prueba y diagnóstico");win.geometry("1100x720");win.minsize(640,420);win.configure(bg=BG)
         bar=tk.Frame(win,bg="#10141c");bar.pack(fill="x")
         tk.Label(bar,text="MODO PRUEBA · WASD/flechas · ESPACIO saltar · ESC cerrar",bg="#10141c",fg=TEXT).pack(side="left",padx=8)
-        tk.Button(bar,text="Pantalla completa",command=lambda:win.attributes("-fullscreen",not bool(win.attributes("-fullscreen"))),bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=5)
+        tk.Button(bar,text="Pantalla completa",command=lambda:toggle_preview_fullscreen(),bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=5)
         tk.Button(bar,text="↻ Reiniciar",command=lambda:reset(),bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=5)
         tk.Button(bar,text="■ Detener",command=win.destroy,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=5)
         body=tk.Frame(win,bg=BG);body.pack(fill="both",expand=True)
@@ -418,6 +418,9 @@ class Studio(tk.Tk):
             lines+=issues if issues else ["Sin avisos estructurales detectados."]
             lines+=["","Contactos:"]+[f"• {objects[a].get(chr(110)+chr(97)+chr(109)+chr(101),chr(79)+chr(98)+chr(106)+chr(101)+chr(116)+chr(111))} ↔ {objects[b].get(chr(110)+chr(97)+chr(109)+chr(101),chr(79)+chr(98)+chr(106)+chr(101)+chr(116)+chr(111))}" for a,b in sorted(collision_pairs)]
             report.delete("1.0","end");report.insert("1.0","\n".join(lines))
+        def toggle_preview_fullscreen():
+            is_full=str(win.attributes("-fullscreen")).lower() in ("1","true")
+            win.attributes("-fullscreen",not is_full)
         def key_down(e):
             nonlocal transition_overlay,objects,originals,player_index,velocities,camera_cfg,camera_zoom,camera_x,camera_y
             key=e.keysym.lower()
@@ -451,7 +454,7 @@ class Studio(tk.Tk):
             nonlocal camera_zoom
             camera_zoom=max(.5,min(2.5,camera_zoom*(1.1 if e.delta>0 else 1/1.1)));draw()
         canvas.bind("<MouseWheel>",zoom_camera)
-        win.bind("<KeyPress>",key_down);win.bind("<KeyRelease>",key_up);win.bind("<Escape>",lambda e:win.attributes("-fullscreen",False) if bool(win.attributes("-fullscreen")) else win.destroy());win.focus_force()
+        win.bind("<KeyPress>",key_down);win.bind("<KeyRelease>",key_up);win.bind("<Escape>",lambda e:win.attributes("-fullscreen",False) if str(win.attributes("-fullscreen")).lower() in ("1","true") else win.destroy());win.focus_force()
         def tick():
             nonlocal velocities,last,collision_pairs,issues,frame_count,fps_value,fps_epoch,camera_x,camera_y
             if not win.winfo_exists():return
@@ -1228,7 +1231,7 @@ class Studio(tk.Tk):
             self.code_dock_visible=True
             self.set_status("Panel Grafisript visible · arrastra la separación para cambiar su altura")
     def toggle_fullscreen(self):
-        current=bool(self.attributes("-fullscreen"))
+        current=str(self.attributes("-fullscreen")).lower() in ("1","true")
         self.attributes("-fullscreen",not current)
         self.set_status("Pantalla completa activada" if not current else "Pantalla completa desactivada")
         self.bind("<Escape>",lambda e:self.attributes("-fullscreen",False))
