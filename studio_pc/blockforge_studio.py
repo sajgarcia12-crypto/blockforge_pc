@@ -159,7 +159,7 @@ class Studio(tk.Tk):
         pal=tk.Frame(tools,bg=PANEL);pal.pack(padx=8,pady=4)
         for i,col in enumerate(colors):tk.Button(pal,bg=col,width=2,command=lambda c=col:self.choose_color(c)).grid(row=i//4,column=i%4,padx=2,pady=2)
         tk.Button(tools,text="Elegir color",command=self.pick_color,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
-        tk.Button(tools,text="🖌 Pintar",command=lambda:self.set_mode("pintar"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
+        tk.Button(tools,text="🖌 Pintar",command=lambda:self.set_mode("pintar"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5);tk.Button(tools,text="╱ Línea",command=lambda:self.set_mode("linea"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5);tk.Button(tools,text="□ Rectángulo",command=lambda:self.set_mode("rectangulo"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="⌫ Borrador",command=lambda:self.set_mode("borrar"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="Importar imagen",command=self.import_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="▶ Reproducir animación",command=self.toggle_animation,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
