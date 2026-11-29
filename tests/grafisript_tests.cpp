@@ -51,5 +51,5 @@ Camara seguir Jugador
  fisica.activar_solido("Piso");
  for(int i=0;i<60;++i)fisica.paso(1.0/60.0);
  assert(fisica.buscar("Jugador")->posicion.y==10);
- assert(fisica.buscar("Jugador")->velocidad.y==0);
+ assert(fisica.buscar("Jugador")->velocidad.y==0);\n assert(fisica.buscar("Jugador")->suelo);\n blockforge::dosd::Mundo mejoras;\n mejoras.crear("Actor");mejoras.activar_fisica("Actor");mejoras.aceleracion("Actor",100,0);mejoras.friccion("Actor",10);\n mejoras.paso(0.05);\n assert(mejoras.buscar("Actor")->posicion.x>0);\n mejoras.visible("Actor",false);assert(!mejoras.buscar("Actor")->visible);\n Runtime conectado("test-project");\n conectado.ejecutar(R"(\nCrear objeto Actor\nFisica Actor = Verdadero\nAceleracion Actor = 100, 0\nFriccion Actor = 5\nActualizar fisica = 0.05\nVisible Actor = Falso\n)");\n assert(conectado.mundo_2d().buscar("Actor")->posicion.x>0);\n assert(!conectado.mundo_2d().buscar("Actor")->visible);
 }
