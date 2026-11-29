@@ -291,11 +291,14 @@ class Studio(tk.Tk):
         path=filedialog.askopenfilename(title="Importar sprite",filetypes=[("Imágenes","*.png *.gif *.bmp *.jpg *.jpeg"),("Todos","*.*")])
         if not path:return
         try:
-            im=Image.open(path).convert("RGBA").resize((32,32),Image.Resampling.NEAREST);self.frames=[self.blank_frame()]
-            for y in range(32):
-                for x in range(32):
-                    r,g,b,a=im.getpixel((x,y));self.frames[0][y][x]=f"#{r:02x}{g:02x}{b:02x}" if a else "#00000000"
-            self.frame_index=0;self.refresh_frames();self.draw_sprite();self.add_asset(path,"sprite")
+            source=Image.open(path);loaded=[]
+            for fi in range(getattr(source,"n_frames",1)):
+                source.seek(fi);im=source.convert("RGBA").resize((32,32),Image.Resampling.NEAREST);frame=self.blank_frame()
+                for y in range(32):
+                    for x in range(32):
+                        rr,gg,bb,aa=im.getpixel((x,y));frame[y][x]=f"#{rr:02x}{gg:02x}{bb:02x}" if aa else "#00000000"
+                loaded.append(frame)
+            self.frames=loaded or [self.blank_frame()];self.frame_index=0;self.sprite_animations[self.current_animation]=self.frames;self.refresh_frames();self.draw_sprite();self.add_asset(path,"sprite")
         except Exception as ex:messagebox.showerror("Importación fallida",str(ex))
     def export_sprite(self):
         if Image is None:messagebox.showerror("Falta Pillow","Instala Pillow para exportar PNG.");return
