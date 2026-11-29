@@ -1069,9 +1069,19 @@ class Studio(tk.Tk):
         self.set_status("Proyecto abierto: "+str(self.project))
         self.scene_objects=[];self.selected_object=None;self.assets=[];self.asset_tree.delete(*self.asset_tree.get_children())
         p=self.project/"Proyecto.blockforge.json"
-        if p.exists():
+        recovery=self.project/".blockforge_recovery.json"
+        source=p
+        if recovery.exists():
             try:
-                data=json.loads(p.read_text(encoding="utf-8"))
+                recovery_is_newer=not p.exists() or recovery.stat().st_mtime>p.stat().st_mtime
+                if recovery_is_newer and messagebox.askyesno("Recuperación de proyecto","Se encontró un autoguardado de recuperación más reciente. ¿Quieres recuperar ese estado?",parent=self):
+                    source=recovery
+                    self.set_status("Recuperando checkpoint automático…")
+            except OSError:
+                pass
+        if source.exists():
+            try:
+                data=json.loads(source.read_text(encoding="utf-8"))
                 self.scripts=data.get("scripts",{"Principal":data.get("grafisript",START_CODE)}) or {"Principal":START_CODE}
                 self.current_script=data.get("current_script",next(iter(self.scripts)))
                 if self.current_script not in self.scripts:self.current_script=next(iter(self.scripts))
