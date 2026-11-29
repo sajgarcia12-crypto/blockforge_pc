@@ -1,0 +1,53 @@
+name: Construir BlockForge Studio para Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/editor-ui-reference
+    paths:
+      - "studio_pc/**"
+      - "requirements.txt"
+      - "tools/**"
+      - ".github/workflows/crear-exe-windows.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  construir:
+    runs-on: windows-latest
+    steps:
+      - name: Descargar el proyecto
+        uses: actions/checkout@v4
+
+      - name: Preparar Python de construcción
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Comprobar sintaxis y pruebas
+        run: |
+          python -m compileall -q studio_pc
+          python -m unittest discover -s tests -v
+
+      - name: Crear icono de BlockForge
+        run: python tools/crear_icono.py
+
+      - name: Construir ejecutable independiente
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --name BlockForge-Studio --icon assets/blockforge.ico --collect-all PIL --add-data "studio_pc/recursos_predeterminados;recursos_predeterminados" studio_pc/blockforge_studio.py
+
+      - name: Publicar ejecutable
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlockForge-Studio-Windows
+          path: dist/BlockForge-Studio.exe
+          if-no-files-found: error
+          retention-days: 30
