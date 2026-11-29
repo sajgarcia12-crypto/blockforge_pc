@@ -5,6 +5,13 @@ OPS={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:ope
  ast.Eq:operator.eq,ast.NotEq:operator.ne,ast.Lt:operator.lt,ast.LtE:operator.le,ast.Gt:operator.gt,ast.GtE:operator.ge,ast.And:lambda a,b:a and b,ast.Or:lambda a,b:a or b}
 class GrafisriptError(Exception): pass
 def eval_expr(text,variables):
+    text=text.strip()
+    if text.startswith('"') and text.endswith('"'):
+        raw=text[1:-1]
+        return re.sub(r'\{([A-Za-z_][\w]*)\}',lambda m:str(variables.get(m.group(1),m.group(0))),raw)
+    text=re.sub(r'\b y \b',' and ',text)
+    text=re.sub(r'\b o \b',' or ',text)
+    text=re.sub(r'\b no \b',' not ',text)
     text=re.sub(r'\{([A-Za-z_][\w]*)\}',r'\1',text)
     try: node=ast.parse(text,mode="eval").body
     except Exception: return text.strip().strip('"').strip("'")
