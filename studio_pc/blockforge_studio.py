@@ -116,10 +116,11 @@ class Studio(tk.Tk):
         c.create_text(16,12,text="VISTA DE ESCENA",anchor="nw",fill=MUTED,font=("Segoe UI",9))
         c.create_text(16,h-18,text="Cuadrícula 32 px · escena de ejemplo",anchor="w",fill=MUTED,font=("Segoe UI",9))
     def add_liquid(self):
-        self.scene_list.insert("end","Capa de "+self.liquid_type.get());self.set_status("Capa líquida visual añadida · simulación pendiente");self.draw_scene()
+        self.set_status("Capa líquida creada como marcador · simulación no implementada");self.draw_scene()
     def add_scene_object(self):
         name=simpledialog.askstring("Nuevo objeto","Nombre del objeto:")
-        if name:self.scene_list.insert("end",name);self.set_status("Objeto agregado: "+name)
+        if name:
+            self.inspector_name.set(name);self.set_status("Objeto agregado al inspector: "+name+" · aún no se guarda como objeto de escena")
     def build_sprite(self):
         outer=tk.Frame(self.sprite_tab,bg=BG);outer.pack(fill="both",expand=True)
         tools=tk.Frame(outer,bg=PANEL,width=200);tools.pack(side="left",fill="y")
