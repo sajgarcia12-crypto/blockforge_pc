@@ -1133,6 +1133,13 @@ class Studio(tk.Tk):
         self.set_status("Terminal "+("oculta" if not self.terminal_frame.winfo_manager() else "visible"))
 
     def insert_code(self,s):self.code.insert("insert",s+"\n")
+    def clear_script_output(self):
+        if not hasattr(self,"output"):return
+        self.output.configure(state="normal")
+        self.output.delete("1.0","end")
+        self.output.insert("1.0","Terminal limpia. Ejecuta un script para ver sus resultados.\n")
+        self.output.configure(state="disabled")
+
     def run_code(self):
         self._sync_current_script()
         code=self.scripts.get(self.current_script,"")
