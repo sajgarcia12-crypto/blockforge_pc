@@ -221,7 +221,7 @@ class Studio(tk.Tk):
         canvas.bind("<MouseWheel>",zoom_camera)
         win.bind("<KeyPress>",key_down);win.bind("<KeyRelease>",key_up);win.bind("<Escape>",lambda e:win.destroy());win.focus_force()
         def tick():
-            nonlocal vel,last,collision_pairs,issues,frame_count,fps_value,fps_epoch
+            nonlocal vel,last,collision_pairs,issues,frame_count,fps_value,fps_epoch,camera_x,camera_y
             if not win.winfo_exists():return
             now=time.time();dt=min(now-last,.04);last=now;h=max(canvas.winfo_height(),300);ground=h*.68
             collision_pairs=set();issues=[];p=objects[player_index];ps=p.get("size",48)
