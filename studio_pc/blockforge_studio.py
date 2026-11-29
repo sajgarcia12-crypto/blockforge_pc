@@ -813,7 +813,7 @@ class Studio(tk.Tk):
         self.script_choice=tk.StringVar(value="Principal")
         self.script_combo=ttk.Combobox(head,textvariable=self.script_choice,state="readonly",width=18)
         self.script_combo.pack(side="left",padx=4);self.script_combo.bind("<<ComboboxSelected>>",self.change_script)
-        for label,cmd in [("+ Nuevo",self.new_script),("Renombrar",self.rename_script),("Eliminar",self.delete_script),("Guardar",self.save_script),("Terminal: mostrar/ocultar",self.toggle_terminal)]:
+        for label,cmd in [("+ Nuevo",self.new_script),("Abrir archivo",self.open_script_file),("Renombrar",self.rename_script),("Eliminar",self.delete_script),("Guardar",self.save_script),("Terminal: mostrar/ocultar",self.toggle_terminal)]:
             tk.Button(head,text=label,command=cmd,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=3,pady=3)
         pane=tk.PanedWindow(self.code_tab,orient="horizontal",bg=BG,sashwidth=5);pane.pack(fill="both",expand=True)
         left=tk.Frame(pane,bg=PANEL,width=165);right=tk.Frame(pane,bg="#10141c")
@@ -872,6 +872,18 @@ class Studio(tk.Tk):
         if not messagebox.askyesno("Eliminar script","¿Eliminar "+self.current_script+"?"):return
         del self.scripts[self.current_script];self.current_script=next(iter(self.scripts))
         self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[self.current_script]);self.refresh_script_selector()
+
+    def open_script_file(self):
+        path=filedialog.askopenfilename(title="Abrir script de Grafisript",filetypes=[("Scripts Grafisript","*.grafi"),("Todos los archivos","*.*")])
+        if not path:return
+        try:
+            name=Path(path).stem;content=Path(path).read_text(encoding="utf-8")
+            if name in self.scripts and not messagebox.askyesno("Abrir script","Ya existe un script con ese nombre. ¿Reemplazarlo?"):return
+            self._sync_current_script();self.scripts[name]=content;self.current_script=name
+            self.code.delete("1.0","end");self.code.insert("1.0",content);self.refresh_script_selector()
+            self.set_status("Script abierto: "+path)
+        except (OSError,UnicodeError) as exc:
+            messagebox.showerror("Abrir script",str(exc))
 
     def save_script(self):
         self._sync_current_script()
@@ -1050,7 +1062,7 @@ class Studio(tk.Tk):
                 if self.current_script not in self.scripts:self.current_script=next(iter(self.scripts))
                 self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[self.current_script])
                 if hasattr(self,"script_combo"):self.refresh_script_selector()
-                self.scenes=data.get("scenes",[{"name":"Escena 1","objects":data.get("scene_objects",[])}]);self.scenes=self.scenes or [{"name":"Escena 1","objects":[]}];self.current_scene=max(0,min(int(data.get("current_scene",0)),len(self.scenes)-1));self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.refresh_scene_selector();self.load_camera_settings();self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_var.set(self.current_animation);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(data.get("fps","8")));self.refresh_frames();self.draw_sprite();self.draw_scene()
+                self.scenes=data.get("scenes",[{"name":"Escena 1","objects":data.get("scene_objects",[])}]);self.scenes=self.scenes or [{"name":"Escena 1","objects":[]}];self.current_scene=max(0,min(int(data.get("current_scene",0)),len(self.scenes)-1));self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.refresh_scene_selector();self.load_camera_settings();self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_var.set(self.current_animation);self.animation_combo["values"]=list(self.sprite_animations);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(data.get("fps","8")));self.refresh_frames();self.draw_sprite();self.draw_scene()
                 for a in data.get("assets",[]):self.add_asset(a["path"],a["type"])
                 self.filter_resource_tree()
             except Exception as e:messagebox.showwarning("Proyecto",f"No se pudo leer el archivo de proyecto: {e}")
