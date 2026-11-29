@@ -22,3 +22,11 @@ Los recursos incluidos en `studio_pc/recursos_predeterminados` se empaquetan den
 
 ## Estado del proyecto
 BlockForge Studio PC continúa en desarrollo. La creación del ejecutable no significa que todas las herramientas del motor estén completas ni que se haya validado en todos los equipos. Cada compilación debe probarse en Windows antes de distribuirla.
+
+## Ejecutable de Linux (sin instalar Python)
+1. Abre la pestaña **Actions** del repositorio.
+2. Ejecuta o espera el flujo **Construir BlockForge Studio para Linux**.
+3. Cuando termine correctamente, descarga el artefacto **BlockForge-Studio-Linux**.
+4. Extrae el ejecutable, dale permiso de ejecución si el sistema lo solicita y ejecútalo.
+
+La compilación Linux empaqueta el programa con PyInstaller en un ejecutable independiente. El usuario no necesita instalar Python, aunque Tkinter/GUI del sistema y compatibilidad de distribución de Linux pueden variar según la versión.
