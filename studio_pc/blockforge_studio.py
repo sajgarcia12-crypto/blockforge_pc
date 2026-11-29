@@ -37,7 +37,7 @@ class Studio(tk.Tk):
         self.title(APP_TITLE); self.geometry("1420x900"); self.minsize(1050,700); self.configure(bg=BG)
         self.project=None; self.assets=[]; self.scenes=[{"name":"Escena 1","objects":[]}]; self.current_scene=0; self.scene_objects=self.scenes[0]["objects"]; self.selected_object=None; self.sprite_size=32; self.frames=[self.blank_frame()]; self.frame_index=0
         self.sprite_animations={name:[self.blank_frame()] for name in ("Reposo","Caminar","Saltar","Caer","Morir","Golpear")}; self.sprite_animations["Reposo"]=self.frames; self.current_animation="Reposo"
-        self.animation_var=tk.StringVar(self,value="Reposo"); self.brush_size_var=tk.IntVar(self,value=1)
+        self.animation_var=tk.StringVar(self,value="Reposo"); self.animation_fps={"Reposo":8,"Caminar":8,"Saltar":8,"Caer":8,"Morir":8,"Golpear":8}; self.animation_loop=True; self.brush_size_var=tk.IntVar(self,value=1)
         self.pixel_color="#ffffff"; self.paint_mode="pintar"; self.cells={}; self.image_cache=[]; self.node_items=[]; self.drag_node=None; self.node_pick=None; self.node_links=[]; self.playing=False; self.liquid_type=tk.StringVar(value="Agua"); self.liquid_color="#39a9ff"
         self.build_ui(); self.set_status("Listo · Proyecto nuevo · Guardado local")
         self.autosave_interval_ms=60000
@@ -388,7 +388,8 @@ class Studio(tk.Tk):
                     if automatic in self.sprite_animations:animation_name=automatic
                 animation_frames=self.sprite_animations.get(animation_name,[])
                 if animation_frames and Image is not None and ImageTk is not None:
-                    frame_index=int(time.time()*max(1,int(self.fps.get() or 8)))%len(animation_frames)
+                    frame_rate=self.animation_fps.get(animation_name,8)
+                    frame_index=int(time.time()*max(1,int(frame_rate)))%len(animation_frames)
                     matrix=animation_frames[frame_index]
                     try:
                         pixels=Image.new("RGBA",(32,32),(0,0,0,0))
@@ -872,7 +873,11 @@ class Studio(tk.Tk):
         for label,cmd in [("+ Animación",self.create_animation),("Renombrar",self.rename_animation),("▶ Reproducir / detener",self.toggle_animation)]:
             tk.Button(tab_anim,text=label,command=cmd,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5,pady=3)
         row=tk.Frame(tab_anim,bg=PANEL);row.pack(fill="x",padx=5,pady=3)
-        tk.Label(row,text="FPS",bg=PANEL,fg=TEXT).pack(side="left");self.fps=tk.StringVar(value="8");tk.Entry(row,textvariable=self.fps,width=5).pack(side="right")
+        tk.Label(row,text="Velocidad (FPS)",bg=PANEL,fg=TEXT).pack(side="left");self.fps=tk.StringVar(value="8");tk.Spinbox(row,from_=1,to=60,textvariable=self.fps,width=5,command=self.store_animation_fps).pack(side="right")
+        self.fps.trace_add("write",lambda *_:self.store_animation_fps())
+        self.loop_var=tk.BooleanVar(value=True)
+        tk.Checkbutton(tab_anim,text="Repetir en bucle",variable=self.loop_var,command=self.store_animation_loop,bg=PANEL,fg=TEXT,selectcolor=PANEL2).pack(anchor="w",padx=5,pady=3)
+        tk.Label(tab_anim,text="Cada animación conserva su propia velocidad.",bg=PANEL,fg=MUTED,wraplength=230).pack(anchor="w",padx=5,pady=3)
         self.onion_var=tk.BooleanVar(value=False)
         tk.Checkbutton(tab_anim,text="Piel de cebolla",variable=self.onion_var,command=self.draw_sprite,bg=PANEL,fg=TEXT,selectcolor=PANEL2,activebackground=PANEL).pack(anchor="w",padx=5,pady=4)
         tk.Label(tab_files,text="Importar y exportar",bg=PANEL,fg=TEXT).pack(pady=6)
@@ -888,8 +893,19 @@ class Studio(tk.Tk):
         self.animation_combo["values"]=list(self.sprite_animations)
         self.refresh_frames();self.draw_sprite()
 
+    def store_animation_fps(self):
+        if not hasattr(self,"fps") or not hasattr(self,"animation_fps"):return
+        try:value=max(1,min(60,int(float(self.fps.get()))))
+        except (ValueError,TypeError):return
+        self.animation_fps[self.current_animation]=value
+
+    def store_animation_loop(self):
+        if hasattr(self,"loop_var"):self.animation_loop=bool(self.loop_var.get())
+
     def change_animation(self,e=None):
-        name=self.animation_var.get();self.sprite_animations.setdefault(name,[self.blank_frame()]);self.current_animation=name;self.frames=self.sprite_animations[name];self.frame_index=0;self.refresh_frames();self.draw_sprite()
+        self.store_animation_fps()
+        name=self.animation_var.get();self.sprite_animations.setdefault(name,[self.blank_frame()]);self.animation_fps.setdefault(name,8);self.current_animation=name;self.frames=self.sprite_animations[name];self.frame_index=0
+        self.fps.set(str(self.animation_fps[name]));self.refresh_frames();self.draw_sprite()
         if hasattr(self,"animation_combo"):self.animation_combo["values"]=list(self.sprite_animations)
         if hasattr(self,"object_animation_combo"):self.object_animation_combo["values"]=list(self.sprite_animations)
 
@@ -901,6 +917,7 @@ class Studio(tk.Tk):
         if not name or (name in self.sprite_animations and name!=old):
             messagebox.showwarning("Animación","Nombre vacío o repetido.");return
         self.sprite_animations[name]=self.sprite_animations.pop(old)
+        self.animation_fps[name]=self.animation_fps.pop(old,self.animation_fps.get(old,8))
         self.current_animation=name;self.animation_var.set(name)
         if hasattr(self,"animation_combo"):self.animation_combo["values"]=list(self.sprite_animations)
         self.set_status("Animación renombrada: "+name)
@@ -909,7 +926,7 @@ class Studio(tk.Tk):
         if not name:return
         name=name.strip()
         if name in self.sprite_animations:messagebox.showinfo("Animación","Ya existe.");return
-        self.sprite_animations[name]=[self.blank_frame()];self.animation_var.set(name);self.change_animation()
+        self.sprite_animations[name]=[self.blank_frame()];self.animation_fps[name]=8;self.animation_var.set(name);self.change_animation()
     def sprite_presets(self):
         name=simpledialog.askstring("Sprites prediseñados","Personaje, Slime, Moneda, Corazón, Cubo o Poción")
         if not name:return
@@ -945,12 +962,18 @@ class Studio(tk.Tk):
         self.frames=[f];self.frame_index=0;self.refresh_frames();self.draw_sprite();self.set_status("Preset listo para editar")
     def toggle_animation(self):
         if self.playing:self.playing=False;self.set_status("Animación detenida");return
+        if len(self.frames)>1 and self.frame_index>=len(self.frames)-1:self.frame_index=0
         self.playing=True;self.animate()
     def animate(self):
         if not self.playing:return
-        self.frame_index=(self.frame_index+1)%len(self.frames);self.refresh_frames();self.draw_sprite()
-        try:delay=max(20,int(1000/float(self.fps.get())))
-        except Exception:delay=125
+        if self.frame_index>=len(self.frames)-1:
+            if self.loop_var.get():self.frame_index=0
+            else:
+                self.playing=False;self.refresh_frames();self.draw_sprite();self.set_status("Animación finalizada");return
+        else:self.frame_index+=1
+        self.refresh_frames();self.draw_sprite()
+        try:delay=max(16,int(1000/max(1,min(60,float(self.fps.get())))))
+        except (ValueError,TypeError):delay=125
         self.after(delay,self.animate)
     def set_mode(self,m):self.paint_mode=m
     def choose_color(self,c):self.pixel_color=c
@@ -1072,7 +1095,9 @@ class Studio(tk.Tk):
                             matriz[y][x]=f"#{r:02x}{g:02x}{b:02x}" if a else "#00000000"
                     fotogramas.append(matriz)
             self.current_animation=etiqueta;self.sprite_animations[etiqueta]=fotogramas
-            self.animation_var.set(etiqueta);self.frames=fotogramas;self.frame_index=0;self.fps.set(str(meta.get("fps",12)))
+            imported_fps=max(1,min(60,int(meta.get("fps",12))))
+            self.animation_fps[etiqueta]=imported_fps
+            self.animation_var.set(etiqueta);self.frames=fotogramas;self.frame_index=0;self.fps.set(str(imported_fps))
             self.refresh_frames();self.draw_sprite();self.bottom_dock.select(self.sprite_tab)
             self.set_status("Animación cargada: "+etiqueta+" · "+str(len(fotogramas))+" fotogramas")
             if ventana and ventana.winfo_exists():ventana.destroy()
@@ -1123,7 +1148,7 @@ class Studio(tk.Tk):
                  "collisions":player or solid,"sprite_role":role,"sprite":str(path),"animation":self.current_animation,
                  "visible":True,"hitbox_enabled":False}
             self.scene_objects.append(obj);self.selected_object=len(self.scene_objects)-1
-            self.add_asset(str(path),"sprite");self.load_object_inspector(obj);self.draw_scene()
+            self.add_asset(str(path),"sprite");self.load_object_inspector(obj);self.refresh_object_hierarchy();self.draw_scene()
             self.tabs.select(self.scene_tab);self.set_status(f"Sprite añadido a escena · {role} · {output_size}×{output_size}")
         except (OSError,ValueError) as exc:messagebox.showerror("Sprites","No se pudo añadir el sprite: "+str(exc))
 
@@ -1483,7 +1508,7 @@ class Studio(tk.Tk):
                 if self.current_script not in self.scripts:self.current_script=next(iter(self.scripts))
                 self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[self.current_script])
                 if hasattr(self,"script_combo"):self.refresh_script_selector()
-                self.scenes=data.get("scenes",[{"name":"Escena 1","objects":data.get("scene_objects",[])}]);self.scenes=self.scenes or [{"name":"Escena 1","objects":[]}];self.current_scene=max(0,min(int(data.get("current_scene",0)),len(self.scenes)-1));self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.refresh_scene_selector();self.load_camera_settings();self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_var.set(self.current_animation);self.animation_combo["values"]=list(self.sprite_animations);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(data.get("fps","8")));self.refresh_frames();self.draw_sprite();self.draw_scene()
+                self.scenes=data.get("scenes",[{"name":"Escena 1","objects":data.get("scene_objects",[])}]);self.scenes=self.scenes or [{"name":"Escena 1","objects":[]}];self.current_scene=max(0,min(int(data.get("current_scene",0)),len(self.scenes)-1));self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.refresh_scene_selector();self.load_camera_settings();self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_fps={name:8 for name in self.sprite_animations};self.animation_fps.update(data.get("animation_fps",{}));self.animation_loop=bool(data.get("animation_loop",True));self.loop_var.set(self.animation_loop);self.animation_var.set(self.current_animation);self.animation_combo["values"]=list(self.sprite_animations);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(self.animation_fps.get(self.current_animation,data.get("fps","8"))));self.refresh_frames();self.draw_sprite();self.draw_scene()
                 for a in data.get("assets",[]):self.add_asset(a["path"],a["type"])
                 self.filter_resource_tree()
             except Exception as e:messagebox.showwarning("Proyecto",f"No se pudo leer el archivo de proyecto: {e}")
@@ -1497,7 +1522,7 @@ class Studio(tk.Tk):
         self.sprite_animations[self.current_animation]=self.frames
         self._store_current_scene()
         self._sync_current_script()
-        return {"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"scripts":self.scripts,"current_script":self.current_script,"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"version":"prototipo-0.4"}
+        return {"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"scripts":self.scripts,"current_script":self.current_script,"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"animation_fps":self.animation_fps,"animation_loop":bool(self.loop_var.get()) if hasattr(self,"loop_var") else True,"version":"prototipo-0.4"}
 
     @staticmethod
     def _atomic_write(path, content):
