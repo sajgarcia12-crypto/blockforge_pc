@@ -350,7 +350,14 @@ class Studio(tk.Tk):
         def draw():
             if not win.winfo_exists():return
             canvas.delete("all");w=max(canvas.winfo_width(),400);h=max(canvas.winfo_height(),300);ground_y=world_ground
-            canvas.create_rectangle(0,0,w,h,fill="#18202c",outline="")
+            runtime_scene=self.scenes[runtime_scene_index[0]] if self.scenes and runtime_scene_index[0]<len(self.scenes) else {}
+            canvas.create_rectangle(0,0,w,h,fill=runtime_scene.get("background_color","#18202c"),outline="")
+            background_path=runtime_scene.get("background_image")
+            if background_path and Image is not None and ImageTk is not None:
+                try:
+                    bg_image=Image.open(background_path).convert("RGBA");bg_image.thumbnail((w,h),Image.Resampling.LANCZOS)
+                    self._preview_bg_photo=ImageTk.PhotoImage(bg_image);canvas.create_image(w/2,h/2,image=self._preview_bg_photo)
+                except (OSError,ValueError,tk.TclError):self._preview_bg_photo=None
             origin_x=w/2-camera_x*camera_zoom;origin_y=h*.45-camera_y*camera_zoom
             step=max(8,int(32*camera_zoom))
             for gx in range(int(origin_x)%step,w,step):canvas.create_line(gx,0,gx,h,fill="#273244")
@@ -720,6 +727,7 @@ class Studio(tk.Tk):
     def change_animation(self,e=None):
         name=self.animation_var.get();self.sprite_animations.setdefault(name,[self.blank_frame()]);self.current_animation=name;self.frames=self.sprite_animations[name];self.frame_index=0;self.refresh_frames();self.draw_sprite()
         if hasattr(self,"animation_combo"):self.animation_combo["values"]=list(self.sprite_animations)
+        if hasattr(self,"object_animation_combo"):self.object_animation_combo["values"]=list(self.sprite_animations)
 
     def rename_animation(self):
         old=self.current_animation
