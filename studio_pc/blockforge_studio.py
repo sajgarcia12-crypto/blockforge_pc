@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """BlockForge Studio PC — editor de prototipo en español. Requiere Python 3.11 y Pillow."""
 import json, os, sys, subprocess, threading, time, tkinter as tk
-from tkinter import ttk, filedialog, messagebox, colorchooser
+from tkinter import ttk, filedialog, messagebox, colorchooser, simpledialog
 from pathlib import Path
 try:
     from PIL import Image, ImageDraw, ImageTk
