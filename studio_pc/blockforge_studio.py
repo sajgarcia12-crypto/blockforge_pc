@@ -6,12 +6,12 @@ from pathlib import Path
 try:
     from studio_pc.core.grafisript_runtime import Runtime, GrafisriptError
     from studio_pc.core.audio_assets import validar_audio
-    from studio_pc.core.physics2d import step_physics
+    from studio_pc.core.physics2d import step_physics, hitbox_rect
     from studio_pc.home_dashboard import PanelInicio
 except ModuleNotFoundError:
     from core.grafisript_runtime import Runtime, GrafisriptError
     from core.audio_assets import validar_audio
-    from core.physics2d import step_physics
+    from core.physics2d import step_physics, hitbox_rect
     from home_dashboard import PanelInicio
 try:
     from PIL import Image, ImageDraw, ImageTk
@@ -220,6 +220,15 @@ class Studio(tk.Tk):
             row=tk.Frame(phys,bg=PANEL);row.pack(fill="x",padx=3);tk.Label(row,text=label,bg=PANEL,fg=MUTED).pack(side="left");tk.Entry(row,textvariable=var,width=7,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right")
         spr=group("Sprite");tk.Label(spr,text="Archivo · Animación",bg=PANEL,fg=MUTED).pack(anchor="w",padx=4);tk.Button(spr,text="Seleccionar sprite",command=self.import_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=4)
         col=group("Colisiones");self.collisions_enabled=tk.BooleanVar(value=True);tk.Checkbutton(col,text="Colisiones habilitadas",variable=self.collisions_enabled,bg=PANEL,fg=TEXT,selectcolor=PANEL2).pack(anchor="w",padx=3)
+        self.hitbox_enabled=tk.BooleanVar(value=False)
+        tk.Checkbutton(col,text="Hitbox personalizada",variable=self.hitbox_enabled,bg=PANEL,fg=TEXT,selectcolor=PANEL2).pack(anchor="w",padx=3)
+        self.hitbox_ox=tk.StringVar(value="0");self.hitbox_oy=tk.StringVar(value="0")
+        self.hitbox_width=tk.StringVar(value="48");self.hitbox_height=tk.StringVar(value="48")
+        for label,var in [("Offset X",self.hitbox_ox),("Offset Y",self.hitbox_oy),("Ancho",self.hitbox_width),("Alto",self.hitbox_height)]:
+            row=tk.Frame(col,bg=PANEL);row.pack(fill="x",padx=3)
+            tk.Label(row,text=label,bg=PANEL,fg=MUTED).pack(side="left")
+            tk.Entry(row,textvariable=var,width=7,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right")
+        tk.Label(col,text="Offsets y dimensiones en píxeles.",bg=PANEL,fg=MUTED,font=("Segoe UI",8)).pack(anchor="w",padx=4)
         cam=group("Cámara 2D")
         self.camera_follow=tk.BooleanVar(value=True);self.camera_smooth=tk.StringVar(value="8");self.camera_zoom=tk.StringVar(value="1.0");self.camera_bounds=tk.BooleanVar(value=True)
         self.camera_world_width=tk.StringVar(value="2000");self.camera_world_height=tk.StringVar(value="600")
@@ -296,6 +305,9 @@ class Studio(tk.Tk):
                     rendered=False
             if not rendered:c.create_rectangle(x,y,x+size,y+size,fill=obj.get("color","#4777b6"),outline=ACCENT if selected else "#8aa0bb",width=3 if selected else 1)
             else:c.create_rectangle(x,y,x+size,y+size,outline=ACCENT if selected else "#8aa0bb",width=3 if selected else 1)
+            if selected and obj.get("hitbox_enabled",False):
+                hx,hy,hr,hb=hitbox_rect(obj)
+                c.create_rectangle(hx,hy,hr,hb,outline="#ff9f43",width=2,dash=(5,3))
             c.create_text(x+size/2,y-10,text=obj.get("name","Objeto"),fill=TEXT if selected else MUTED,font=("Segoe UI",9))
         c.create_text(16,12,text="VISTA DE ESCENA · clic/arrastrar",anchor="nw",fill=MUTED,font=("Segoe UI",9))
         c.create_text(16,h-18,text="Cuadrícula 32 px · objetos editables",anchor="w",fill=MUTED,font=("Segoe UI",9))
@@ -317,7 +329,7 @@ class Studio(tk.Tk):
         camera_cfg=dict(self._camera_settings());camera_x=objects[player_index].get("x",0)+objects[player_index].get("size",48)/2;camera_y=objects[player_index].get("y",0)+objects[player_index].get("size",48)/2;camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
         world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
         transition_overlay=False;runtime_scene_index=[self.current_scene]
-        def rect(o):return (o.get("x",0),o.get("y",0),o.get("x",0)+o.get("size",48),o.get("y",0)+o.get("size",48))
+        def rect(o):return hitbox_rect(o)
         def overlaps(a,b):return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
         def reset():
             nonlocal objects,velocities,collision_pairs,issues
@@ -333,9 +345,13 @@ class Studio(tk.Tk):
             ground_screen=origin_y+ground_y*camera_zoom
             canvas.create_rectangle(0,ground_screen,w,h,fill="#754426",outline="");canvas.create_rectangle(0,ground_screen-4*camera_zoom,w,ground_screen+4*camera_zoom,fill="#58b849",outline="")
             for i,obj in enumerate(objects):
-                x,y,x2,y2=rect(obj);sx=origin_x+x*camera_zoom;sy=origin_y+y*camera_zoom;is_touch=any(i in pair for pair in collision_pairs)
-                canvas.create_rectangle(sx,sy,origin_x+x2*camera_zoom,origin_y+y2*camera_zoom,fill=obj.get("color","#4777b6"),outline="#ff6b6b" if is_touch else ("#ffe66d" if i==player_index else "#8aa0bb"),width=3 if i==player_index or is_touch else 1)
-                canvas.create_text((sx+origin_x+x2*camera_zoom)/2,sy-10,text=obj.get("name","Objeto"),fill=TEXT,font=("Segoe UI",9))
+                bx=float(obj.get("x",0));by=float(obj.get("y",0));size=max(1,float(obj.get("size",48)))
+                sx=origin_x+bx*camera_zoom;sy=origin_y+by*camera_zoom;is_touch=any(i in pair for pair in collision_pairs)
+                canvas.create_rectangle(sx,sy,origin_x+(bx+size)*camera_zoom,origin_y+(by+size)*camera_zoom,fill=obj.get("color","#4777b6"),outline="#ff6b6b" if is_touch else ("#ffe66d" if i==player_index else "#8aa0bb"),width=3 if i==player_index or is_touch else 1)
+                if obj.get("hitbox_enabled",False):
+                    hx,hy,hr,hb=hitbox_rect(obj)
+                    canvas.create_rectangle(origin_x+hx*camera_zoom,origin_y+hy*camera_zoom,origin_x+hr*camera_zoom,origin_y+hb*camera_zoom,outline="#ff9f43",width=2,dash=(5,3))
+                canvas.create_text(sx+size*camera_zoom/2,sy-10,text=obj.get("name","Objeto"),fill=TEXT,font=("Segoe UI",9))
             canvas.create_text(10,10,text=f"FPS: {fps_value}  |  Colisiones detectadas: {len(collision_pairs)}",anchor="nw",fill="#b7f36b",font=("Segoe UI",10,"bold"))
             if transition_overlay:
                 canvas.create_rectangle(0,0,w,h,fill="black",outline="")
@@ -518,6 +534,10 @@ class Studio(tk.Tk):
     def load_object_inspector(self,obj):
         self.inspector_name.set(obj["name"]);self.inspector_x.set(str(obj["x"]));self.inspector_y.set(str(obj["y"]))
         self.physics_enabled.set(obj.get("physics",True));self.gravity_var.set(str(obj.get("gravity",980)));self.friction_var.set(str(obj.get("friction",5)));self.collisions_enabled.set(obj.get("collisions",True))
+        size=max(1,float(obj.get("size",48)))
+        self.hitbox_enabled.set(bool(obj.get("hitbox_enabled",False)))
+        self.hitbox_ox.set(str(obj.get("hitbox_offset_x",0)));self.hitbox_oy.set(str(obj.get("hitbox_offset_y",0)))
+        self.hitbox_width.set(str(obj.get("hitbox_width",size)));self.hitbox_height.set(str(obj.get("hitbox_height",size)))
     def scene_select(self,e):
         # Seleccionar desde el objeto superior para permitir elementos superpuestos.
         for i in range(len(self.scene_objects)-1,-1,-1):
@@ -540,8 +560,14 @@ class Studio(tk.Tk):
     def apply_object_properties(self):
         obj=self.get_selected_object()
         if not obj:return
-        try:obj["gravity"]=float(self.gravity_var.get());obj["friction"]=float(self.friction_var.get());obj["x"]=float(self.inspector_x.get());obj["y"]=float(self.inspector_y.get())
-        except ValueError:messagebox.showerror("Inspector","Los valores numéricos no son válidos.");return
+        try:
+            gravity=float(self.gravity_var.get());friction=float(self.friction_var.get());x=float(self.inspector_x.get());y=float(self.inspector_y.get())
+            hox=float(self.hitbox_ox.get());hoy=float(self.hitbox_oy.get());hbw=float(self.hitbox_width.get());hbh=float(self.hitbox_height.get())
+            if not all(math.isfinite(v) for v in (gravity,friction,x,y,hox,hoy,hbw,hbh)) or hbw<=0 or hbh<=0:raise ValueError
+        except (ValueError,TypeError):
+            messagebox.showerror("Inspector","Valores inválidos. El ancho y el alto de la hitbox deben ser mayores que cero.");return
+        obj["gravity"]=gravity;obj["friction"]=friction;obj["x"]=x;obj["y"]=y
+        obj["hitbox_enabled"]=bool(self.hitbox_enabled.get());obj["hitbox_offset_x"]=hox;obj["hitbox_offset_y"]=hoy;obj["hitbox_width"]=hbw;obj["hitbox_height"]=hbh
         new_name=self.inspector_name.get().strip()
         if not new_name:
             messagebox.showerror("Inspector","El objeto necesita un nombre.");return
