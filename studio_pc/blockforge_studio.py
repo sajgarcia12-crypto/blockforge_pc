@@ -95,7 +95,7 @@ class Studio(tk.Tk):
         tk.Button(tools,text="⌫ Borrador",command=lambda:self.set_mode("borrar"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="Importar imagen",command=self.import_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="▶ Reproducir animación",command=self.toggle_animation,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
-        tk.Button(tools,text="Exportar PNG",command=self.export_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
+        tk.Button(tools,text="Exportar PNG",command=self.export_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)\n        tk.Button(tools,text="Exportar atlas",command=self.export_atlas,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="Limpiar fotograma",command=self.clear_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Label(tools,text="Tamaño: 32×32\nDibuja pixel a pixel\n",bg=PANEL,fg=MUTED,justify="left").pack(padx=10,pady=8)
         timeline=tk.Frame(outer,bg=PANEL);timeline.pack(side="bottom",fill="x")
@@ -167,6 +167,21 @@ class Studio(tk.Tk):
             for x,col in enumerate(row):
                 if col!="#00000000":im.putpixel((x,y),tuple(bytes.fromhex(col[1:]))+(255,))
         im.save(path);self.set_status("Sprite exportado: "+path)
+    def export_atlas(self):
+        if Image is None:messagebox.showerror("Falta Pillow","Instala Pillow para exportar atlas.");return
+        path=filedialog.asksaveasfilename(defaultextension=".png",filetypes=[("PNG","*.png")])
+        if not path:return
+        atlas=Image.new("RGBA",(32*len(self.frames),32),(0,0,0,0))
+        for index,frame in enumerate(self.frames):
+            im=Image.new("RGBA",(32,32),(0,0,0,0))
+            for y,row in enumerate(frame):
+                for x,col in enumerate(row):
+                    if col!="#00000000":im.putpixel((x,y),tuple(bytes.fromhex(col[1:]))+(255,))
+            atlas.paste(im,(index*32,0))
+        atlas.save(path)
+        metadata={"fps":int(self.fps.get()),"frame_width":32,"frame_height":32,"frame_count":len(self.frames),"layout":"horizontal"}
+        Path(path).with_suffix(".json").write_text(json.dumps(metadata,ensure_ascii=False,indent=2),encoding="utf-8")
+        self.set_status("Atlas y metadatos exportados")
     def build_code(self):
         pane=tk.PanedWindow(self.code_tab,orient="horizontal",bg=BG,sashwidth=5);pane.pack(fill="both",expand=True)
         left=tk.Frame(pane,bg=PANEL,width=200);right=tk.Frame(pane,bg="#10141c")
