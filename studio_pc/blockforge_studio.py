@@ -160,7 +160,7 @@ class Studio(tk.Tk):
         tk.Label(diag,text="DIAGNÓSTICO EN TIEMPO REAL",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",pad=8)
         report=tk.Text(diag,bg="#111722",fg=TEXT,wrap="word",height=20,relief="flat");report.pack(fill="both",expand=True,padx=6,pady=5)
         originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];player_index=self.selected_object if self.selected_object is not None else 0
-        player_index=max(0,min(player_index,len(objects)-1));speed=260;vel=[0.0,0.0];grounded=[False];last=time.time();fps_epoch=last;keys=set();collision_pairs=set();issues=[];frame_count=0;fps_value=0
+        player_index=max(0,min(player_index,len(objects)-1));speed=260;vel=[0.0,0.0];grounded=[False];last=time.time();fps_epoch=last;keys=set();jump_pressed=[False];collision_pairs=set();issues=[];frame_count=0;fps_value=0
         camera_cfg=dict(self._camera_settings());camera_x=objects[player_index].get("x",0);camera_y=objects[player_index].get("y",0);camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
         transition_overlay=False
         def rect(o):return (o.get("x",0),o.get("y",0),o.get("x",0)+o.get("size",48),o.get("y",0)+o.get("size",48))
@@ -213,8 +213,11 @@ class Studio(tk.Tk):
                         canvas.after(160,reveal)
                     canvas.after(160,switch_scene)
                 return
+            if key in ("space","w","up") and key not in keys:jump_pressed[0]=True
             keys.add(key)
-        def key_up(e):keys.discard(e.keysym.lower())
+        def key_up(e):
+            key=e.keysym.lower();keys.discard(key)
+            if key in ("space","w","up"):jump_pressed[0]=False
         def zoom_camera(e):
             nonlocal camera_zoom
             camera_zoom=max(.5,min(2.5,camera_zoom*(1.1 if e.delta>0 else 1/1.1)));draw()
@@ -234,7 +237,9 @@ class Studio(tk.Tk):
             p["x"]+=vel[0]*dt
             p["x"]=max(0,min(p["x"],max(0,canvas.winfo_width()-ps)))
             if p.get("physics",True):
-                if ("space" in keys or "w" in keys or "up" in keys) and grounded[0]:vel[1]=-430;grounded[0]=False
+                if jump_pressed[0]:
+                    if grounded[0]:vel[1]=-430;grounded[0]=False
+                    jump_pressed[0]=False
                 vel[1]+=float(p.get("gravity",980))*dt;p["y"]+=vel[1]*dt
             p["y"]=min(p["y"],ground-ps)
             if p["y"]>=ground-ps:vel[1]=0;grounded[0]=True
@@ -254,7 +259,7 @@ class Studio(tk.Tk):
                             if ox<oy:
                                 if moving["x"]<other["x"]:moving["x"]-=ox
                                 else:moving["x"]+=ox
-                                if i==player_index:vel[0]=0
+                                if moving is p:vel[0]=0
                             else:
                                 if moving["y"]<other["y"]:
                                     moving["y"]-=oy
