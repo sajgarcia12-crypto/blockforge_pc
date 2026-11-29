@@ -1039,7 +1039,8 @@ class Studio(tk.Tk):
         left=tk.Frame(pane,bg=PANEL,width=165);right=tk.Frame(pane,bg="#10141c")
         pane.add(left,minsize=145);pane.add(right)
         tk.Label(left,text="COMANDOS",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10)
-        snippets={"Mostrar":'Mostrar "Texto"',"Variable":"Crear variable Nombre = 10","Condición":'Si Nombre > 0 entonces\\n    Mostrar "Correcto"\\nFin_si',"Bucle":'Repetir 5 veces\\n    Mostrar "Hola"\\nFin_repetir',"Lista":'Crear lista Elementos = ["A", "B"]'}
+        nl=chr(10)
+        snippets={"Mostrar":'Mostrar "Texto"',"Variable":"Crear variable Nombre = 10","Condición":"Si Nombre > 0 entonces"+nl+'    Mostrar "Correcto"'+nl+"Fin_si","Bucle":"Repetir 5 veces"+nl+'    Mostrar "Hola"'+nl+"Fin_repetir","Lista":'Crear lista Elementos = ["A", "B"]'}
         for title,code in snippets.items():tk.Button(left,text=title,command=lambda c=code:self.insert_code(c),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5,pady=2)
         self.code=tk.Text(right,bg="#10141c",fg="#d8e4f2",insertbackground="white",font=("Consolas",12),wrap="none",undo=True)
         self.code.pack(fill="both",expand=True);self.code.insert("1.0",START_CODE)
