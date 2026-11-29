@@ -420,7 +420,7 @@ class Studio(tk.Tk):
                     if not isinstance(o.get("x"),(int,float)) or not isinstance(o.get("y"),(int,float)):issues.append(f"Objeto {idx+1}: posición inválida")
                     if o.get("size",48)<=0:issues.append(f"Objeto {idx+1}: tamaño no válido")
             if camera_cfg.get("follow",True):
-                target_x=p.get("x",0)+ps/2;target_y=p.get("y",0)+ps/2
+                player_size=max(1.0,float(p.get("size",48)));target_x=p.get("x",0)+player_size/2;target_y=p.get("y",0)+player_size/2
                 smoothing=max(1.0,min(20.0,float(camera_cfg.get("smooth",8.0))))
                 blend=min(1.0,smoothing*dt)
                 camera_x+=(target_x-camera_x)*blend;camera_y+=(target_y-camera_y)*blend
