@@ -70,10 +70,15 @@ class Runtime:
         if len(args)!=len(params):raise GrafisriptError(f"{name}: se esperaban {len(params)} argumentos.")
         old=self.variables.copy()
         for p,v in zip(params,args):self.variables[p]=v
-        try:self._block(body,0,len(body),depth+1)
-        except _Return as ret:value=ret.value
-        else:value=None
-        self.variables=old
+        value=None
+        try:
+            try:
+                self._block(body,0,len(body),depth+1)
+            except _Return as ret:
+                value=ret.value
+        finally:
+            # Restaurar siempre el ámbito de la función, incluso si falla.
+            self.variables=old
         return value
     def _block(self,lines,start,end,depth,skip_functions=False):
         if depth>32:raise GrafisriptError("Límite de profundidad de bloques/llamadas.")
