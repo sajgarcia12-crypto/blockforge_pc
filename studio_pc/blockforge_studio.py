@@ -215,6 +215,7 @@ class Studio(tk.Tk):
         scene_actions=tk.Frame(center,bg=PANEL);scene_actions.pack(fill="x",side="top")
         tk.Button(scene_actions,text="+ Crear objeto",command=self.add_scene_object,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Button(scene_actions,text="+ Añadir sprite",command=self.add_sprite_to_scene,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
+        tk.Button(scene_actions,text="+ Partículas",command=self.add_particle_emitter,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Label(right,text="INSPECTOR",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10,pady=7)
         self.inspector_name=tk.StringVar(value="Jugador")
         tk.Entry(right,textvariable=self.inspector_name,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=7)
@@ -293,6 +294,17 @@ class Studio(tk.Tk):
         if obj:obj["x"]=x;obj["y"]=y;obj["name"]=self.inspector_name.get();self.draw_scene()
         self.insert_code(f"Posicion {self.inspector_name.get()} = {x:g}, {y:g}")
         self.set_status("Posición aplicada y escrita en Grafisript")
+    def add_particle_emitter(self):
+        choice=simpledialog.askstring("Sistema de partículas","Elige: Humo, Fuego, Chispas, Lluvia o Explosión")
+        if not choice:return
+        from studio_pc.core.particle_system import PRESETS
+        preset=next((name for name in PRESETS if name.casefold()==choice.strip().casefold()),None)
+        if not preset:
+            messagebox.showwarning("Partículas","Efecto no válido. Elige Humo, Fuego, Chispas, Lluvia o Explosión.");return
+        emitters=self.scenes[self.current_scene].setdefault("particle_emitters",[])
+        emitters.append({"name":preset+" "+str(len(emitters)+1),"preset":preset,"x":160,"y":160,"enabled":True})
+        self.draw_scene();self.set_status("Emisor de "+preset.lower()+" añadido · se guarda con la escena")
+
     def draw_scene(self):
         c=self.scene_canvas;c.delete("all");w=max(c.winfo_width(),450);h=max(c.winfo_height(),300)
         scene=self.scenes[self.current_scene] if self.scenes else {}
@@ -333,6 +345,10 @@ class Studio(tk.Tk):
                 sx,sy=self.hitbox_draw_start;cx,cy=getattr(self,"hitbox_draw_current",(sx,sy))
                 c.create_rectangle(sx,sy,cx,cy,outline="#ffe66d",width=2,dash=(3,2))
             c.create_text(x+size/2,y-10,text=obj.get("name","Objeto"),fill=TEXT if selected else MUTED,font=("Segoe UI",9))
+        for emitter in scene.get("particle_emitters",[]):
+            ex=float(emitter.get("x",160));ey=float(emitter.get("y",160))
+            c.create_oval(ex-7,ey-7,ex+7,ey+7,fill="#ff9f43",outline="#ffffff")
+            c.create_text(ex,ey+15,text="✦ "+str(emitter.get("name","Partículas")),fill=TEXT,font=("Segoe UI",8))
         c.create_text(16,12,text="VISTA DE ESCENA · clic/arrastrar",anchor="nw",fill=MUTED,font=("Segoe UI",9))
         c.create_text(16,h-18,text="Cuadrícula 32 px · objetos editables",anchor="w",fill=MUTED,font=("Segoe UI",9))
     @staticmethod
@@ -406,7 +422,7 @@ class Studio(tk.Tk):
         diag=tk.Frame(body,bg=PANEL,width=250);diag.pack(side="right",fill="y");diag.pack_propagate(False)
         tk.Label(diag,text="DIAGNÓSTICO EN TIEMPO REAL",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=8)
         report=tk.Text(diag,bg="#111722",fg=TEXT,wrap="word",height=20,relief="flat");report.pack(fill="both",expand=True,padx=6,pady=5)
-        originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];player_index=next((i for i,o in enumerate(objects) if o.get('sprite_role')=='Jugador'), self.selected_object if self.selected_object is not None else 0)
+        originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];particles=[];particle_emitters=[dict(e) for e in self.scenes[self.current_scene].get("particle_emitters",[])];player_index=next((i for i,o in enumerate(objects) if o.get('sprite_role')=='Jugador'), self.selected_object if self.selected_object is not None else 0)
         player_index=max(0,min(player_index,len(objects)-1));speed=260;velocities={i:[0.0,0.0] for i in range(len(objects))};grounded=set();world_ground=600.0;last=time.time();fps_epoch=last;keys=set();jump_pressed=[False];controls=self._sanitize_controls(getattr(self,"controls_settings",None));left_keys=set(controls["left"]);right_keys=set(controls["right"]);jump_keys=set(controls["jump"]);collision_pairs=set();issues=[];frame_count=0;fps_value=0
         camera_cfg=dict(self._camera_settings());camera_x=objects[player_index].get("x",0)+objects[player_index].get("size",48)/2;camera_y=objects[player_index].get("y",0)+objects[player_index].get("size",48)/2;camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
         world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
@@ -481,6 +497,9 @@ class Studio(tk.Tk):
                     hx,hy,hr,hb=hitbox_rect(obj)
                     canvas.create_rectangle(origin_x+hx*camera_zoom,origin_y+hy*camera_zoom,origin_x+hr*camera_zoom,origin_y+hb*camera_zoom,outline="#ff9f43",width=2,dash=(5,3))
                 canvas.create_text(sx+size*camera_zoom/2,sy-10,text=obj.get("name","Objeto"),fill=TEXT,font=("Segoe UI",9))
+            for particle in particles:
+                px=origin_x+particle["x"]*camera_zoom;py=origin_y+particle["y"]*camera_zoom;radius=max(1,particle["size"]*camera_zoom)
+                canvas.create_oval(px-radius,py-radius,px+radius,py+radius,fill=particle["color"],outline="")
             canvas.create_text(10,10,text=f"FPS: {fps_value}  |  Colisiones detectadas: {len(collision_pairs)}",anchor="nw",fill="#b7f36b",font=("Segoe UI",10,"bold"))
             if transition_overlay:
                 canvas.create_rectangle(0,0,w,h,fill="black",outline="")
@@ -527,7 +546,7 @@ class Studio(tk.Tk):
         canvas.bind("<MouseWheel>",zoom_camera)
         win.bind("<KeyPress>",key_down);win.bind("<KeyRelease>",key_up);win.bind("<Escape>",lambda e:win.attributes("-fullscreen",False) if str(win.attributes("-fullscreen")).lower() in ("1","true") else win.destroy());win.focus_force()
         def tick():
-            nonlocal velocities,last,collision_pairs,issues,frame_count,fps_value,fps_epoch,camera_x,camera_y
+            nonlocal velocities,last,collision_pairs,issues,frame_count,fps_value,fps_epoch,camera_x,camera_y,particles
             if not win.winfo_exists():return
             now=time.time();dt=min(now-last,.04);last=now
             collision_pairs=set();issues=[];p=objects[player_index]
@@ -547,6 +566,8 @@ class Studio(tk.Tk):
                 player_velocity[:]=[0.0,0.0]
                 jump_pressed[0]=False
             collision_pairs=step_physics(objects,velocities,grounded,dt,world_ground)
+            from studio_pc.core.particle_system import advance_particles
+            _,particles=advance_particles(particle_emitters,particles,0,dt)
             if len(objects)>0:
                 for idx,o in enumerate(objects):
                     if not isinstance(o.get("x"),(int,float)) or not isinstance(o.get("y"),(int,float)):issues.append(f"Objeto {idx+1}: posición inválida")
