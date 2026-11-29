@@ -557,10 +557,23 @@ class Studio(tk.Tk):
     def run_code(self):
         code=self.code.get("1.0","end-1c")
         try:
-            result=Runtime().run(code)
+            runtime=Runtime(scene_objects=self.scene_objects)
+            result=runtime.run(code)
+            # Sincroniza los objetos de Grafisript con la escena del editor.
+            scene_by_name={str(obj.get("name","")):obj for obj in self.scene_objects}
+            for name,state in runtime.objects.items():
+                obj=scene_by_name.get(name)
+                if obj is None:
+                    obj={"name":name,"x":state.get("x",0),"y":state.get("y",0),
+                         "size":48,"color":"#4777b6","physics":True,"collisions":True}
+                    self.scene_objects.append(obj)
+                    scene_by_name[name]=obj
+                for key in ("x","y","sprite","visible","vx","vy"):
+                    if key in state:obj[key]=state[key]
+            self.draw_scene()
             self.output.delete("1.0","end")
             self.output.insert("1.0",result or "Script ejecutado correctamente (sin salida).")
-            self.set_status("Grafisript ejecutado · intérprete inicial")
+            self.set_status("Grafisript ejecutado · objetos sincronizados con la escena")
         except Exception as ex:
             self.output.delete("1.0","end")
             self.output.insert("1.0",f"Error de Grafisript: {ex}")
