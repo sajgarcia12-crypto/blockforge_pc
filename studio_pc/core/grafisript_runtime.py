@@ -69,6 +69,15 @@ class Runtime:
         return i
     @staticmethod
     def _find(lines,start,end,markers):
+        close={"Fin_si":"Si","Fin_repetir":"Repetir","Fin_mientras":"Mientras"}
+        stack=[]
         for j in range(start,end):
-            if lines[j].strip() in markers:return j
+            t=lines[j].strip()
+            if t.startswith("Si ") and t.endswith(" entonces"): stack.append("Si")
+            elif t.startswith("Repetir ") and t.endswith(" veces"): stack.append("Repetir")
+            elif t.startswith("Mientras ") and t.endswith(" hacer"): stack.append("Mientras")
+            elif t in close:
+                if stack:
+                    if stack[-1]==close[t]: stack.pop()
+                elif t in markers: return j
         raise GrafisriptError("Bloque sin cierre: "+", ".join(markers))
