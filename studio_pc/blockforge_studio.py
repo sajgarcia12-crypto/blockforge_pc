@@ -197,7 +197,7 @@ class Studio(tk.Tk):
         self.scene_choice=tk.StringVar(value="Escena 1")
         self.scene_combo=ttk.Combobox(scene_bar,textvariable=self.scene_choice,state="readonly",width=22)
         self.scene_combo.pack(side="left",padx=4,pady=4);self.scene_combo.bind("<<ComboboxSelected>>",self.change_scene)
-        for label,cmd in [("+ Nueva",self.create_scene),("Duplicar",self.duplicate_scene),("Renombrar",self.rename_scene),("Eliminar",self.delete_scene)]:
+        for label,cmd in [("+ Nueva",self.create_scene),("Duplicar",self.duplicate_scene),("Renombrar",self.rename_scene),("Eliminar",self.delete_scene),("Exportar",self.export_scene_file),("Importar",self.import_scene_file)]:
             tk.Button(scene_bar,text=label,command=cmd,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=3,pady=3)
         self.refresh_scene_selector()
         tk.Label(center,text="Escena · clic en objeto para seleccionarlo · arrastra para mover",bg=PANEL,fg=MUTED).pack(anchor="w",padx=4)
@@ -526,6 +526,66 @@ class Studio(tk.Tk):
         self.scenes.append({"name":name,"objects":[]})
         self.current_scene=len(self.scenes)-1;self.scene_objects=self.scenes[self.current_scene]["objects"];self.selected_object=None
         self.refresh_scene_selector();self.load_camera_settings();self.draw_scene();self.set_status("Nueva escena creada: "+name)
+
+    def export_scene_file(self):
+        """Exporta la escena activa como archivo JSON independiente."""
+        if not self.scenes or not (0 <= self.current_scene < len(self.scenes)):
+            messagebox.showwarning("Exportar escena","No hay una escena activa para exportar.")
+            return
+        self._store_current_scene()
+        scene=self.scenes[self.current_scene]
+        default_name="".join(c if c.isalnum() or c in "-_ " else "_" for c in scene.get("name","Escena")).strip() or "Escena"
+        path=filedialog.asksaveasfilename(
+            title="Exportar escena",
+            defaultextension=".bscene.json",
+            initialfile=default_name+".bscene.json",
+            filetypes=[("Escena BlockForge","*.bscene.json"),("Archivo JSON","*.json")]
+        )
+        if not path:return
+        try:
+            payload={"format":"blockforge-scene","version":1,"scene":scene}
+            self._atomic_write(Path(path),json.dumps(payload,ensure_ascii=False,indent=2))
+            self.set_status("Escena exportada: "+Path(path).name)
+        except (OSError,TypeError,ValueError) as exc:
+            messagebox.showerror("Exportar escena",f"No se pudo exportar la escena: {exc}")
+
+    def import_scene_file(self):
+        """Importa una escena como una escena nueva sin sobrescribir las existentes."""
+        path=filedialog.askopenfilename(
+            title="Importar escena",
+            filetypes=[("Escenas BlockForge","*.bscene.json"),("Archivos JSON","*.json"),("Todos los archivos","*.*")]
+        )
+        if not path:return
+        try:
+            data=json.loads(Path(path).read_text(encoding="utf-8"))
+            scene=data.get("scene") if isinstance(data,dict) and data.get("format")=="blockforge-scene" else data
+            if not isinstance(scene,dict):
+                raise ValueError("El archivo no contiene una escena válida.")
+            name=str(scene.get("name","Escena importada")).strip() or "Escena importada"
+            objects=scene.get("objects",[])
+            if not isinstance(objects,list) or any(not isinstance(obj,dict) for obj in objects):
+                raise ValueError("La lista de objetos de la escena no es válida.")
+            import copy
+            imported=copy.deepcopy(scene)
+            imported["name"]=name
+            imported["objects"]=objects
+            existing={str(item.get("name","")).casefold() for item in self.scenes}
+            base=name
+            suffix=2
+            while imported["name"].casefold() in existing:
+                imported["name"]=f"{base} ({suffix})"
+                suffix+=1
+            self._store_current_scene()
+            self.scenes.append(imported)
+            self.current_scene=len(self.scenes)-1
+            self.scene_objects=imported["objects"]
+            self.selected_object=None
+            self.refresh_scene_selector()
+            self.load_camera_settings()
+            self.draw_scene()
+            self.set_status("Escena importada: "+imported["name"])
+        except (OSError,UnicodeError,json.JSONDecodeError,ValueError,TypeError) as exc:
+            messagebox.showerror("Importar escena",f"No se pudo importar la escena: {exc}")
 
     def duplicate_scene(self):
         self._store_current_scene()
