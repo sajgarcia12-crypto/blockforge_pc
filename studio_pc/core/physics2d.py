@@ -64,7 +64,9 @@ def step_physics(objects, velocities, grounded, dt, ground_y=600.0):
                         obj["x"] = oright
                     vx = 0.0
                     contacts.add(tuple(sorted((i, j))))
-            obj["y"] = y + vy * sub_dt
+            previous_y = _rect(obj)[1]
+            previous_bottom = _rect(obj)[3]
+            obj["y"] = previous_y + vy * sub_dt
             landed = False
             for j, other in enumerate(objects):
                 if i == j or not obj.get("collisions", True) or not other.get("collisions", True):
@@ -72,13 +74,15 @@ def step_physics(objects, velocities, grounded, dt, ground_y=600.0):
                 ox, oy, oright, obottom = _rect(other)
                 nx, ny, nright, nbottom = _rect(obj)
                 if nx < oright and nright > ox and ny < obottom and nbottom > oy:
-                    if vy >= 0:
+                    if vy >= 0 and previous_bottom <= oy + 0.001:
                         obj["y"] = oy - (nbottom - ny)
                         landed = True
-                    else:
+                        vy = 0.0
+                        contacts.add(tuple(sorted((i, j))))
+                    elif vy < 0 and previous_y >= obottom - 0.001:
                         obj["y"] = obottom
-                    vy = 0.0
-                    contacts.add(tuple(sorted((i, j))))
+                        vy = 0.0
+                        contacts.add(tuple(sorted((i, j))))
             _, y, _, bottom = _rect(obj)
             if bottom >= ground_y:
                 obj["y"] = ground_y - (bottom - y)
