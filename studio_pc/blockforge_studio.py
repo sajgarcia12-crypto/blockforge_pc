@@ -995,7 +995,12 @@ class Studio(tk.Tk):
         p=self.project/"Proyecto.blockforge.json"
         if p.exists():
             try:
-                data=json.loads(p.read_text(encoding="utf-8"));self.code.delete("1.0","end");self.code.insert("1.0",data.get("grafisript",START_CODE))
+                data=json.loads(p.read_text(encoding="utf-8"))
+                self.scripts=data.get("scripts",{"Principal":data.get("grafisript",START_CODE)}) or {"Principal":START_CODE}
+                self.current_script=data.get("current_script",next(iter(self.scripts)))
+                if self.current_script not in self.scripts:self.current_script=next(iter(self.scripts))
+                self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[self.current_script])
+                if hasattr(self,"script_combo"):self.refresh_script_selector()
                 self.scenes=data.get("scenes",[{"name":"Escena 1","objects":data.get("scene_objects",[])}]);self.scenes=self.scenes or [{"name":"Escena 1","objects":[]}];self.current_scene=max(0,min(int(data.get("current_scene",0)),len(self.scenes)-1));self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.refresh_scene_selector();self.load_camera_settings();self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_var.set(self.current_animation);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(data.get("fps","8")));self.refresh_frames();self.draw_sprite();self.draw_scene()
                 for a in data.get("assets",[]):self.add_asset(a["path"],a["type"])
                 self.filter_resource_tree()
@@ -1012,7 +1017,8 @@ class Studio(tk.Tk):
         (self.project/"Recursos").mkdir(exist_ok=True)
         self.sprite_animations[self.current_animation]=self.frames
         self._store_current_scene()
-        data={"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"version":"prototipo-0.3"}
+        self._sync_current_script()
+        data={"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"scripts":self.scripts,"current_script":self.current_script,"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"version":"prototipo-0.3"}
         (self.project/"Proyecto.blockforge.json").write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
         (self.project/"main.grafi").write_text(data["grafisript"],encoding="utf-8")
         self.registrar_proyecto_reciente(self.project)
