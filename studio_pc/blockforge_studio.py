@@ -7,10 +7,12 @@ try:
     from studio_pc.core.grafisript_runtime import Runtime, GrafisriptError
     from studio_pc.core.audio_assets import validar_audio
     from studio_pc.core.physics2d import step_physics
+    from studio_pc.home_dashboard import PanelInicio
 except ModuleNotFoundError:
     from core.grafisript_runtime import Runtime, GrafisriptError
     from core.audio_assets import validar_audio
     from core.physics2d import step_physics
+    from home_dashboard import PanelInicio
 try:
     from PIL import Image, ImageDraw, ImageTk
 except ImportError:
@@ -36,6 +38,63 @@ class Studio(tk.Tk):
         self.project=None; self.assets=[]; self.scenes=[{"name":"Escena 1","objects":[]}]; self.current_scene=0; self.scene_objects=self.scenes[0]["objects"]; self.selected_object=None; self.sprite_size=32; self.frames=[self.blank_frame()]; self.frame_index=0
         self.pixel_color="#ffffff"; self.paint_mode="pintar"; self.cells={}; self.image_cache=[]; self.node_items=[]; self.drag_node=None; self.node_pick=None; self.node_links=[]; self.playing=False; self.liquid_type=tk.StringVar(value="Agua"); self.liquid_color="#39a9ff"
         self.build_ui(); self.set_status("Listo · Proyecto nuevo · Guardado local")
+        self.after(100, self.mostrar_inicio)
+
+    def ruta_recientes(self):
+        return Path.home() / ".blockforge_studio_pc" / "proyectos_recientes.json"
+
+    def proyectos_recientes(self):
+        archivo = self.ruta_recientes()
+        try:
+            datos = json.loads(archivo.read_text(encoding="utf-8"))
+            return [str(Path(p)) for p in datos if Path(p).is_dir()][:12]
+        except (OSError, ValueError, TypeError):
+            return []
+
+    def registrar_proyecto_reciente(self, ruta):
+        ruta = str(Path(ruta).resolve())
+        recientes = [p for p in self.proyectos_recientes() if p != ruta]
+        recientes.insert(0, ruta)
+        archivo = self.ruta_recientes()
+        archivo.parent.mkdir(parents=True, exist_ok=True)
+        archivo.write_text(json.dumps(recientes[:12], ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def mostrar_inicio(self):
+        self.withdraw()
+        self.home_window = PanelInicio(
+            self, self.proyectos_recientes(),
+            self.nuevo_desde_inicio, self.abrir_desde_inicio,
+            self.abrir_ruta_desde_inicio, self.cerrar_desde_inicio
+        )
+
+    def cerrar_desde_inicio(self):
+        self.destroy()
+
+    def _entrar_al_editor(self):
+        if getattr(self, "home_window", None) and self.home_window.winfo_exists():
+            self.home_window.destroy()
+        self.deiconify()
+        self.lift()
+
+    def nuevo_desde_inicio(self):
+        carpeta = filedialog.askdirectory(parent=self.home_window, title="Elige dónde crear tu proyecto")
+        if not carpeta:
+            return
+        self.project = Path(carpeta)
+        (self.project / "Recursos").mkdir(parents=True, exist_ok=True)
+        (self.project / "Escenas").mkdir(exist_ok=True)
+        self.registrar_proyecto_reciente(self.project)
+        self.set_status("Proyecto creado · " + str(self.project))
+        self._entrar_al_editor()
+
+    def abrir_desde_inicio(self):
+        carpeta = filedialog.askdirectory(parent=self.home_window, title="Selecciona la carpeta del proyecto")
+        if carpeta:
+            self.abrir_ruta_desde_inicio(carpeta)
+
+    def abrir_ruta_desde_inicio(self, carpeta):
+        self.abrir_proyecto_desde_ruta(carpeta)
+        self._entrar_al_editor()
     def blank_frame(self):
         return [["#00000000" for _ in range(32)] for __ in range(32)]
     def build_ui(self):
@@ -674,12 +733,15 @@ class Studio(tk.Tk):
     def new_project(self):
         folder=filedialog.askdirectory(title="Selecciona la carpeta para tu proyecto")
         if not folder:return
-        self.project=Path(folder);(self.project/"Recursos").mkdir(exist_ok=True);(self.project/"Escenas").mkdir(exist_ok=True)
+        self.project=Path(folder);(self.project/"Recursos").mkdir(parents=True,exist_ok=True);(self.project/"Escenas").mkdir(exist_ok=True)
+        self.registrar_proyecto_reciente(self.project)
         self.set_status("Proyecto creado en "+folder)
     def open_project(self):
         folder=filedialog.askdirectory(title="Abrir carpeta de proyecto")
-        if not folder:return
-        self.project=Path(folder);self.set_status("Proyecto abierto: "+folder)
+        if folder:self.abrir_proyecto_desde_ruta(folder)
+    def abrir_proyecto_desde_ruta(self, folder):
+        self.project=Path(folder);self.project.mkdir(parents=True,exist_ok=True)
+        self.set_status("Proyecto abierto: "+str(self.project))
         self.scene_objects=[];self.selected_object=None;self.assets=[];self.asset_tree.delete(*self.asset_tree.get_children())
         p=self.project/"Proyecto.blockforge.json"
         if p.exists():
@@ -689,6 +751,10 @@ class Studio(tk.Tk):
                 for a in data.get("assets",[]):self.add_asset(a["path"],a["type"])
                 self.filter_resource_tree()
             except Exception as e:messagebox.showwarning("Proyecto",f"No se pudo leer el archivo de proyecto: {e}")
+        else:
+            self.scenes=[{"name":"Escena 1","objects":[]}];self.current_scene=0;self.scene_objects=self.scenes[0]["objects"]
+            self.refresh_scene_selector();self.load_camera_settings();self.draw_scene()
+        self.registrar_proyecto_reciente(self.project)
     def save_project(self):
         if not self.project:
             folder=filedialog.askdirectory(title="Carpeta del proyecto")
@@ -700,6 +766,7 @@ class Studio(tk.Tk):
         data={"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"version":"prototipo-0.3"}
         (self.project/"Proyecto.blockforge.json").write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
         (self.project/"main.grafi").write_text(data["grafisript"],encoding="utf-8")
+        self.registrar_proyecto_reciente(self.project)
         self.set_status("Proyecto guardado · "+str(self.project))
 if __name__=="__main__":
     if Image is None:print("Aviso: Pillow no está instalado. Instala con: pip install pillow")
