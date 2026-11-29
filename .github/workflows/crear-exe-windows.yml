@@ -2,9 +2,6 @@ name: Construir BlockForge Studio para Windows
 # La compilación incluye icono generado y carpeta de recursos internos.
 
 on:
-  push:
-    branches:
-      - feature/editor-ui-reference
   workflow_dispatch:
 
 permissions:
