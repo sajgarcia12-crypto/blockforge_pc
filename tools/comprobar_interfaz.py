@@ -39,12 +39,7 @@ def main():
         end_pixel = int((end_event_x - origin_x) / cell), int((end_event_y - origin_y) / cell)
         app.paint(type("Event", (), {"x": start_event_x, "y": start_event_y})())
         app.paint(type("Event", (), {"x": end_event_x, "y": end_event_y})())
-        print("LINE DEBUG", cell, origin_x, origin_y, start_pixel, end_pixel, app.shape_start, app.shape_current, app.paint_mode, app.pixel_color, app.frame_index, len(app.frames), app._shape_points(app.shape_start, app.shape_current, "linea"))
-        print("PRE LINE", app.frames[app.frame_index][2][2])
         app.paint_release()
-        print("POST LINE", app.frames[app.frame_index][2][2], app.shape_start, app.shape_current)
-        painted = [(x, y) for y, row in enumerate(app.frames[app.frame_index]) for x, pixel in enumerate(row) if pixel == "#ff0000]
-        print("LINE PIXELS", painted)
         assert app.frames[app.frame_index][start_pixel[1]][start_pixel[0]] == "#ff0000" and app.frames[app.frame_index][end_pixel[1]][end_pixel[0]] == "#ff0000", "Line tool should paint between its endpoints"
 
         app.paint_mode = "rectangulo"
