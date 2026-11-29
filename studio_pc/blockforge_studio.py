@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """BlockForge Studio PC — editor de prototipo en español. Requiere Python 3.11 y Pillow."""
-import json, os, sys, subprocess, threading, time, math, tkinter as tk
+import json, os, sys, subprocess, threading, time, math, tkinter as tk, zipfile
 from tkinter import ttk, filedialog, messagebox, colorchooser, simpledialog
 from pathlib import Path
 try:
@@ -468,6 +468,7 @@ class Studio(tk.Tk):
         tk.Button(tools,text="🖌 Pintar",command=lambda:self.set_mode("pintar"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5);tk.Button(tools,text="╱ Línea",command=lambda:self.set_mode("linea"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5);tk.Button(tools,text="□ Rectángulo",command=lambda:self.set_mode("rectangulo"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="⌫ Borrador",command=lambda:self.set_mode("borrar"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="Importar imagen",command=self.import_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
+        tk.Button(tools,text="Biblioteca predeterminada",command=self.abrir_biblioteca_predeterminada,bg="#34305a",fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="▶ Reproducir animación",command=self.toggle_animation,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="Exportar PNG",command=self.export_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="Exportar atlas",command=self.export_atlas,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
@@ -592,6 +593,67 @@ class Studio(tk.Tk):
     def delete_frame(self):
         if len(self.frames)<=1:return
         del self.frames[self.frame_index];self.frame_index=max(0,self.frame_index-1);self.refresh_frames();self.draw_sprite()
+    def ruta_paquete_recursos(self):
+        base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+        return base / "studio_pc" / "assets" / "recursos_predeterminados.zip"
+
+    def abrir_biblioteca_predeterminada(self):
+        paquete = self.ruta_paquete_recursos()
+        if not paquete.exists():
+            messagebox.showwarning("Biblioteca predeterminada", "No se encontró el paquete integrado de recursos.")
+            return
+        ventana = tk.Toplevel(self); ventana.title("Biblioteca predeterminada de BlockForge")
+        ventana.geometry("520x560"); ventana.configure(bg=BG)
+        tk.Label(ventana,text="ANIMACIONES DE PERSONAJE",bg=BG,fg=ACCENT,font=("Segoe UI",11,"bold")).pack(anchor="w",padx=14,pady=(14,6))
+        for etiqueta, clave in [("Reposo","idle"),("Correr","run"),("Saltar","jump"),("Caer","fall"),("Herido","hurt"),("Hablar","talk"),("Morir","die")]:
+            tk.Button(ventana,text=etiqueta,command=lambda k=clave,n=etiqueta:self.cargar_animacion_predeterminada(k,n,paquete,ventana),bg=PANEL2,fg=TEXT,relief="flat",anchor="w").pack(fill="x",padx=14,pady=3)
+        tk.Label(ventana,text="SUELOS Y TERRENOS",bg=BG,fg=ACCENT,font=("Segoe UI",11,"bold")).pack(anchor="w",padx=14,pady=(18,6))
+        for material in ["cesped","tierra","cemento","arena"]:
+            tk.Button(ventana,text="Importar suelo: "+material.capitalize(),command=lambda m=material:self.importar_suelo_predeterminado(m,paquete),bg=PANEL2,fg=TEXT,relief="flat",anchor="w").pack(fill="x",padx=14,pady=3)
+        tk.Label(ventana,text="Las animaciones se cargan como fotogramas editables. Los suelos se copian a Recursos/Suelos del proyecto.",bg=BG,fg=SUAVE,wraplength=470,justify="left").pack(anchor="w",padx=14,pady=16)
+
+    def cargar_animacion_predeterminada(self, clave, etiqueta, paquete, ventana=None):
+        if Image is None:
+            messagebox.showerror("Biblioteca","No está disponible el lector de imágenes.");return
+        try:
+            with zipfile.ZipFile(paquete) as archivo:
+                prefijo="sprites/"+clave+"/"
+                meta=json.loads(archivo.read(prefijo+clave+".json").decode("utf-8"))
+                hoja=Image.open(archivo.open(prefijo+clave+"_sheet.webp")).convert("RGBA")
+                ancho=int(meta["frame_width"]);alto=int(meta["frame_height"]);cantidad=int(meta["frames"]);fotogramas=[]
+                for indice in range(cantidad):
+                    cuadro=hoja.crop((indice*ancho,0,(indice+1)*ancho,alto)).resize((32,32),Image.Resampling.NEAREST)
+                    matriz=self.blank_frame()
+                    for y in range(32):
+                        for x in range(32):
+                            r,g,b,a=cuadro.getpixel((x,y))
+                            matriz[y][x]=f"#{r:02x}{g:02x}{b:02x}" if a else "#00000000"
+                    fotogramas.append(matriz)
+            self.current_animation=etiqueta;self.sprite_animations[etiqueta]=fotogramas
+            self.animation_var.set(etiqueta);self.frames=fotogramas;self.frame_index=0;self.fps.set(str(meta.get("fps",12)))
+            self.refresh_frames();self.draw_sprite();self.bottom_dock.select(self.sprite_tab)
+            self.set_status("Animación cargada: "+etiqueta+" · "+str(len(fotogramas))+" fotogramas")
+            if ventana and ventana.winfo_exists():ventana.destroy()
+        except Exception as ex:
+            messagebox.showerror("Biblioteca","No se pudo cargar la animación: "+str(ex))
+
+    def importar_suelo_predeterminado(self, material, paquete):
+        if not self.project:
+            messagebox.showinfo("Importar suelo","Primero crea o abre un proyecto.");return
+        destino=self.project/"Recursos"/"Suelos"/material
+        try:
+            destino.mkdir(parents=True,exist_ok=True)
+            with zipfile.ZipFile(paquete) as archivo:
+                prefijo="suelos/"+material+"/"
+                nombres=[n for n in archivo.namelist() if n.startswith(prefijo) and not n.endswith("/")]
+                for nombre in nombres:
+                    salida=destino/Path(nombre).name;salida.write_bytes(archivo.read(nombre))
+                    if salida.suffix.lower() in (".webp",".png"):self.add_asset(str(salida),"suelo")
+            self.set_status("Suelo "+material+" importado en Recursos/Suelos")
+            messagebox.showinfo("Suelo importado","El conjunto de "+material+" se copió al proyecto.")
+        except Exception as ex:
+            messagebox.showerror("Importar suelo","No se pudo importar: "+str(ex))
+
     def import_sprite(self):
         if Image is None:messagebox.showerror("Falta Pillow","Instala Pillow para importar imágenes.");return
         path=filedialog.askopenfilename(title="Importar sprite",filetypes=[("Imágenes","*.png *.gif *.bmp *.jpg *.jpeg"),("Todos","*.*")])
