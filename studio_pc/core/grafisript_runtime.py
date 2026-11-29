@@ -31,11 +31,14 @@ def eval_expr(text,variables):
         raise GrafisriptError("Expresión no permitida: "+ast.dump(n))
     return ev(node)
 class Runtime:
-    def __init__(self,input_provider=None):
+    def __init__(self,input_provider=None,scene_objects=None):
         self.input_provider=input_provider or (lambda prompt:"")
+        self.scene_objects=[dict(obj) for obj in (scene_objects or [])]
         self.variables={};self.constants=set();self.output=[];self.objects={};self.functions={};self.scene="Principal"
     def run(self,source):
-        self.variables={};self.constants=set();self.output=[];self.objects={};self.functions={};self.scene="Principal"
+        self.variables={};self.constants=set();self.output=[]
+        self.objects={str(obj.get("name",f"Objeto {i+1}")):dict(obj) for i,obj in enumerate(self.scene_objects)}
+        self.functions={};self.scene="Principal"
         lines=source.splitlines()
         # Register functions first; function bodies are skipped during top-level pass.
         i=0
