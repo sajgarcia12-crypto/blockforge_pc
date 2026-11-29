@@ -2,6 +2,12 @@
 
 Proyecto de escritorio independiente de BlockForge Android.
 
+## Studio PC renovado (prototipo experimental)
+
+Se añadió una interfaz de escritorio en español en `studio_pc/`: editor pixel-art, fotogramas y reproducción básica, escena de muestra, Grafisript con intérprete experimental, nodos con enlaces visuales y panel de recursos. El detalle de módulos, instalación y límites se encuentra en `studio_pc/README.md`.
+
+La interfaz aún no es un motor completo: el runtime Python es experimental y no está conectado al runtime C++; escenas y nodos son prototipos; no hay simulación de líquido, físicas completas, audio runtime ni exportación de juegos. No se generó EXE.
+
 ## Componentes
 - Aplicación Windows nativa en C++20: `src/main.cpp`.
 - Motor 2D y runtime Grafisript: `src/core/`.
