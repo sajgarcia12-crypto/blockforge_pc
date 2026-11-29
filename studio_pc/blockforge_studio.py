@@ -55,6 +55,10 @@ class Studio(tk.Tk):
         for label,desc in [("Transformación","Posición · Rotación · Escala"),("Sprite","Imagen, tamaño y origen"),("Colisión 2D","Caja · Círculo · Polígono"),("Física","Gravedad · Masa · Fricción"),("Animación","Controlador de fotogramas"),("Audio","Sonido y música")]:
             box=tk.LabelFrame(right,text=label,bg=PANEL,fg=TEXT);box.pack(fill="x",pad=6)
             tk.Label(box,text=desc,bg=PANEL,fg=MUTED).pack(anchor="w",pad=5)
+        liquid=tk.LabelFrame(right,text="Líquidos 2D · maqueta",bg=PANEL,fg=TEXT);liquid.pack(fill="x",pad=6)
+        ttk.Combobox(liquid,textvariable=self.liquid_type,values=["Agua","Lava","Gel","Líquido personalizado"],state="readonly").pack(fill="x",pad=5)
+        tk.Button(liquid,text="Añadir capa de líquido",command=self.add_liquid,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
+        tk.Label(liquid,text="Marcador visual; no simula física.",bg=PANEL,fg=MUTED).pack(anchor="w",pad=4)
         self.draw_scene()
     def draw_scene(self):
         c=self.scene_canvas;c.delete("all");w=max(c.winfo_width(),400);h=max(c.winfo_height(),300)
@@ -65,8 +69,10 @@ class Studio(tk.Tk):
         c.create_rectangle(w/2-90,h/2-65,w/2+90,h/2+65,fill="#344960",outline=ACCENT,width=2)
         c.create_text(w/2,h/2,text="Jugador\nSprite pendiente",fill=TEXT,justify="center")
         c.create_text(18,h-24,text="Cuadrícula 32 px · panel de escena de primera versión",anchor="w",fill=MUTED)
+    def add_liquid(self):
+        self.scene_list.insert("end","Capa de "+self.liquid_type.get());self.set_status("Capa líquida visual añadida · simulación pendiente");self.draw_scene()
     def add_scene_object(self):
-        name=tk.simpledialog.askstring("Nuevo objeto","Nombre del objeto:") if hasattr(tk,"simpledialog") else None
+        name=simpledialog.askstring("Nuevo objeto","Nombre del objeto:")
         if name:self.scene_list.insert("end",name);self.set_status("Objeto agregado: "+name)
     def build_sprite(self):
         outer=tk.Frame(self.sprite_tab,bg=BG);outer.pack(fill="both",expand=True)
@@ -81,7 +87,8 @@ class Studio(tk.Tk):
         tk.Button(tools,text="Elegir color",command=self.pick_color,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="🖌 Pintar",command=lambda:self.set_mode("pintar"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="⌫ Borrador",command=lambda:self.set_mode("borrar"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
-        tk.Button(tools,text="Importar imagen",command=self.import_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)\n        tk.Button(tools,text="▶ Reproducir animación",command=self.toggle_animation,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
+        tk.Button(tools,text="Importar imagen",command=self.import_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
+        tk.Button(tools,text="▶ Reproducir animación",command=self.toggle_animation,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="Exportar PNG",command=self.export_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="Limpiar fotograma",command=self.clear_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Label(tools,text="Tamaño: 32×32\nDibuja pixel a pixel\n",bg=PANEL,fg=MUTED,justify="left").pack(padx=10,pady=8)
@@ -94,7 +101,16 @@ class Studio(tk.Tk):
         tk.Button(timeline,text="Eliminar",command=self.delete_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=5)
         tk.Label(timeline,text="FPS",bg=PANEL,fg=TEXT).pack(side="left",pad=(14,2));self.fps=tk.StringVar(value="8");tk.Entry(timeline,textvariable=self.fps,width=4).pack(side="left")
         self.refresh_frames();self.draw_sprite()
-    def toggle_animation(self):\n        if self.playing:self.playing=False;self.set_status("Animación detenida");return\n        self.playing=True;self.animate()\n    def animate(self):\n        if not self.playing:return\n        self.frame_index=(self.frame_index+1)%len(self.frames);self.refresh_frames();self.draw_sprite()\n        try:delay=max(20,int(1000/float(self.fps.get())))\n        except Exception:delay=125\n        self.after(delay,self.animate)\n    def set_mode(self,m):self.paint_mode=m
+    def toggle_animation(self):
+        if self.playing:self.playing=False;self.set_status("Animación detenida");return
+        self.playing=True;self.animate()
+    def animate(self):
+        if not self.playing:return
+        self.frame_index=(self.frame_index+1)%len(self.frames);self.refresh_frames();self.draw_sprite()
+        try:delay=max(20,int(1000/float(self.fps.get())))
+        except Exception:delay=125
+        self.after(delay,self.animate)
+    def set_mode(self,m):self.paint_mode=m
     def choose_color(self,c):self.pixel_color=c
     def pick_color(self):
         c=colorchooser.askcolor(color=self.pixel_color,title="Color del pincel")[1]
