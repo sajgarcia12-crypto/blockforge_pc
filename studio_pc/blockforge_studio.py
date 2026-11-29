@@ -132,7 +132,7 @@ class Studio(tk.Tk):
         tk.Label(diag,text="DIAGNÓSTICO EN TIEMPO REAL",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",pad=8)
         report=tk.Text(diag,bg="#111722",fg=TEXT,wrap="word",height=20,relief="flat");report.pack(fill="both",expand=True,padx=6,pady=5)
         originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];player_index=self.selected_object if self.selected_object is not None else 0
-        player_index=max(0,min(player_index,len(objects)-1));speed=260;vel=[0.0,0.0];last=time.time();keys=set();collision_pairs=set();issues=[];frame_count=0;fps_value=0
+        player_index=max(0,min(player_index,len(objects)-1));speed=260;vel=[0.0,0.0];last=time.time();fps_epoch=last;keys=set();collision_pairs=set();issues=[];frame_count=0;fps_value=0
         def rect(o):return (o.get("x",0),o.get("y",0),o.get("x",0)+o.get("size",48),o.get("y",0)+o.get("size",48))
         def overlaps(a,b):return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
         def reset():
@@ -159,7 +159,7 @@ class Studio(tk.Tk):
         def key_up(e):keys.discard(e.keysym.lower())
         win.bind("<KeyPress>",key_down);win.bind("<KeyRelease>",key_up);win.bind("<Escape>",lambda e:win.destroy());win.focus_force()
         def tick():
-            nonlocal vel,last,collision_pairs,issues,frame_count,fps_value
+            nonlocal vel,last,collision_pairs,issues,frame_count,fps_value,fps_epoch
             if not win.winfo_exists():return
             now=time.time();dt=min(now-last,.04);last=now;h=max(canvas.winfo_height(),300);ground=h*.68
             collision_pairs=set();issues=[];p=objects[player_index];ps=p.get("size",48)
