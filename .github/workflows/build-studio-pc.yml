@@ -1,0 +1,26 @@
+name: Empaquetar BlockForge Studio PC (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Crear ejecutable Windows
+        run: pyinstaller --noconfirm --clean --windowed --name BlockForgeStudio --collect-all PIL studio_pc/blockforge_studio.py
+      - name: Empaquetar ZIP
+        run: Compress-Archive -Path dist/BlockForgeStudio/* -DestinationPath BlockForgeStudio-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlockForgeStudio-Windows
+          path: BlockForgeStudio-Windows.zip
