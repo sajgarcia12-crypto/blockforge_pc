@@ -15,7 +15,9 @@ except ImportError:
     Image = ImageDraw = ImageTk = None
 
 APP_TITLE = "BlockForge Studio PC · Grafisript"
-BG="#151923"; PANEL="#202633"; PANEL2="#262e3d"; TEXT="#e7edf7"; MUTED="#9ba8bd"; ACCENT="#64b5ff"; GREEN="#66d9a5"
+# Paleta inspirada en el diseño de referencia: carbón, azul y acentos neón.
+BG="#151923"; PANEL="#202633"; PANEL2="#262e3d"; TEXT="#e7edf7"; MUTED="#9ba8bd"; ACCENT="#35c8ff"; GREEN="#62e6a5"
+NODE_COLORS={"Evento":"#087b55","Mostrar":"#1674c7","Variable":"#9b55d6","Condición":"#8b42c6","Movimiento":"#1674c7","Colisión":"#a34c16","Audio":"#c24b82","Animación":"#1c9a9a"}
 START_CODE='''# Mi juego en Grafisript
 Crear variable Nombre = "Mi juego"
 Mostrar "¡Hola desde BlockForge!"
@@ -38,7 +40,7 @@ class Studio(tk.Tk):
         top=tk.Frame(self,bg="#10141c",height=58);top.pack(fill="x")
         tk.Label(top,text="◆ BLOCKFORGE",font=("Segoe UI",16,"bold"),bg="#10141c",fg=ACCENT).pack(side="left",padx=16)
         tk.Label(top,text="STUDIO PC",font=("Segoe UI",10,"bold"),bg="#10141c",fg=TEXT).pack(side="left",padx=3)
-        for label,cmd in [("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Importar recurso",self.import_asset),("▶ Ejecutar",self.run_code)]:
+        for label,cmd in [("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Recursos",self.import_asset),("▶ Jugar",self.run_code)]:
             tk.Button(top,text=label,command=cmd,bg=PANEL2,fg=TEXT,activebackground=ACCENT,relief="flat",padx=12,pady=6).pack(side="right",padx=4,pady=9)
         self.tabs=ttk.Notebook(self);self.tabs.pack(fill="both",expand=True,padx=10,pady=10)
         self.scene_tab=tk.Frame(self.tabs,bg=BG);self.sprite_tab=tk.Frame(self.tabs,bg=BG);self.code_tab=tk.Frame(self.tabs,bg=BG);self.nodes_tab=tk.Frame(self.tabs,bg=BG);self.assets_tab=tk.Frame(self.tabs,bg=BG)
@@ -215,14 +217,15 @@ class Studio(tk.Tk):
             tk.Button(head,text="+ "+n,command=lambda name=n:self.add_node(name),bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=3)
         self.node_canvas=tk.Canvas(self.nodes_tab,bg="#111722",highlightthickness=0);self.node_canvas.pack(fill="both",expand=True)
         self.node_canvas.bind("<Button-1>",self.node_click);self.node_canvas.bind("<B1-Motion>",self.node_drag);self.node_canvas.bind("<ButtonRelease-1>",lambda e:setattr(self,"drag_node",None))
-        tk.Label(self.nodes_tab,text="Haz clic en un nodo y después en otro para crear un enlace visual. Aún no genera código.",bg=PANEL,fg=MUTED).pack(anchor="w",pad=5)
+        tk.Label(self.nodes_tab,text="Nodos coloridos · clic en dos nodos para conectar · arrastra para organizar. Las conexiones son visuales (la ejecución por nodos aún no está conectada).",bg=PANEL,fg=MUTED).pack(anchor="w",pad=5)
         self.add_node("Evento");self.add_node("Movimiento");self.add_node("Colisión")
     def add_node(self,name):
         if not hasattr(self,"node_canvas"):return
         x=60+len(self.node_items)*70;y=70+(len(self.node_items)%4)*85
-        item=self.node_canvas.create_rectangle(x,y,x+170,y+65,fill="#283449",outline=ACCENT,width=2)
-        text=self.node_canvas.create_text(x+85,y+20,text=name,fill=TEXT,font=("Segoe UI",10,"bold"))
-        port=self.node_canvas.create_oval(x+160,y+26,x+174,y+40,fill=GREEN,outline="")
+        node_color=NODE_COLORS.get(name,"#35445a")
+        item=self.node_canvas.create_rectangle(x,y,x+170,y+65,fill=node_color,outline="#6caeff",width=1.5)
+        text=self.node_canvas.create_text(x+85,y+25,text=name,fill="#f5f8ff",font=("Segoe UI",10,"bold"))
+        port=self.node_canvas.create_oval(x+160,y+26,x+174,y+40,fill="#b7f36b",outline="#273444",width=1)
         self.node_items.append((item,text,port,x,y,name));self.set_status(f"Nodo agregado: {name} · prototipo visual")
     def node_click(self,e):
         found=self.node_canvas.find_closest(e.x,e.y)
@@ -238,7 +241,7 @@ class Studio(tk.Tk):
         self.node_canvas.delete("link")
         for a,b in self.node_links:
             A=self.node_items[a];B=self.node_items[b]
-            self.node_canvas.create_line(A[3]+170,A[4]+33,B[3],B[4]+33,fill=GREEN,width=2,arrow="last",tags="link")
+            self.node_canvas.create_line(A[3]+170,A[4]+33,B[3],B[4]+33,fill="#b7f36b",width=3,arrow="last",tags="link")
     def node_drag(self,e):
         if self.drag_node is None:return
         item,text,port,x,y,name=self.node_items[self.drag_node];dx=e.x-x;dy=e.y-y
