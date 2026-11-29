@@ -249,8 +249,20 @@ class Studio(tk.Tk):
         for y in range(0,h,32):c.create_line(0,y,w,y,fill="#273244")
         if not self.scene_objects:c.create_text(w/2,h/2,text="Escena vacía · usa + Crear objeto",fill=MUTED,font=("Segoe UI",12))
         for obj in self.scene_objects:
-            x=obj.get("x",100);y=obj.get("y",120);size=obj.get("size",48);selected=obj is self.get_selected_object()
-            c.create_rectangle(x,y,x+size,y+size,fill=obj.get("color","#4777b6"),outline=ACCENT if selected else "#8aa0bb",width=3 if selected else 1)
+            x=float(obj.get("x",100));y=float(obj.get("y",120));size=max(1,int(obj.get("size",48)));selected=obj is self.get_selected_object()
+            sprite_path=obj.get("sprite");rendered=False
+            if sprite_path and Image is not None and ImageTk is not None:
+                try:
+                    cache=getattr(self,"_scene_sprite_cache",{})
+                    key=(str(sprite_path),size);photo=cache.get(key)
+                    if photo is None:
+                        photo=ImageTk.PhotoImage(Image.open(sprite_path).convert("RGBA").resize((size,size),Image.Resampling.NEAREST))
+                        cache[key]=photo;self._scene_sprite_cache=cache
+                    c.create_image(x,y,image=photo,anchor="nw");rendered=True
+                except (OSError,ValueError,tk.TclError):
+                    rendered=False
+            if not rendered:c.create_rectangle(x,y,x+size,y+size,fill=obj.get("color","#4777b6"),outline=ACCENT if selected else "#8aa0bb",width=3 if selected else 1)
+            else:c.create_rectangle(x,y,x+size,y+size,outline=ACCENT if selected else "#8aa0bb",width=3 if selected else 1)
             c.create_text(x+size/2,y-10,text=obj.get("name","Objeto"),fill=TEXT if selected else MUTED,font=("Segoe UI",9))
         c.create_text(16,12,text="VISTA DE ESCENA · clic/arrastrar",anchor="nw",fill=MUTED,font=("Segoe UI",9))
         c.create_text(16,h-18,text="Cuadrícula 32 px · objetos editables",anchor="w",fill=MUTED,font=("Segoe UI",9))
@@ -443,6 +455,28 @@ class Studio(tk.Tk):
     def get_selected_object(self):
         if self.selected_object is None or self.selected_object>=len(self.scene_objects):return None
         return self.scene_objects[self.selected_object]
+    def add_sprite_to_scene(self):
+        path=filedialog.askopenfilename(title="Añadir sprite a la escena",filetypes=[("Imágenes","*.png *.gif *.bmp *.jpg *.jpeg")])
+        if not path:return
+        try:
+            if self.project:
+                import shutil
+                folder=self.project/"Recursos"/"Sprites";folder.mkdir(parents=True,exist_ok=True)
+                destination=folder/Path(path).name
+                if Path(path).resolve()!=destination.resolve():shutil.copy2(path,destination)
+                path=str(destination)
+            base=Path(path).stem;name=base
+            used={str(o.get("name","")).casefold() for o in self.scene_objects};n=2
+            while name.casefold() in used:name=f"{base}_{n}";n+=1
+            obj={"name":name,"x":80+len(self.scene_objects)*36,"y":100+len(self.scene_objects)*24,
+                 "size":64,"color":"#4777b6","physics":True,"gravity":980,"friction":5,
+                 "collisions":True,"sprite":path,"animation":"Reposo"}
+            self.scene_objects.append(obj);self.selected_object=len(self.scene_objects)-1
+            self.add_asset(path,"sprite");self.load_object_inspector(obj);self.draw_scene()
+            self.set_status("Sprite añadido a la escena: "+name)
+        except (OSError,ValueError) as exc:
+            messagebox.showerror("Añadir sprite",str(exc))
+
     def add_scene_object(self):
         name=simpledialog.askstring("Nuevo objeto","Nombre del objeto:")
         if not name:return
