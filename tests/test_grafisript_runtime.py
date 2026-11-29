@@ -46,6 +46,11 @@ class RuntimeTests(unittest.TestCase):
  def test_move_rejects_infinite_coordinates(self):
   rt=Runtime()
   with self.assertRaises(GrafisriptError):rt.run('Crear jugador Heroe\nMover Heroe a 1e309, 20')
+ def test_function_scope_is_restored_after_runtime_error(self):
+  rt=Runtime()
+  code='Crear variable Global = 1\nFuncion Fallar()\n Cambiar Global = 2\n OrdenIncorrecta\nFin_funcion\nFallar()'
+  with self.assertRaises(GrafisriptError):rt.run(code)
+  self.assertEqual(rt.variables["Global"],1)
  def test_unknown_command(self):
   with self.assertRaises(GrafisriptError):Runtime().run('OrdenInventada')
 if __name__=='__main__':unittest.main()
