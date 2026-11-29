@@ -70,6 +70,18 @@ class Studio(tk.Tk):
     def cerrar_desde_inicio(self):
         self.destroy()
 
+    def volver_inicio(self):
+        if self.project is not None:
+            decision = messagebox.askyesnocancel(
+                "Volver al inicio",
+                "¿Quieres guardar el proyecto actual antes de volver al menú principal?"
+            )
+            if decision is None:
+                return
+            if decision:
+                self.save_project()
+        self.mostrar_inicio()
+
     def _entrar_al_editor(self):
         if getattr(self, "home_window", None) and self.home_window.winfo_exists():
             self.home_window.destroy()
@@ -106,7 +118,7 @@ class Studio(tk.Tk):
         top=tk.Frame(self,bg="#10141c",height=44);top.pack(fill="x")
         tk.Label(top,text="◆ BLOCKFORGE",font=("Segoe UI",15,"bold"),bg="#10141c",fg=ACCENT).pack(side="left",padx=12)
         tk.Label(top,text="STUDIO PC",font=("Segoe UI",9,"bold"),bg="#10141c",fg=TEXT).pack(side="left",padx=2)
-        for label,cmd in [("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("▶ Jugar código",self.run_code),("▶ Probar escena",self.start_scene_preview),("Importar",self.import_asset)]:
+        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("▶ Jugar código",self.run_code),("▶ Probar escena",self.start_scene_preview),("Importar",self.import_asset)]:
             tk.Button(top,text=label,command=cmd,bg=PANEL2,fg=TEXT,activebackground=ACCENT,relief="flat",
                      font=("Segoe UI",9),padx=10,pady=5).pack(side="left",padx=4,pady=4)
         self.modebar=tk.Frame(top,bg="#10141c");self.modebar.pack(side="right",padx=10)
