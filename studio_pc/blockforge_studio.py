@@ -24,7 +24,7 @@ class Studio(tk.Tk):
         super().__init__()
         self.title(APP_TITLE); self.geometry("1420x900"); self.minsize(1050,700); self.configure(bg=BG)
         self.project=None; self.assets=[]; self.sprite_size=32; self.frames=[self.blank_frame()]; self.frame_index=0
-        self.pixel_color="#ffffff"; self.paint_mode="pintar"; self.cells={}; self.image_cache=[]; self.node_items=[]; self.drag_node=None; self.playing=False; self.liquid_type=tk.StringVar(value="Agua"); self.liquid_color="#39a9ff"
+        self.pixel_color="#ffffff"; self.paint_mode="pintar"; self.cells={}; self.image_cache=[]; self.node_items=[]; self.drag_node=None; self.node_pick=None; self.node_links=[]; self.playing=False; self.liquid_type=tk.StringVar(value="Agua"); self.liquid_color="#39a9ff"
         self.build_ui(); self.set_status("Listo · Proyecto nuevo · Guardado local")
     def blank_frame(self):
         return [["#00000000" for _ in range(32)] for __ in range(32)]
@@ -207,7 +207,7 @@ class Studio(tk.Tk):
             tk.Button(head,text="+ "+n,command=lambda name=n:self.add_node(name),bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=3)
         self.node_canvas=tk.Canvas(self.nodes_tab,bg="#111722",highlightthickness=0);self.node_canvas.pack(fill="both",expand=True)
         self.node_canvas.bind("<Button-1>",self.node_click);self.node_canvas.bind("<B1-Motion>",self.node_drag);self.node_canvas.bind("<ButtonRelease-1>",lambda e:setattr(self,"drag_node",None))
-        self.add_node("Evento");self.add_node("Movimiento");self.add_node("Colisión")
+        tk.Label(self.nodes_tab,text="Haz clic en un nodo y después en otro para crear un enlace visual. Aún no genera código.",bg=PANEL,fg=MUTED).pack(anchor="w",pad=5)\n        self.add_node("Evento");self.add_node("Movimiento");self.add_node("Colisión")
     def add_node(self,name):
         if not hasattr(self,"node_canvas"):return
         x=60+len(self.node_items)*70;y=70+(len(self.node_items)%4)*85
@@ -223,7 +223,7 @@ class Studio(tk.Tk):
         if self.drag_node is None:return
         item,text,port,x,y,name=self.node_items[self.drag_node];dx=e.x-x;dy=e.y-y
         self.node_canvas.coords(item,x+dx,y+dy,x+dx+170,y+dy+65);self.node_canvas.coords(text,x+dx+85,y+dy+20);self.node_canvas.coords(port,x+dx+160,y+dy+26,x+dx+174,y+dy+40)
-        self.node_items[self.drag_node]=(item,text,port,x+dx,y+dy,name)
+        self.node_items[self.drag_node]=(item,text,port,x+dx,y+dy,name)\n        self.node_canvas.delete("link");self.draw_node_links()
     def build_assets(self):
         self.asset_tree=ttk.Treeview(self.assets_tab,columns=("tipo","ruta"),show="headings");self.asset_tree.heading("tipo",text="Tipo");self.asset_tree.heading("ruta",text="Archivo / ruta");self.asset_tree.column("tipo",width=140);self.asset_tree.pack(fill="both",expand=True,padx=12,pady=12)
         controls=tk.Frame(self.assets_tab,bg=PANEL);controls.pack(fill="x")
