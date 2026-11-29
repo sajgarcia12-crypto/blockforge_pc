@@ -178,15 +178,26 @@ class Studio(tk.Tk):
         pane=tk.PanedWindow(self.scene_split,orient="horizontal",bg=BG,sashwidth=5,relief="flat");self.scene_split.add(pane,minsize=360)
         left=tk.Frame(pane,bg=PANEL,width=265);center=tk.Frame(pane,bg="#111722");right=tk.Frame(pane,bg=PANEL,width=290)
         pane.add(left,minsize=220);pane.add(center,minsize=250);pane.add(right,minsize=270)
-        tk.Label(left,text="RECURSOS",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10,pady=7)
+        self.left_tabs=ttk.Notebook(left);self.left_tabs.pack(fill="both",expand=True,padx=5,pady=5)
+        resource_tab=tk.Frame(self.left_tabs,bg=PANEL);hierarchy_tab=tk.Frame(self.left_tabs,bg=PANEL)
+        self.left_tabs.add(resource_tab,text="Recursos");self.left_tabs.add(hierarchy_tab,text="Jerarquía")
+        tk.Label(resource_tab,text="RECURSOS",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10,pady=7)
         self.resource_search=tk.StringVar()
-        search=tk.Entry(left,textvariable=self.resource_search,bg=PANEL2,fg=TEXT,insertbackground=TEXT,relief="flat")
+        search=tk.Entry(resource_tab,textvariable=self.resource_search,bg=PANEL2,fg=TEXT,insertbackground=TEXT,relief="flat")
         search.pack(fill="x",padx=8,pady=4)
-        self.resource_tree=ttk.Treeview(left,show="tree");self.resource_tree.pack(fill="both",expand=True,padx=6,pady=5);self.resource_search.trace_add("write",lambda *_:self.filter_resource_tree());self.resource_tree.bind("<<TreeviewSelect>>",self.select_resource)
+        self.resource_tree=ttk.Treeview(resource_tab,show="tree");self.resource_tree.pack(fill="both",expand=True,padx=6,pady=5);self.resource_search.trace_add("write",lambda *_:self.filter_resource_tree());self.resource_tree.bind("<<TreeviewSelect>>",self.select_resource)
         for category,items in [("Fondos",["mundo.png","cielo.png"]),("Sprites",["jugador.png","enemigo.png","moneda.png"]),("Sonidos",["salto.wav","coin.wav","musica.ogg"]),("Scripts",["nivel1.grafi"]),("Escenas",["nivel1.tscn"])]:
             parent=self.resource_tree.insert("", "end",text="📁 "+category,open=True)
             for item in items:self.resource_tree.insert(parent,"end",text="  "+item)
-        tk.Button(left,text="+ Importar recurso",command=self.import_asset,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=7,pady=7)
+        tk.Button(resource_tab,text="+ Importar recurso",command=self.import_asset,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=7,pady=7)
+        tk.Label(hierarchy_tab,text="OBJETOS DE LA ESCENA",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=8,pady=7)
+        self.object_tree=ttk.Treeview(hierarchy_tab,show="tree",selectmode="browse")
+        self.object_tree.pack(fill="both",expand=True,padx=6,pady=5)
+        self.object_tree.bind("<<TreeviewSelect>>",self.hierarchy_select)
+        hierarchy_actions=tk.Frame(hierarchy_tab,bg=PANEL);hierarchy_actions.pack(fill="x",padx=5,pady=4)
+        for label,cmd in [("Duplicar",self.duplicate_selected_object),("Eliminar",self.delete_selected_object),("Mostrar/Ocultar",self.toggle_selected_visibility),("Bloquear/Desbloquear",self.toggle_selected_lock)]:
+            tk.Button(hierarchy_actions,text=label,command=cmd,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pady=2)
+        self.refresh_object_hierarchy()
         self.scene_canvas=tk.Canvas(center,bg="#18202c",width=345,height=345,highlightthickness=0);self.scene_canvas.pack(fill="both",expand=True)
         self.scene_canvas.bind("<Configure>",lambda e:self.draw_scene());self.scene_canvas.bind("<Button-1>",self.scene_select);self.scene_canvas.bind("<B1-Motion>",self.scene_move);self.scene_canvas.bind("<ButtonRelease-1>",self.scene_release)
         scene_bar=tk.Frame(center,bg=PANEL);scene_bar.pack(fill="x",side="bottom")
@@ -300,6 +311,7 @@ class Studio(tk.Tk):
         for y in range(0,h,32):c.create_line(0,y,w,y,fill="#273244")
         if not self.scene_objects:c.create_text(w/2,h/2,text="Escena vacía · usa + Crear objeto",fill=MUTED,font=("Segoe UI",12))
         for obj in self.scene_objects:
+            if not obj.get("visible",True):continue
             x=float(obj.get("x",100));y=float(obj.get("y",120));size=max(1,int(obj.get("size",48)));selected=obj is self.get_selected_object()
             sprite_path=obj.get("sprite");rendered=False
             if sprite_path and Image is not None and ImageTk is not None:
@@ -512,6 +524,7 @@ class Studio(tk.Tk):
         self.scene_objects=self.scenes[target].setdefault("objects",[])
         self.selected_object=None
         self.load_camera_settings()
+        self.refresh_object_hierarchy()
         self.draw_scene()
         self.set_status("Escena abierta: "+self.scenes[target].get("name","Escena"))
 
@@ -622,6 +635,84 @@ class Studio(tk.Tk):
 
     def add_liquid(self):
         self.set_status("Capa líquida creada como marcador · simulación no implementada");self.draw_scene()
+    def refresh_object_hierarchy(self):
+        tree=getattr(self,"object_tree",None)
+        if tree is None:return
+        try:
+            tree.delete(*tree.get_children())
+            for index,obj in enumerate(self.scene_objects):
+                name=str(obj.get("name",f"Objeto {index+1}"))
+                visibility="VISIBLE" if obj.get("visible",True) else "OCULTO"
+                lock="BLOQUEADO" if obj.get("locked",False) else "LIBRE"
+                sprite=" · Sprite" if obj.get("sprite") else ""
+                tree.insert("","end",iid=str(index),text=f"{visibility} · {lock} · {name}{sprite}")
+            if self.selected_object is not None and 0<=self.selected_object<len(self.scene_objects):
+                tree.selection_set(str(self.selected_object));tree.see(str(self.selected_object))
+        except (tk.TclError,ValueError):
+            pass
+
+    def hierarchy_select(self,event=None):
+        tree=getattr(self,"object_tree",None)
+        if tree is None:return
+        selection=tree.selection()
+        if not selection:return
+        try:index=int(selection[0])
+        except (ValueError,TypeError):return
+        if not 0<=index<len(self.scene_objects):return
+        self.selected_object=index
+        obj=self.scene_objects[index]
+        self.load_object_inspector(obj)
+        self.draw_scene()
+        self.set_status("Objeto seleccionado: "+str(obj.get("name","Objeto")))
+
+    def duplicate_selected_object(self):
+        obj=self.get_selected_object()
+        if obj is None:
+            messagebox.showinfo("Jerarquía","Selecciona un objeto para duplicarlo.");return
+        import copy
+        duplicate=copy.deepcopy(obj)
+        base=str(obj.get("name","Objeto"))+"_copia"
+        name=base;number=2
+        used={str(item.get("name","")).casefold() for item in self.scene_objects}
+        while name.casefold() in used:
+            name=f"{base}_{number}";number+=1
+        duplicate["name"]=name
+        duplicate["x"]=float(obj.get("x",0))+24
+        duplicate["y"]=float(obj.get("y",0))+24
+        self.scene_objects.append(duplicate)
+        self.selected_object=len(self.scene_objects)-1
+        self.load_object_inspector(duplicate);self.refresh_object_hierarchy();self.draw_scene()
+        self.set_status("Objeto duplicado: "+name)
+
+    def delete_selected_object(self):
+        obj=self.get_selected_object()
+        if obj is None:
+            messagebox.showinfo("Jerarquía","Selecciona un objeto para eliminarlo.");return
+        name=str(obj.get("name","Objeto"))
+        if not messagebox.askyesno("Eliminar objeto",f"¿Eliminar «{name}» de esta escena?"):return
+        del self.scene_objects[self.selected_object]
+        self.selected_object=None;self.drag_node=None
+        self.refresh_object_hierarchy();self.draw_scene()
+        self.set_status("Objeto eliminado: "+name)
+
+    def toggle_selected_visibility(self):
+        obj=self.get_selected_object()
+        if obj is None:
+            messagebox.showinfo("Jerarquía","Selecciona un objeto.");return
+        obj["visible"]=not bool(obj.get("visible",True))
+        self.refresh_object_hierarchy();self.draw_scene()
+        self.set_status(("Objeto visible: " if obj["visible"] else "Objeto oculto: ")+str(obj.get("name","Objeto")))
+
+    def toggle_selected_lock(self):
+        obj=self.get_selected_object()
+        if obj is None:
+            messagebox.showinfo("Jerarquía","Selecciona un objeto.");return
+        obj["locked"]=not bool(obj.get("locked",False))
+        if obj["locked"] and isinstance(self.drag_node,tuple) and len(self.drag_node)>1 and self.drag_node[1]==self.selected_object:
+            self.drag_node=None
+        self.refresh_object_hierarchy()
+        self.set_status(("Objeto bloqueado: " if obj["locked"] else "Objeto desbloqueado: ")+str(obj.get("name","Objeto")))
+
     def get_selected_object(self):
         if self.selected_object is None or self.selected_object>=len(self.scene_objects):return None
         return self.scene_objects[self.selected_object]
@@ -639,7 +730,7 @@ class Studio(tk.Tk):
                  "size":64,"color":"#4777b6","physics":True,"gravity":980,"friction":5,
                  "collisions":True,"sprite":path,"animation":"Reposo"}
             self.scene_objects.append(obj);self.selected_object=len(self.scene_objects)-1
-            self.add_asset(path,"sprite");self.load_object_inspector(obj);self.draw_scene()
+            self.add_asset(path,"sprite");self.load_object_inspector(obj);self.refresh_object_hierarchy();self.draw_scene()
             self.set_status("Sprite añadido a la escena: "+name)
         except (OSError,ValueError) as exc:
             messagebox.showerror("Añadir sprite",str(exc))
@@ -651,7 +742,7 @@ class Studio(tk.Tk):
         if any(str(item.get("name","")).casefold()==name.casefold() for item in self.scene_objects):
             messagebox.showerror("Nuevo objeto","Ya existe un objeto con ese nombre en esta escena.");return
         obj={"name":name or "Objeto","x":80+len(self.scene_objects)*36,"y":100+len(self.scene_objects)*24,"size":48,"color":"#4777b6","physics":True,"gravity":980,"friction":5,"collisions":True,"sprite":None}
-        self.scene_objects.append(obj);self.selected_object=len(self.scene_objects)-1;self.load_object_inspector(obj);self.draw_scene();self.set_status("Objeto creado")
+        self.scene_objects.append(obj);self.selected_object=len(self.scene_objects)-1;self.load_object_inspector(obj);self.refresh_object_hierarchy();self.draw_scene();self.set_status("Objeto creado")
     def load_object_inspector(self,obj):
         self.inspector_name.set(obj["name"]);self.inspector_x.set(str(obj["x"]));self.inspector_y.set(str(obj["y"]))
         self.physics_enabled.set(obj.get("physics",True));self.gravity_var.set(str(obj.get("gravity",980)));self.friction_var.set(str(obj.get("friction",5)));self.collisions_enabled.set(obj.get("collisions",True));self.object_animation_var.set(obj.get("animation","Reposo"));self.object_animation_combo["values"]=list(self.sprite_animations)
@@ -692,11 +783,12 @@ class Studio(tk.Tk):
         for i in range(len(self.scene_objects)-1,-1,-1):
             obj=self.scene_objects[i]
             x=float(obj.get("x",0));y=float(obj.get("y",0));size=float(obj.get("size",48))
+            if not obj.get("visible",True):continue
             if x<=e.x<=x+size and y<=e.y<=y+size:
                 self.selected_object=i
-                self.drag_node=("scene",i,e.x-x,e.y-y)
-                self.load_object_inspector(obj);self.draw_scene();return
-        self.selected_object=None;self.drag_node=None;self.draw_scene()
+                self.drag_node=None if obj.get("locked",False) else ("scene",i,e.x-x,e.y-y)
+                self.load_object_inspector(obj);self.refresh_object_hierarchy();self.draw_scene();return
+        self.selected_object=None;self.drag_node=None;self.refresh_object_hierarchy();self.draw_scene()
 
     def scene_move(self,e):
         if isinstance(self.drag_node,tuple) and self.drag_node[0]=="hitbox_draw":
@@ -707,6 +799,7 @@ class Studio(tk.Tk):
         _,i,ox,oy=self.drag_node
         if i<len(self.scene_objects):
             obj=self.scene_objects[i]
+            if obj.get("locked",False):return
             obj["x"]=max(0.0,float(e.x-ox));obj["y"]=max(0.0,float(e.y-oy))
             self.inspector_x.set(str(round(obj["x"],2)));self.inspector_y.set(str(round(obj["y"],2)))
             self.draw_scene()
