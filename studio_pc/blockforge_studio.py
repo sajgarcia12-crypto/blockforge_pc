@@ -855,7 +855,6 @@ class Studio(tk.Tk):
             if self.frames[self.frame_index][py][px]!=old:continue
             self.frames[self.frame_index][py][px]=new
             stack.extend([(px+1,py),(px-1,py),(px,py+1),(px,py-1)])
-    def paint_release(self,e=None):self.shape_start=None
     def clear_frame(self):self.frames[self.frame_index]=self.blank_frame();self.draw_sprite()
     def refresh_frames(self):
         self.frame_list.delete(0,"end")
