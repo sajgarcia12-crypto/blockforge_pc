@@ -104,7 +104,27 @@ class Studio(tk.Tk):
             row=tk.Frame(phys,bg=PANEL);row.pack(fill="x",pad=3);tk.Label(row,text=label,bg=PANEL,fg=MUTED).pack(side="left");tk.Entry(row,textvariable=var,width=7,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right")
         spr=group("Sprite");tk.Label(spr,text="Archivo · Animación",bg=PANEL,fg=MUTED).pack(anchor="w",pad=4);tk.Button(spr,text="Seleccionar sprite",command=self.import_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=4)
         col=group("Colisiones");self.collisions_enabled=tk.BooleanVar(value=True);tk.Checkbutton(col,text="Colisiones habilitadas",variable=self.collisions_enabled,bg=PANEL,fg=TEXT,selectcolor=PANEL2).pack(anchor="w",pad=3)
+        cam=group("Cámara 2D")
+        self.camera_follow=tk.BooleanVar(value=True);self.camera_smooth=tk.StringVar(value="8");self.camera_zoom=tk.StringVar(value="1.0");self.camera_bounds=tk.BooleanVar(value=True)
+        tk.Checkbutton(cam,text="Seguir jugador",variable=self.camera_follow,bg=PANEL,fg=TEXT,selectcolor=PANEL2).pack(anchor="w",pad=2)
+        tk.Checkbutton(cam,text="Limitar a los bordes del mundo",variable=self.camera_bounds,bg=PANEL,fg=TEXT,selectcolor=PANEL2).pack(anchor="w",pad=2)
+        for label,var in [("Suavizado (1-20)",self.camera_smooth),("Zoom (0.5-2.5)",self.camera_zoom)]:
+            row=tk.Frame(cam,bg=PANEL);row.pack(fill="x",pad=3);tk.Label(row,text=label,bg=PANEL,fg=MUTED).pack(side="left");tk.Entry(row,textvariable=var,width=7,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right")
+        tk.Button(cam,text="Aplicar cámara a escena",command=self.apply_camera_settings,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=4)
         self.draw_scene()
+    def _camera_settings(self):
+        if not self.scenes:return {}
+        return self.scenes[self.current_scene].setdefault("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True})
+
+    def apply_camera_settings(self):
+        try:
+            smooth=max(1.0,min(20.0,float(self.camera_smooth.get())))
+            zoom=max(0.5,min(2.5,float(self.camera_zoom.get())))
+        except ValueError:
+            messagebox.showerror("Cámara 2D","Suavizado y zoom deben ser números.");return
+        self.scenes[self.current_scene]["camera"]={"follow":bool(self.camera_follow.get()),"smooth":smooth,"zoom":zoom,"bounds":bool(self.camera_bounds.get())}
+        self.set_status("Cámara 2D guardada para esta escena")
+
     def apply_inspector_position(self):
         try:x=float(self.inspector_x.get());y=float(self.inspector_y.get())
         except ValueError:messagebox.showerror("Inspector","X e Y deben ser números.");return
@@ -141,6 +161,7 @@ class Studio(tk.Tk):
         report=tk.Text(diag,bg="#111722",fg=TEXT,wrap="word",height=20,relief="flat");report.pack(fill="both",expand=True,padx=6,pady=5)
         originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];player_index=self.selected_object if self.selected_object is not None else 0
         player_index=max(0,min(player_index,len(objects)-1));speed=260;vel=[0.0,0.0];last=time.time();fps_epoch=last;keys=set();collision_pairs=set();issues=[];frame_count=0;fps_value=0
+        camera_cfg=dict(self._camera_settings());camera_x=objects[player_index].get("x",0);camera_y=objects[player_index].get("y",0);camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
         def rect(o):return (o.get("x",0),o.get("y",0),o.get("x",0)+o.get("size",48),o.get("y",0)+o.get("size",48))
         def overlaps(a,b):return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
         def reset():
@@ -150,13 +171,16 @@ class Studio(tk.Tk):
             if not win.winfo_exists():return
             canvas.delete("all");w=max(canvas.winfo_width(),400);h=max(canvas.winfo_height(),300);ground_y=h*.68
             canvas.create_rectangle(0,0,w,h,fill="#18202c",outline="")
-            for x in range(0,w,32):canvas.create_line(x,0,x,h,fill="#273244")
-            for y in range(0,h,32):canvas.create_line(0,y,w,y,fill="#273244")
-            canvas.create_rectangle(0,ground_y,w,h,fill="#754426",outline="");canvas.create_rectangle(0,ground_y-4,w,ground_y+4,fill="#58b849",outline="")
+            origin_x=w/2-camera_x*camera_zoom;origin_y=h*.45-camera_y*camera_zoom
+            step=max(8,int(32*camera_zoom))
+            for gx in range(int(origin_x)%step,w,step):canvas.create_line(gx,0,gx,h,fill="#273244")
+            for gy in range(int(origin_y)%step,h,step):canvas.create_line(0,gy,w,gy,fill="#273244")
+            ground_screen=origin_y+ground_y*camera_zoom
+            canvas.create_rectangle(0,ground_screen,w,h,fill="#754426",outline="");canvas.create_rectangle(0,ground_screen-4*camera_zoom,w,ground_screen+4*camera_zoom,fill="#58b849",outline="")
             for i,obj in enumerate(objects):
-                x,y,x2,y2=rect(obj);is_touch=any(i in pair for pair in collision_pairs)
-                canvas.create_rectangle(x,y,x2,y2,fill=obj.get("color","#4777b6"),outline="#ff6b6b" if is_touch else ("#ffe66d" if i==player_index else "#8aa0bb"),width=3 if i==player_index or is_touch else 1)
-                canvas.create_text((x+x2)/2,y-10,text=obj.get("name","Objeto"),fill=TEXT,font=("Segoe UI",9))
+                x,y,x2,y2=rect(obj);sx=origin_x+x*camera_zoom;sy=origin_y+y*camera_zoom;is_touch=any(i in pair for pair in collision_pairs)
+                canvas.create_rectangle(sx,sy,origin_x+x2*camera_zoom,origin_y+y2*camera_zoom,fill=obj.get("color","#4777b6"),outline="#ff6b6b" if is_touch else ("#ffe66d" if i==player_index else "#8aa0bb"),width=3 if i==player_index or is_touch else 1)
+                canvas.create_text((sx+origin_x+x2*camera_zoom)/2,sy-10,text=obj.get("name","Objeto"),fill=TEXT,font=("Segoe UI",9))
             canvas.create_text(10,10,text=f"FPS: {fps_value}  |  Colisiones detectadas: {len(collision_pairs)}",anchor="nw",fill="#b7f36b",font=("Segoe UI",10,"bold"))
         def report_status():
             lines=["Estado: EJECUTANDO",f"Objetos: {len(objects)}",f"Colisiones activas: {len(collision_pairs)}",f"FPS aprox.: {fps_value}","", "Avisos:"]
@@ -165,6 +189,10 @@ class Studio(tk.Tk):
             report.delete("1.0","end");report.insert("1.0","\n".join(lines))
         def key_down(e):keys.add(e.keysym.lower())
         def key_up(e):keys.discard(e.keysym.lower())
+        def zoom_camera(e):
+            nonlocal camera_zoom
+            camera_zoom=max(.5,min(2.5,camera_zoom*(1.1 if e.delta>0 else 1/1.1)));draw()
+        canvas.bind("<MouseWheel>",zoom_camera)
         win.bind("<KeyPress>",key_down);win.bind("<KeyRelease>",key_up);win.bind("<Escape>",lambda e:win.destroy());win.focus_force()
         def tick():
             nonlocal vel,last,collision_pairs,issues,frame_count,fps_value,fps_epoch
@@ -203,6 +231,15 @@ class Studio(tk.Tk):
                 for idx,o in enumerate(objects):
                     if not isinstance(o.get("x"),(int,float)) or not isinstance(o.get("y"),(int,float)):issues.append(f"Objeto {idx+1}: posición inválida")
                     if o.get("size",48)<=0:issues.append(f"Objeto {idx+1}: tamaño no válido")
+            if camera_cfg.get("follow",True):
+                target_x=p.get("x",0)+ps/2;target_y=p.get("y",0)+ps/2
+                smoothing=max(1.0,min(20.0,float(camera_cfg.get("smooth",8.0))))
+                blend=min(1.0,smoothing*dt)
+                camera_x+=(target_x-camera_x)*blend;camera_y+=(target_y-camera_y)*blend
+            if camera_cfg.get("bounds",True) and objects:
+                min_x=min(o.get("x",0) for o in objects)-160;max_x=max(o.get("x",0)+o.get("size",48) for o in objects)+160
+                min_y=min(o.get("y",0) for o in objects)-120;max_y=max(o.get("y",0)+o.get("size",48) for o in objects)+120
+                camera_x=max(min_x,min(camera_x,max_x));camera_y=max(min_y,min(camera_y,max_y))
             frame_count+=1
             if now-int(now)==0:fps_value=frame_count;frame_count=0
             draw();report_status();win.after(16,tick)
