@@ -532,6 +532,7 @@ class Studio(tk.Tk):
         tk.Button(tools,text="🖌 Pintar",command=lambda:self.set_mode("pintar"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5);tk.Button(tools,text="╱ Línea",command=lambda:self.set_mode("linea"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5);tk.Button(tools,text="□ Rectángulo",command=lambda:self.set_mode("rectangulo"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5)
         tk.Button(tools,text="⌫ Borrador",command=lambda:self.set_mode("borrar"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5)
         tk.Button(tools,text="Importar imagen",command=self.import_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5)
+        tk.Button(tools,text="Crear sprite predeterminado",command=self.sprite_presets,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5)
         tk.Button(tools,text="Biblioteca predeterminada",command=self.abrir_biblioteca_predeterminada,bg="#34305a",fg=TEXT,relief="flat").pack(fill="x",padx=5)
         tk.Button(tools,text="▶ Reproducir animación",command=self.toggle_animation,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5)
         tk.Button(tools,text="Exportar PNG",command=self.export_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5)
@@ -539,8 +540,12 @@ class Studio(tk.Tk):
         tk.Button(tools,text="Limpiar fotograma",command=self.clear_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5)
         tk.Label(tools,text="Tamaño: 32×32\nDibuja pixel a pixel\n",bg=PANEL,fg=MUTED,justify="left").pack(padx=10,pady=8)
         timeline=tk.Frame(outer,bg=PANEL);timeline.pack(side="bottom",fill="x")
-        tk.Label(timeline,text="ANIMACIÓN · FOTOGRAMAS",bg=PANEL,fg=ACCENT).pack(side="left",padx=10)
-        self.frame_list=tk.Listbox(timeline,height=3,bg=PANEL2,fg=TEXT,width=30);self.frame_list.pack(side="left",padx=6)
+        tk.Label(timeline,text="ANIMACIÓN",bg=PANEL,fg=ACCENT).pack(side="left",padx=6)
+        self.animation_combo=ttk.Combobox(timeline,textvariable=self.animation_var,state="readonly",width=12)
+        self.animation_combo.pack(side="left",padx=3)
+        self.animation_combo.bind("<<ComboboxSelected>>",self.change_animation)
+        tk.Button(timeline,text="+ Animación",command=self.create_animation,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=3)
+        self.frame_list=tk.Listbox(timeline,height=3,bg=PANEL2,fg=TEXT,width=20);self.frame_list.pack(side="left",padx=5)
         self.frame_list.bind("<<ListboxSelect>>",self.select_frame)
         tk.Button(timeline,text="+ Fotograma",command=self.add_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=5)
         tk.Button(timeline,text="Duplicar",command=self.duplicate_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=5)
@@ -548,9 +553,23 @@ class Studio(tk.Tk):
         tk.Label(timeline,text="FPS",bg=PANEL,fg=TEXT).pack(side="left",padx=(14,2));self.fps=tk.StringVar(value="8");tk.Entry(timeline,textvariable=self.fps,width=4).pack(side="left")
         self.onion_var=tk.BooleanVar(value=False)
         tk.Checkbutton(timeline,text="Piel de cebolla",variable=self.onion_var,command=self.draw_sprite,bg=PANEL,fg=TEXT,selectcolor=PANEL2,activebackground=PANEL).pack(side="left",padx=8)
+        self.animation_combo["values"]=list(self.sprite_animations)
         self.refresh_frames();self.draw_sprite()
     def change_animation(self,e=None):
         name=self.animation_var.get();self.sprite_animations.setdefault(name,[self.blank_frame()]);self.current_animation=name;self.frames=self.sprite_animations[name];self.frame_index=0;self.refresh_frames();self.draw_sprite()
+        if hasattr(self,"animation_combo"):self.animation_combo["values"]=list(self.sprite_animations)
+
+    def rename_animation(self):
+        old=self.current_animation
+        name=simpledialog.askstring("Renombrar animación","Nuevo nombre:",initialvalue=old,parent=self)
+        if not name:return
+        name=name.strip()
+        if not name or (name in self.sprite_animations and name!=old):
+            messagebox.showwarning("Animación","Nombre vacío o repetido.");return
+        self.sprite_animations[name]=self.sprite_animations.pop(old)
+        self.current_animation=name;self.animation_var.set(name)
+        if hasattr(self,"animation_combo"):self.animation_combo["values"]=list(self.sprite_animations)
+        self.set_status("Animación renombrada: "+name)
     def create_animation(self):
         name=simpledialog.askstring("Nueva animación","Nombre de animación:")
         if not name:return
