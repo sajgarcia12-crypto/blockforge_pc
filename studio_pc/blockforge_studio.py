@@ -5,12 +5,12 @@ from tkinter import ttk, filedialog, messagebox, colorchooser, simpledialog
 from pathlib import Path
 try:
     from studio_pc.core.grafisript_runtime import Runtime, GrafisriptError
-    from studio_pc.core.audio_assets import validar_audio
+    from studio_pc.core.audio_assets import validar_audio, AudioPlayer
     from studio_pc.core.physics2d import step_physics, hitbox_rect
     from studio_pc.home_dashboard import PanelInicio
 except ModuleNotFoundError:
     from core.grafisript_runtime import Runtime, GrafisriptError
-    from core.audio_assets import validar_audio
+    from core.audio_assets import validar_audio, AudioPlayer
     from core.physics2d import step_physics, hitbox_rect
     from home_dashboard import PanelInicio
 try:
@@ -35,7 +35,7 @@ class Studio(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(APP_TITLE); self.geometry("1420x900"); self.minsize(1050,700); self.configure(bg=BG)
-        self.project=None; self.controls_settings={"left":["a","left"],"right":["d","right"],"jump":["space","w","up"]}; self.assets=[]; self.scenes=[{"name":"Escena 1","objects":[]}]; self.current_scene=0; self.scene_objects=self.scenes[0]["objects"]; self.selected_object=None; self.sprite_size=32; self.frames=[self.blank_frame()]; self.frame_index=0
+        self.audio_player=AudioPlayer(); self.audio_volume=tk.DoubleVar(self,value=0.8); self.project=None; self.controls_settings={"left":["a","left"],"right":["d","right"],"jump":["space","w","up"]}; self.assets=[]; self.scenes=[{"name":"Escena 1","objects":[]}]; self.current_scene=0; self.scene_objects=self.scenes[0]["objects"]; self.selected_object=None; self.sprite_size=32; self.frames=[self.blank_frame()]; self.frame_index=0
         self.sprite_animations={name:[self.blank_frame()] for name in ("Reposo","Caminar","Saltar","Caer","Morir","Golpear")}; self.sprite_animations["Reposo"]=self.frames; self.current_animation="Reposo"
         self.animation_var=tk.StringVar(self,value="Reposo"); self.animation_fps={"Reposo":8,"Caminar":8,"Saltar":8,"Caer":8,"Morir":8,"Golpear":8}; self.animation_loop=True; self.brush_size_var=tk.IntVar(self,value=1)
         self.pixel_color="#ffffff"; self.paint_mode="pintar"; self.cells={}; self.image_cache=[]; self.node_items=[]; self.drag_node=None; self.node_pick=None; self.node_links=[]; self.playing=False; self.liquid_type=tk.StringVar(value="Agua"); self.liquid_color="#39a9ff"
@@ -1383,7 +1383,7 @@ class Studio(tk.Tk):
         self.output.configure(state="normal");self.output.delete("1.0","end")
         self.output.insert("end",f"> Ejecutando: {self.current_script}\\n")
         try:
-            runtime=Runtime(scene_objects=self.scene_objects);result=runtime.run(code)
+            runtime=Runtime(scene_objects=self.scene_objects,audio_player=self._play_audio_from_script);result=runtime.run(code)
             scene_by_name={str(obj.get("name","")):obj for obj in self.scene_objects}
             for name,state in runtime.objects.items():
                 obj=scene_by_name.get(name)
@@ -1447,6 +1447,13 @@ class Studio(tk.Tk):
         controls=tk.Frame(self.assets_tab,bg=PANEL);controls.pack(fill="x")
         for label,cmd in [("Importar sprite / imagen",self.import_asset),("Importar fondo",self.import_background),("Importar audio",self.import_audio),("Abrir carpeta",self.open_assets_folder)]:
             tk.Button(controls,text=label,command=cmd,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=8)
+        audio_bar=tk.Frame(self.assets_tab,bg=PANEL);audio_bar.pack(fill="x",padx=12,pady=(0,12))
+        tk.Label(audio_bar,text="AUDIO",bg=PANEL,fg=ACCENT).pack(side="left",padx=6)
+        tk.Button(audio_bar,text="▶ Reproducir",command=self.preview_selected_audio,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4)
+        tk.Button(audio_bar,text="■ Detener",command=self.stop_audio,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4)
+        tk.Label(audio_bar,text="Volumen",bg=PANEL,fg=TEXT).pack(side="left",padx=(12,3))
+        tk.Scale(audio_bar,from_=0,to=100,orient="horizontal",variable=self.audio_volume,bg=PANEL,fg=TEXT,highlightthickness=0,length=130).pack(side="left")
+        self.asset_tree.bind("<Double-1>",lambda e:self.preview_selected_audio())
     def add_asset(self,path,kind):
         entry={"path":path,"type":kind}
         if entry not in self.assets:self.assets.append(entry)
@@ -1511,6 +1518,20 @@ class Studio(tk.Tk):
         self.attributes("-fullscreen",not current)
         self.set_status("Pantalla completa activada" if not current else "Pantalla completa desactivada")
         self.bind("<Escape>",lambda e:self.attributes("-fullscreen",False))
+    def preview_selected_audio(self):
+        selection=self.asset_tree.selection()
+        if not selection:self.set_status("Selecciona un archivo de audio");return
+        values=self.asset_tree.item(selection[0],"values")
+        if len(values)<2 or str(values[0]).lower()!="audio":self.set_status("El recurso seleccionado no es audio");return
+        try:self.audio_player.play(values[1],self.audio_volume.get()/100.0);self.set_status("Reproduciendo: "+Path(values[1]).name)
+        except (OSError,RuntimeError,ValueError) as exc:messagebox.showerror("Reproducción de audio",str(exc),parent=self)
+    def stop_audio(self):
+        self.audio_player.stop();self.set_status("Reproducción de audio detenida")
+    def _play_audio_from_script(self,path):
+        if path is None:self.audio_player.stop();return
+        candidate=Path(str(path))
+        if not candidate.is_absolute() and self.project:candidate=self.project/"Recursos"/"Audio"/candidate
+        return self.audio_player.play(candidate,self.audio_volume.get()/100.0)
     def import_audio(self):
         p=filedialog.askopenfilename(title="Seleccionar sonido",filetypes=[("Audio","*.wav *.mp3 *.ogg *.flac")])
         if p:
