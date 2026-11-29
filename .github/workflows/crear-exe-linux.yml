@@ -1,0 +1,52 @@
+name: Construir BlockForge Studio para Linux
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/editor-ui-reference
+    paths:
+      - "studio_pc/**"
+      - "requirements.txt"
+      - "tools/**"
+      - ".github/workflows/crear-exe-linux.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el proyecto
+        uses: actions/checkout@v4
+
+      - name: Instalar Python, Tk y entorno gráfico virtual
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 python3-tk python3-pip xvfb
+
+      - name: Instalar dependencias
+        run: |
+          python3 -m pip install --upgrade pip --break-system-packages
+          python3 -m pip install -r requirements.txt pyinstaller --break-system-packages
+
+      - name: Comprobar sintaxis y pruebas
+        run: |
+          python3 -m compileall -q studio_pc
+          python3 -m unittest discover -s tests -v
+
+      - name: Comprobar que la ventana del editor inicia
+        run: xvfb-run -a python3 tools/comprobar_interfaz.py
+
+      - name: Construir ejecutable Linux independiente
+        run: |
+          pyinstaller --noconfirm --clean --onefile --name BlockForge-Studio-Linux --collect-all PIL --add-data "studio_pc/recursos_predeterminados:recursos_predeterminados" studio_pc/blockforge_studio.py
+
+      - name: Publicar ejecutable Linux
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlockForge-Studio-Linux
+          path: dist/BlockForge-Studio-Linux
+          if-no-files-found: error
+          retention-days: 30
