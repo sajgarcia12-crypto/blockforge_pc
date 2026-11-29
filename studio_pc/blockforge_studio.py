@@ -198,6 +198,9 @@ class Studio(tk.Tk):
         for label,var in [("Suavizado (1-20)",self.camera_smooth),("Zoom (0.5-2.5)",self.camera_zoom),("Ancho del mundo",self.camera_world_width),("Alto del mundo",self.camera_world_height)]:
             row=tk.Frame(cam,bg=PANEL);row.pack(fill="x",padx=3);tk.Label(row,text=label,bg=PANEL,fg=MUTED).pack(side="left");tk.Entry(row,textvariable=var,width=7,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right")
         tk.Button(cam,text="Aplicar cámara a escena",command=self.apply_camera_settings,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=4)
+        # Empaquetar el lienzo después de las barras para reservarles espacio real.
+        self.scene_canvas.pack_forget()
+        self.scene_canvas.pack(fill="both",expand=True)
         self.draw_scene()
     def _camera_settings(self):
         if not self.scenes:return {}
