@@ -11,6 +11,42 @@ def main():
     app = Studio()
     try:
         app.update_idletasks()
+        assert len(app.scene_split.panes()) == 2, "Scene and dock should be separated by a vertical sash"
+        assert app.bottom_dock.winfo_parent() == str(app.scene_split), "Dock should be a direct child of the vertical paned window"
+
+        # Verify scene editing: select and drag an object.
+        test_object = {"name": "Prueba", "x": 100.0, "y": 100.0, "size": 48, "color": "#4777b6", "physics": False}
+        app.scenes[app.current_scene]["objects"] = [test_object]
+        app.scene_objects = app.scenes[app.current_scene]["objects"]
+        app.scene_select(type("Event", (), {"x": 110, "y": 110})())
+        assert app.selected_object == 0, "Click should select the scene object"
+        app.scene_move(type("Event", (), {"x": 150, "y": 140})())
+        assert test_object["x"] == 140 and test_object["y"] == 130, "Dragging should move the object"
+        app.scene_release(type("Event", (), {"x": 150, "y": 140})())
+
+        # Verify line and rectangle tools draw actual pixels.
+        app.bottom_dock.select(app.sprite_tab)
+        app.update_idletasks()
+        app.draw_sprite()
+        cell = app.cells["cell"]
+        origin_x, origin_y = app.cells["x"], app.cells["y"]
+        app.pixel_color = "#ff0000"
+        app.paint_mode = "linea"
+        app.shape_start = app.shape_current = None
+        app.paint(type("Event", (), {"x": int(origin_x + 2.5 * cell), "y": int(origin_y + 2.5 * cell)})())
+        app.paint(type("Event", (), {"x": int(origin_x + 6.5 * cell), "y": int(origin_y + 2.5 * cell)})())
+        app.paint_release()
+        assert app.frames[app.frame_index][2][2] == "#ff0000" and app.frames[app.frame_index][2][6] == "#ff0000", "Line tool should paint between its endpoints"
+
+        app.paint_mode = "rectangulo"
+        app.shape_start = app.shape_current = None
+        app.paint(type("Event", (), {"x": int(origin_x + 3.5 * cell), "y": int(origin_y + 4.5 * cell)})())
+        app.paint(type("Event", (), {"x": int(origin_x + 7.5 * cell), "y": int(origin_y + 7.5 * cell)})())
+        app.paint_release()
+        assert app.frames[app.frame_index][4][3] == "#ff0000" and app.frames[app.frame_index][7][7] == "#ff0000", "Rectangle tool should paint its outline"
+
+        app.add_frame()
+        assert len(app.frames) == 2 and app.frame_index == 1, "New frame should be created and selected"
     finally:
         app.destroy()
 
