@@ -160,14 +160,14 @@ class Studio(tk.Tk):
         tk.Label(diag,text="DIAGNÓSTICO EN TIEMPO REAL",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",pad=8)
         report=tk.Text(diag,bg="#111722",fg=TEXT,wrap="word",height=20,relief="flat");report.pack(fill="both",expand=True,padx=6,pady=5)
         originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];player_index=self.selected_object if self.selected_object is not None else 0
-        player_index=max(0,min(player_index,len(objects)-1));speed=260;vel=[0.0,0.0];last=time.time();fps_epoch=last;keys=set();collision_pairs=set();issues=[];frame_count=0;fps_value=0
+        player_index=max(0,min(player_index,len(objects)-1));speed=260;vel=[0.0,0.0];grounded=[False];last=time.time();fps_epoch=last;keys=set();collision_pairs=set();issues=[];frame_count=0;fps_value=0
         camera_cfg=dict(self._camera_settings());camera_x=objects[player_index].get("x",0);camera_y=objects[player_index].get("y",0);camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
         transition_overlay=False
         def rect(o):return (o.get("x",0),o.get("y",0),o.get("x",0)+o.get("size",48),o.get("y",0)+o.get("size",48))
         def overlaps(a,b):return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
         def reset():
             nonlocal objects,vel,collision_pairs,issues
-            objects=[dict(o) for o in originals];vel=[0.0,0.0];collision_pairs=set();issues=[];keys.clear();draw()
+            objects=[dict(o) for o in originals];vel=[0.0,0.0];grounded[0]=False;collision_pairs=set();issues=[];keys.clear();draw()
         def draw():
             if not win.winfo_exists():return
             canvas.delete("all");w=max(canvas.winfo_width(),400);h=max(canvas.winfo_height(),300);ground_y=h*.68
@@ -201,7 +201,7 @@ class Studio(tk.Tk):
                     def switch_scene():
                         nonlocal objects,originals,player_index,vel,camera_cfg,camera_zoom,camera_x,camera_y,transition_overlay
                         if not win.winfo_exists():return
-                        objects=next_objects;originals=[dict(o) for o in next_objects];player_index=0;vel=[0.0,0.0]
+                        objects=next_objects;originals=[dict(o) for o in next_objects];player_index=0;vel=[0.0,0.0];grounded[0]=False
                         camera_cfg=dict(self.scenes[target].get("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True}))
                         camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
                         camera_x=objects[0].get("x",0);camera_y=objects[0].get("y",0)
@@ -225,14 +225,19 @@ class Studio(tk.Tk):
             if not win.winfo_exists():return
             now=time.time();dt=min(now-last,.04);last=now;h=max(canvas.winfo_height(),300);ground=h*.68
             collision_pairs=set();issues=[];p=objects[player_index];ps=p.get("size",48)
-            if "a" in keys or "left" in keys: p["x"]-=speed*dt
-            if "d" in keys or "right" in keys: p["x"]+=speed*dt
-            p["x"]=max(0,min(p["x"],canvas.winfo_width()-ps))
+            direction=(1 if ("d" in keys or "right" in keys) else 0)-(1 if ("a" in keys or "left" in keys) else 0)
+            if direction:vel[0]=direction*speed
+            else:
+                friction=max(0.0,float(p.get("friction",5.0)))
+                vel[0]*=max(0.0,1.0-friction*dt)
+                if abs(vel[0])<2:vel[0]=0.0
+            p["x"]+=vel[0]*dt
+            p["x"]=max(0,min(p["x"],max(0,canvas.winfo_width()-ps)))
             if p.get("physics",True):
-                if ("space" in keys or "w" in keys or "up" in keys) and p["y"]>=ground-ps-2:vel[1]=-430
+                if ("space" in keys or "w" in keys or "up" in keys) and grounded[0]:vel[1]=-430;grounded[0]=False
                 vel[1]+=float(p.get("gravity",980))*dt;p["y"]+=vel[1]*dt
             p["y"]=min(p["y"],ground-ps)
-            if p["y"]>=ground-ps:vel[1]=0
+            if p["y"]>=ground-ps:vel[1]=0;grounded[0]=True
             for i,o in enumerate(objects):
                 if i==player_index or not o.get("physics",True):continue
                 size=o.get("size",48);o["y"]+=float(o.get("gravity",980))*dt
@@ -251,8 +256,12 @@ class Studio(tk.Tk):
                                 else:moving["x"]+=ox
                                 if i==player_index:vel[0]=0
                             else:
-                                if moving["y"]<other["y"]:moving["y"]-=oy;vel[1]=0
-                                else:moving["y"]+=oy
+                                if moving["y"]<other["y"]:
+                                    moving["y"]-=oy
+                                    if moving is p and vel[1]>=0:vel[1]=0;grounded[0]=True
+                                else:
+                                    moving["y"]+=oy
+                                    if moving is p and vel[1]<0:vel[1]=0
             if len(objects)>0:
                 for idx,o in enumerate(objects):
                     if not isinstance(o.get("x"),(int,float)) or not isinstance(o.get("y"),(int,float)):issues.append(f"Objeto {idx+1}: posición inválida")
@@ -342,7 +351,10 @@ class Studio(tk.Tk):
     def add_scene_object(self):
         name=simpledialog.askstring("Nuevo objeto","Nombre del objeto:")
         if not name:return
-        obj={"name":name.strip() or "Objeto","x":80+len(self.scene_objects)*36,"y":100+len(self.scene_objects)*24,"size":48,"color":"#4777b6","physics":True,"gravity":980,"friction":5,"collisions":True,"sprite":None}
+        name=name.strip()
+        if any(str(item.get("name","")).casefold()==name.casefold() for item in self.scene_objects):
+            messagebox.showerror("Nuevo objeto","Ya existe un objeto con ese nombre en esta escena.");return
+        obj={"name":name or "Objeto","x":80+len(self.scene_objects)*36,"y":100+len(self.scene_objects)*24,"size":48,"color":"#4777b6","physics":True,"gravity":980,"friction":5,"collisions":True,"sprite":None}
         self.scene_objects.append(obj);self.selected_object=len(self.scene_objects)-1;self.load_object_inspector(obj);self.draw_scene();self.set_status("Objeto creado")
     def load_object_inspector(self,obj):
         self.inspector_name.set(obj["name"]);self.inspector_x.set(str(obj["x"]));self.inspector_y.set(str(obj["y"]))
@@ -363,7 +375,12 @@ class Studio(tk.Tk):
         if not obj:return
         try:obj["gravity"]=float(self.gravity_var.get());obj["friction"]=float(self.friction_var.get());obj["x"]=float(self.inspector_x.get());obj["y"]=float(self.inspector_y.get())
         except ValueError:messagebox.showerror("Inspector","Los valores numéricos no son válidos.");return
-        obj["name"]=self.inspector_name.get();obj["physics"]=self.physics_enabled.get();obj["collisions"]=self.collisions_enabled.get();self.draw_scene();self.set_status("Propiedades aplicadas")
+        new_name=self.inspector_name.get().strip()
+        if not new_name:
+            messagebox.showerror("Inspector","El objeto necesita un nombre.");return
+        if any(item is not obj and str(item.get("name","")).casefold()==new_name.casefold() for item in self.scene_objects):
+            messagebox.showerror("Inspector","Ya existe otro objeto con ese nombre.");return
+        obj["name"]=new_name;obj["physics"]=self.physics_enabled.get();obj["collisions"]=self.collisions_enabled.get();self.draw_scene();self.set_status("Propiedades aplicadas")
     def build_sprite(self):
         outer=tk.Frame(self.sprite_tab,bg=BG);outer.pack(fill="both",expand=True)
         tools=tk.Frame(outer,bg=PANEL,width=200);tools.pack(side="left",fill="y")
