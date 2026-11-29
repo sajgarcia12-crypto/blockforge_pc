@@ -31,7 +31,7 @@ class Studio(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(APP_TITLE); self.geometry("1420x900"); self.minsize(1050,700); self.configure(bg=BG)
-        self.project=None; self.assets=[]; self.sprite_size=32; self.frames=[self.blank_frame()]; self.frame_index=0
+        self.project=None; self.assets=[]; self.scene_objects=[]; self.selected_object=None; self.sprite_size=32; self.frames=[self.blank_frame()]; self.frame_index=0
         self.pixel_color="#ffffff"; self.paint_mode="pintar"; self.cells={}; self.image_cache=[]; self.node_items=[]; self.drag_node=None; self.node_pick=None; self.node_links=[]; self.playing=False; self.liquid_type=tk.StringVar(value="Agua"); self.liquid_color="#39a9ff"
         self.build_ui(); self.set_status("Listo · Proyecto nuevo · Guardado local")
     def blank_frame(self):
@@ -67,15 +67,15 @@ class Studio(tk.Tk):
         tk.Label(left,text="RECURSOS",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10,pady=7)
         self.resource_search=tk.StringVar()
         search=tk.Entry(left,textvariable=self.resource_search,bg=PANEL2,fg=TEXT,insertbackground=TEXT,relief="flat")
-        search.pack(fill="x",padx=8,pady=4);search.insert(0,"Buscar recursos...")
-        self.resource_tree=ttk.Treeview(left,show="tree");self.resource_tree.pack(fill="both",expand=True,padx=6,pady=5)
+        search.pack(fill="x",padx=8,pady=4)
+        self.resource_tree=ttk.Treeview(left,show="tree");self.resource_tree.pack(fill="both",expand=True,padx=6,pady=5);self.resource_search.trace_add("write",lambda *_:self.filter_resource_tree());self.resource_tree.bind("<<TreeviewSelect>>",self.select_resource)
         for category,items in [("Fondos",["mundo.png","cielo.png"]),("Sprites",["jugador.png","enemigo.png","moneda.png"]),("Sonidos",["salto.wav","coin.wav","musica.ogg"]),("Scripts",["nivel1.grafi"]),("Escenas",["nivel1.tscn"])]:
             parent=self.resource_tree.insert("", "end",text="📁 "+category,open=True)
             for item in items:self.resource_tree.insert(parent,"end",text="  "+item)
         tk.Button(left,text="+ Importar recurso",command=self.import_asset,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=7)
         self.scene_canvas=tk.Canvas(center,bg="#18202c",highlightthickness=0);self.scene_canvas.pack(fill="both",expand=True)
-        self.scene_canvas.bind("<Configure>",lambda e:self.draw_scene())
-        tk.Label(center,text="Escena · selección y colocación en desarrollo",bg=PANEL,fg=MUTED).pack(anchor="w",pad=4)
+        self.scene_canvas.bind("<Configure>",lambda e:self.draw_scene());self.scene_canvas.bind("<Button-1>",self.scene_select);self.scene_canvas.bind("<B1-Motion>",self.scene_move)
+        tk.Label(center,text="Escena · clic en objeto para seleccionarlo · arrastra para mover",bg=PANEL,fg=MUTED).pack(anchor="w",pad=4)
         tk.Button(center,text="+ Crear objeto",command=self.add_scene_object,bg=PANEL2,fg=TEXT,relief="flat").pack(anchor="w",pad=4)
         tk.Label(right,text="INSPECTOR",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10,pady=7)
         self.inspector_name=tk.StringVar(value="Jugador")
@@ -87,7 +87,7 @@ class Studio(tk.Tk):
         row=tk.Frame(tr,bg=PANEL);row.pack(fill="x",pad=4)
         for label,var in [("X",self.inspector_x),("Y",self.inspector_y)]:
             tk.Label(row,text=label,bg=PANEL,fg=MUTED).pack(side="left");tk.Entry(row,textvariable=var,width=6,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=(2,8))
-        tk.Button(tr,text="Aplicar posición al código",command=self.apply_inspector_position,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=4)
+        tk.Button(tr,text="Aplicar cambios",command=self.apply_object_properties,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=4);tk.Button(tr,text="Aplicar posición al código",command=self.apply_inspector_position,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=4)
         phys=group("Física 2D")
         self.physics_enabled=tk.BooleanVar(value=True)
         tk.Checkbutton(phys,text="Habilitar física",variable=self.physics_enabled,bg=PANEL,fg=TEXT,selectcolor=PANEL2,activebackground=PANEL).pack(anchor="w",pad=3)
@@ -100,31 +100,54 @@ class Studio(tk.Tk):
     def apply_inspector_position(self):
         try:x=float(self.inspector_x.get());y=float(self.inspector_y.get())
         except ValueError:messagebox.showerror("Inspector","X e Y deben ser números.");return
+        obj=self.get_selected_object()
+        if obj:obj["x"]=x;obj["y"]=y;obj["name"]=self.inspector_name.get();self.draw_scene()
         self.insert_code(f"Posicion {self.inspector_name.get()} = {x:g}, {y:g}")
-        self.set_status("Posición escrita en Grafisript · ejecuta para comprobar")
+        self.set_status("Posición aplicada y escrita en Grafisript")
     def draw_scene(self):
         c=self.scene_canvas;c.delete("all");w=max(c.winfo_width(),450);h=max(c.winfo_height(),300)
         c.create_rectangle(0,0,w,h,fill="#18202c",outline="")
         for x in range(0,w,32):c.create_line(x,0,x,h,fill="#273244")
         for y in range(0,h,32):c.create_line(0,y,w,y,fill="#273244")
-        # Escena de demostración en estilo pixel-art simple para el editor.
         c.create_rectangle(0,h*.70,w,h,fill="#754426",outline="")
         c.create_rectangle(0,h*.68,w,h*.72,fill="#58b849",outline="")
-        c.create_rectangle(w*.15,h*.58,w*.30,h*.68,fill="#4777b6",outline="#35c8ff",width=2)
-        c.create_rectangle(w*.48,h*.45,w*.70,h*.55,fill="#4777b6",outline="#35c8ff",width=2)
-        c.create_rectangle(w*.60,h*.42,w*.78,h*.45,fill="#58b849",outline="")
-        c.create_rectangle(w*.42,h*.55,w*.46,h*.68,fill="#9c6235",outline="#d99b5d")
-        c.create_oval(w*.24,h*.50,w*.31,h*.58,fill="#47a84a",outline="#2d7734")
-        c.create_oval(w*.70,h*.24,w*.78,h*.33,fill="#dc554b",outline="#ff9a83",width=2)
-        c.create_text(w*.22,h*.53,text="●",fill="#7ed5ff",font=("Segoe UI",16))
-        c.create_text(16,12,text="VISTA DE ESCENA",anchor="nw",fill=MUTED,font=("Segoe UI",9))
-        c.create_text(16,h-18,text="Cuadrícula 32 px · escena de ejemplo",anchor="w",fill=MUTED,font=("Segoe UI",9))
+        if not self.scene_objects:c.create_text(w/2,h/2,text="Escena vacía · usa + Crear objeto",fill=MUTED,font=("Segoe UI",12))
+        for obj in self.scene_objects:
+            x=obj.get("x",100);y=obj.get("y",120);size=obj.get("size",48);selected=obj is self.get_selected_object()
+            c.create_rectangle(x,y,x+size,y+size,fill=obj.get("color","#4777b6"),outline=ACCENT if selected else "#8aa0bb",width=3 if selected else 1)
+            c.create_text(x+size/2,y-10,text=obj.get("name","Objeto"),fill=TEXT if selected else MUTED,font=("Segoe UI",9))
+        c.create_text(16,12,text="VISTA DE ESCENA · clic/arrastrar",anchor="nw",fill=MUTED,font=("Segoe UI",9))
+        c.create_text(16,h-18,text="Cuadrícula 32 px · objetos editables",anchor="w",fill=MUTED,font=("Segoe UI",9))
     def add_liquid(self):
         self.set_status("Capa líquida creada como marcador · simulación no implementada");self.draw_scene()
+    def get_selected_object(self):
+        if self.selected_object is None or self.selected_object>=len(self.scene_objects):return None
+        return self.scene_objects[self.selected_object]
     def add_scene_object(self):
         name=simpledialog.askstring("Nuevo objeto","Nombre del objeto:")
-        if name:
-            self.inspector_name.set(name);self.set_status("Objeto agregado al inspector: "+name+" · aún no se guarda como objeto de escena")
+        if not name:return
+        obj={"name":name.strip() or "Objeto","x":80+len(self.scene_objects)*36,"y":100+len(self.scene_objects)*24,"size":48,"color":"#4777b6","physics":True,"gravity":980,"friction":5,"collisions":True,"sprite":None}
+        self.scene_objects.append(obj);self.selected_object=len(self.scene_objects)-1;self.load_object_inspector(obj);self.draw_scene();self.set_status("Objeto creado")
+    def load_object_inspector(self,obj):
+        self.inspector_name.set(obj["name"]);self.inspector_x.set(str(obj["x"]));self.inspector_y.set(str(obj["y"]))
+        self.physics_enabled.set(obj.get("physics",True));self.gravity_var.set(str(obj.get("gravity",980)));self.friction_var.set(str(obj.get("friction",5)));self.collisions_enabled.set(obj.get("collisions",True))
+    def scene_select(self,e):
+        for i,obj in enumerate(self.scene_objects):
+            x,y,size=obj["x"],obj["y"],obj.get("size",48)
+            if x<=e.x<=x+size and y<=e.y<=y+size:
+                self.selected_object=i;self.drag_node=("scene",i,e.x-x,e.y-y);self.load_object_inspector(obj);self.draw_scene();return
+        self.drag_node=None
+    def scene_move(self,e):
+        if not isinstance(self.drag_node,tuple) or self.drag_node[0]!="scene":return
+        _,i,ox,oy=self.drag_node
+        if i<len(self.scene_objects):
+            obj=self.scene_objects[i];obj["x"]=max(0,e.x-ox);obj["y"]=max(0,e.y-oy);self.load_object_inspector(obj);self.draw_scene()
+    def apply_object_properties(self):
+        obj=self.get_selected_object()
+        if not obj:return
+        try:obj["gravity"]=float(self.gravity_var.get());obj["friction"]=float(self.friction_var.get());obj["x"]=float(self.inspector_x.get());obj["y"]=float(self.inspector_y.get())
+        except ValueError:messagebox.showerror("Inspector","Los valores numéricos no son válidos.");return
+        obj["name"]=self.inspector_name.get();obj["physics"]=self.physics_enabled.get();obj["collisions"]=self.collisions_enabled.get();self.draw_scene();self.set_status("Propiedades aplicadas")
     def build_sprite(self):
         outer=tk.Frame(self.sprite_tab,bg=BG);outer.pack(fill="both",expand=True)
         tools=tk.Frame(outer,bg=PANEL,width=200);tools.pack(side="left",fill="y")
@@ -297,7 +320,22 @@ class Studio(tk.Tk):
         for label,cmd in [("Importar sprite / imagen",self.import_asset),("Importar fondo",self.import_background),("Importar audio",self.import_audio),("Abrir carpeta",self.open_assets_folder)]:
             tk.Button(controls,text=label,command=cmd,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=8)
     def add_asset(self,path,kind):
-        self.assets.append({"path":path,"type":kind});self.asset_tree.insert("","end",values=(kind,path))
+        entry={"path":path,"type":kind}
+        if entry not in self.assets:self.assets.append(entry)
+        self.asset_tree.insert("","end",values=(kind,path))
+        if hasattr(self,"resource_tree"):self.resource_tree.insert("","end",text=f"{kind}: {Path(path).name}")
+    def filter_resource_tree(self):
+        query=self.resource_search.get().strip().lower();self.resource_tree.delete(*self.resource_tree.get_children());groups={}
+        for a in self.assets:groups.setdefault(a["type"],[]).append(a["path"])
+        if not groups:groups={"Fondos":["mundo.png","cielo.png"],"Sprites":["jugador.png","enemigo.png","moneda.png"],"Sonidos":["salto.wav","coin.wav","musica.ogg"],"Scripts":["nivel1.grafi"],"Escenas":["nivel1.tscn"]}
+        for cat,paths in groups.items():
+            found=[p for p in paths if not query or query in str(p).lower() or query in cat.lower()]
+            if found:
+                parent=self.resource_tree.insert("","end",text="📁 "+cat,open=True)
+                for p in found:self.resource_tree.insert(parent,"end",text="  "+Path(str(p)).name)
+    def select_resource(self,e=None):
+        sel=self.resource_tree.selection()
+        if sel:self.set_status("Recurso: "+self.resource_tree.item(sel[0],"text"))
     def import_asset(self):
         paths=filedialog.askopenfilenames(title="Importar recursos",filetypes=[("Recursos","*.png *.jpg *.jpeg *.gif *.bmp *.wav *.mp3 *.ogg *.flac"),("Todos","*.*")])
         for p in paths:self.add_asset(p,"audio" if validar_audio(p) else "imagen/recurso")
@@ -321,11 +359,14 @@ class Studio(tk.Tk):
         folder=filedialog.askdirectory(title="Abrir carpeta de proyecto")
         if not folder:return
         self.project=Path(folder);self.set_status("Proyecto abierto: "+folder)
+        self.scene_objects=[];self.selected_object=None;self.assets=[];self.asset_tree.delete(*self.asset_tree.get_children())
         p=self.project/"Proyecto.blockforge.json"
         if p.exists():
             try:
-                data=json.loads(p.read_text(encoding="utf-8"));self.code.delete("1.0","end");self.code.insert("1.0",data.get("grafisript",START_CODE));self.assets=[]
+                data=json.loads(p.read_text(encoding="utf-8"));self.code.delete("1.0","end");self.code.insert("1.0",data.get("grafisript",START_CODE))
+                self.scene_objects=data.get("scene_objects",[]);self.frames=data.get("frames",self.frames);self.frame_index=0;self.fps.set(str(data.get("fps","8")));self.refresh_frames();self.draw_sprite();self.draw_scene()
                 for a in data.get("assets",[]):self.add_asset(a["path"],a["type"])
+                self.filter_resource_tree()
             except Exception as e:messagebox.showwarning("Proyecto",f"No se pudo leer el archivo de proyecto: {e}")
     def save_project(self):
         if not self.project:
@@ -333,7 +374,7 @@ class Studio(tk.Tk):
             if not folder:return
             self.project=Path(folder)
         (self.project/"Recursos").mkdir(exist_ok=True)
-        data={"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"assets":self.assets,"fps":self.fps.get(),"frames":self.frames,"version":"prototipo-0.1"}
+        data={"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"assets":self.assets,"scene_objects":self.scene_objects,"fps":self.fps.get(),"frames":self.frames,"version":"prototipo-0.2"}
         (self.project/"Proyecto.blockforge.json").write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
         (self.project/"main.grafi").write_text(data["grafisript"],encoding="utf-8")
         self.set_status("Proyecto guardado · "+str(self.project))
