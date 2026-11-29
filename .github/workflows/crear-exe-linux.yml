@@ -1,6 +1,9 @@
 name: Construir BlockForge Studio para Linux
 
 on:
+  push:
+    branches:
+      - feature/editor-ui-reference
   workflow_dispatch:
 
 permissions:
