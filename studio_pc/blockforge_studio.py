@@ -43,6 +43,7 @@ class Studio(tk.Tk):
         self.autosave_interval_ms=60000
         self._autosave_job=None
         self.after(100, self.mostrar_inicio)
+        self.protocol("WM_DELETE_WINDOW",self.close_studio)
         self._schedule_autosave()
 
     def ruta_recientes(self):
@@ -1074,11 +1075,13 @@ class Studio(tk.Tk):
         p=self.project/"Proyecto.blockforge.json"
         recovery=self.project/".blockforge_recovery.json"
         source=p
+        recovery_selected=False
         if recovery.exists():
             try:
                 recovery_is_newer=not p.exists() or recovery.stat().st_mtime>p.stat().st_mtime
                 if recovery_is_newer and messagebox.askyesno("Recuperación de proyecto","Se encontró un autoguardado de recuperación más reciente. ¿Quieres recuperar ese estado?",parent=self):
                     source=recovery
+                    recovery_selected=True
                     self.set_status("Recuperando checkpoint automático…")
             except OSError:
                 pass
@@ -1098,6 +1101,8 @@ class Studio(tk.Tk):
             self.scenes=[{"name":"Escena 1","objects":[]}];self.current_scene=0;self.scene_objects=self.scenes[0]["objects"]
             self.refresh_scene_selector();self.load_camera_settings();self.draw_scene()
         self.registrar_proyecto_reciente(self.project)
+        if recovery_selected:
+            self.save_project(auto=False)
     def _project_snapshot(self):
         self.sprite_animations[self.current_animation]=self.frames
         self._store_current_scene()
@@ -1132,6 +1137,11 @@ class Studio(tk.Tk):
             self.set_status("Autoguardado · primero abre o crea un proyecto")
             return
         self.save_project(auto=True,forced=True)
+
+    def close_studio(self):
+        if self.project is not None:
+            self.save_project(auto=True,forced=True)
+        self.destroy()
 
     def save_project(self, auto=False, forced=False):
         if not self.project:
