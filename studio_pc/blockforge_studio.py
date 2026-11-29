@@ -164,7 +164,7 @@ class Studio(tk.Tk):
         originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];player_index=self.selected_object if self.selected_object is not None else 0
         player_index=max(0,min(player_index,len(objects)-1));speed=260;velocities={i:[0.0,0.0] for i in range(len(objects))};grounded=set();world_ground=600.0;last=time.time();fps_epoch=last;keys=set();jump_pressed=[False];collision_pairs=set();issues=[];frame_count=0;fps_value=0
         camera_cfg=dict(self._camera_settings());camera_x=objects[player_index].get("x",0);camera_y=objects[player_index].get("y",0);camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
-        transition_overlay=False
+        transition_overlay=False;runtime_scene_index=[self.current_scene]
         def rect(o):return (o.get("x",0),o.get("y",0),o.get("x",0)+o.get("size",48),o.get("y",0)+o.get("size",48))
         def overlaps(a,b):return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
         def reset():
@@ -196,7 +196,7 @@ class Studio(tk.Tk):
             nonlocal transition_overlay,objects,originals,player_index,velocities,camera_cfg,camera_zoom,camera_x,camera_y
             key=e.keysym.lower()
             if key=="n" and len(self.scenes)>1 and not transition_overlay:
-                target=(self.current_scene+1)%len(self.scenes)
+                target=(runtime_scene_index[0]+1)%len(self.scenes)
                 next_objects=[dict(o) for o in self.scenes[target].get("objects",[])]
                 if next_objects:
                     transition_overlay=True;draw()
@@ -207,7 +207,7 @@ class Studio(tk.Tk):
                         camera_cfg=dict(self.scenes[target].get("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True}))
                         camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
                         camera_x=objects[0].get("x",0);camera_y=objects[0].get("y",0)
-                        self.current_scene=target;self.scene_objects=self.scenes[target].setdefault("objects",[]);self.selected_object=None;self.refresh_scene_selector()
+                        runtime_scene_index[0]=target
                         draw()
                         def reveal():
                             nonlocal transition_overlay
@@ -303,7 +303,9 @@ class Studio(tk.Tk):
         existing={s.get("name","").casefold() for s in self.scenes}
         while name.casefold() in existing:name=f"{base} {n}";n+=1
         import copy
-        duplicate={"name":name,"objects":copy.deepcopy(source.get("objects",[]))}
+        duplicate=copy.deepcopy(source)
+        duplicate["name"]=name
+        duplicate.setdefault("objects",[])
         self.scenes.append(duplicate);self.current_scene=len(self.scenes)-1;self.scene_objects=duplicate["objects"];self.selected_object=None
         self.refresh_scene_selector();self.draw_scene();self.set_status("Escena duplicada: "+name)
 
