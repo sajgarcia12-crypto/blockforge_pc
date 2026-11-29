@@ -1,16 +1,13 @@
 name: Construir y probar BlockForge PC
+
 on:
+  # Compilación desactivada durante la separación de plataformas.
+  # Se podrá ejecutar manualmente cuando se autorice una compilación.
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "src/**"
-      - "tests/**"
-      - "examples/**"
-      - "CMakeLists.txt"
-      - ".github/workflows/build-windows.yml"
+
 permissions:
   contents: read
+
 jobs:
   windows-x64:
     runs-on: windows-latest
