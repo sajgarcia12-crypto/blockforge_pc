@@ -128,24 +128,36 @@ class Studio(tk.Tk):
         tk.Button(bar,text="■ Detener",command=win.destroy,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",pad=6)
         canvas=tk.Canvas(win,bg="#18202c",highlightthickness=0);canvas.pack(fill="both",expand=True)
         objects=[dict(o) for o in self.scene_objects];player_index=self.selected_object if self.selected_object is not None else 0
-        player_index=max(0,min(player_index,len(objects)-1));speed=8
+        player_index=max(0,min(player_index,len(objects)-1));speed=8;velocity_y=0.0;last_tick=time.time();keys=set()
         def draw():
             if not win.winfo_exists():return
             canvas.delete("all");w=max(canvas.winfo_width(),400);h=max(canvas.winfo_height(),300)
             canvas.create_rectangle(0,0,w,h,fill="#18202c",outline="")
             for x in range(0,w,32):canvas.create_line(x,0,x,h,fill="#273244")
             for y in range(0,h,32):canvas.create_line(0,y,w,y,fill="#273244")
-            canvas.create_rectangle(0,h*.70,w,h,fill="#754426",outline="");canvas.create_rectangle(0,h*.68,w,h*.72,fill="#58b849",outline="")
+            ground_y=h*.68;canvas.create_rectangle(0,ground_y,w,h,fill="#754426",outline="");canvas.create_rectangle(0,ground_y-4,w,ground_y+4,fill="#58b849",outline="")
             for i,obj in enumerate(objects):
                 x=obj.get("x",50);y=obj.get("y",50);sz=obj.get("size",48)
                 canvas.create_rectangle(x,y,x+sz,y+sz,fill=obj.get("color","#4777b6"),outline="#ffe66d" if i==player_index else "#8aa0bb",width=3 if i==player_index else 1)
                 canvas.create_text(x+sz/2,y-10,text=obj.get("name","Objeto"),fill=TEXT,font=("Segoe UI",9))
-        def move(dx,dy):
-            obj=objects[player_index];obj["x"]=max(0,obj.get("x",0)+dx*speed);obj["y"]=max(0,obj.get("y",0)+dy*speed);draw()
-        for key,dx,dy in [("<Left>",-1,0),("<Right>",1,0),("<Up>",0,-1),("<Down>",0,1),("a",-1,0),("d",1,0),("w",0,-1),("s",0,1)]:
-            win.bind(key,lambda e,dx=dx,dy=dy:move(dx,dy))
-        win.bind("<Escape>",lambda e:win.destroy());win.focus_force();draw()
-        self.set_status("Modo prueba iniciado · movimiento manual; físicas aún pendientes")
+        def key_down(e):keys.add(e.keysym.lower())
+        def key_up(e):keys.discard(e.keysym.lower())
+        win.bind("<KeyPress>",key_down);win.bind("<KeyRelease>",key_up)
+        win.bind("<Escape>",lambda e:win.destroy());win.focus_force()
+        def tick():
+            nonlocal velocity_y,last_tick
+            if not win.winfo_exists():return
+            now=time.time();dt=min(now-last_tick,.05);last_tick=now
+            obj=objects[player_index];sz=obj.get("size",48);ground=canvas.winfo_height()*.68-sz
+            if obj.get("physics",True):
+                gravity=float(obj.get("gravity",980));velocity_y+=gravity*dt;obj["y"]+=velocity_y*dt
+                if obj["y"]>=ground:obj["y"]=ground;velocity_y=0
+            if "a" in keys or "left" in keys:obj["x"]=max(0,obj.get("x",0)-speed)
+            if "d" in keys or "right" in keys:obj["x"]+=speed
+            if ("space" in keys or "w" in keys or "up" in keys) and obj.get("y",0)>=ground-1:velocity_y=-420
+            draw();win.after(16,tick)
+        tick()
+        self.set_status("Modo prueba · gravedad y suelo activo; colisiones entre objetos se implementan en el siguiente paso")
     def add_liquid(self):
         self.set_status("Capa líquida creada como marcador · simulación no implementada");self.draw_scene()
     def get_selected_object(self):
