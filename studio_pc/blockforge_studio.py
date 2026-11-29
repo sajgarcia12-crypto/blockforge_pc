@@ -120,44 +120,86 @@ class Studio(tk.Tk):
         c.create_text(16,h-18,text="Cuadrícula 32 px · objetos editables",anchor="w",fill=MUTED,font=("Segoe UI",9))
     def start_scene_preview(self):
         if not self.scene_objects:
-            messagebox.showinfo("Prueba de escena","Crea al menos un objeto para probar la escena.")
-            return
-        win=tk.Toplevel(self);win.title("BlockForge · Prueba de escena");win.geometry("900x600");win.configure(bg=BG)
+            messagebox.showinfo("Prueba de escena","Crea al menos un objeto para probar la escena.");return
+        win=tk.Toplevel(self);win.title("BlockForge · Prueba y diagnóstico");win.geometry("1100x720");win.configure(bg=BG)
         bar=tk.Frame(win,bg="#10141c");bar.pack(fill="x")
-        tk.Label(bar,text="MODO PRUEBA · WASD / flechas para mover el objeto seleccionado · ESC salir",bg="#10141c",fg=TEXT).pack(side="left",pad=8)
-        tk.Button(bar,text="■ Detener",command=win.destroy,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",pad=6)
-        canvas=tk.Canvas(win,bg="#18202c",highlightthickness=0);canvas.pack(fill="both",expand=True)
-        objects=[dict(o) for o in self.scene_objects];player_index=self.selected_object if self.selected_object is not None else 0
-        player_index=max(0,min(player_index,len(objects)-1));speed=8;velocity_y=0.0;last_tick=time.time();keys=set()
+        tk.Label(bar,text="MODO PRUEBA · WASD/flechas · ESPACIO saltar · ESC cerrar",bg="#10141c",fg=TEXT).pack(side="left",pad=8)
+        tk.Button(bar,text="↻ Reiniciar",command=lambda:reset(),bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",pad=5)
+        tk.Button(bar,text="■ Detener",command=win.destroy,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",pad=5)
+        body=tk.Frame(win,bg=BG);body.pack(fill="both",expand=True)
+        canvas=tk.Canvas(body,bg="#18202c",highlightthickness=0);canvas.pack(side="left",fill="both",expand=True)
+        diag=tk.Frame(body,bg=PANEL,width=250);diag.pack(side="right",fill="y");diag.pack_propagate(False)
+        tk.Label(diag,text="DIAGNÓSTICO EN TIEMPO REAL",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",pad=8)
+        report=tk.Text(diag,bg="#111722",fg=TEXT,wrap="word",height=20,relief="flat");report.pack(fill="both",expand=True,padx=6,pady=5)
+        originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];player_index=self.selected_object if self.selected_object is not None else 0
+        player_index=max(0,min(player_index,len(objects)-1));speed=260;vel=[0.0,0.0];last=time.time();keys=set();collision_pairs=set();issues=[];frame_count=0;fps_value=0
+        def rect(o):return (o.get("x",0),o.get("y",0),o.get("x",0)+o.get("size",48),o.get("y",0)+o.get("size",48))
+        def overlaps(a,b):return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
+        def reset():
+            nonlocal objects,vel,collision_pairs,issues
+            objects=[dict(o) for o in originals];vel=[0.0,0.0];collision_pairs=set();issues=[];keys.clear();draw()
         def draw():
             if not win.winfo_exists():return
-            canvas.delete("all");w=max(canvas.winfo_width(),400);h=max(canvas.winfo_height(),300)
+            canvas.delete("all");w=max(canvas.winfo_width(),400);h=max(canvas.winfo_height(),300);ground_y=h*.68
             canvas.create_rectangle(0,0,w,h,fill="#18202c",outline="")
             for x in range(0,w,32):canvas.create_line(x,0,x,h,fill="#273244")
             for y in range(0,h,32):canvas.create_line(0,y,w,y,fill="#273244")
-            ground_y=h*.68;canvas.create_rectangle(0,ground_y,w,h,fill="#754426",outline="");canvas.create_rectangle(0,ground_y-4,w,ground_y+4,fill="#58b849",outline="")
+            canvas.create_rectangle(0,ground_y,w,h,fill="#754426",outline="");canvas.create_rectangle(0,ground_y-4,w,ground_y+4,fill="#58b849",outline="")
             for i,obj in enumerate(objects):
-                x=obj.get("x",50);y=obj.get("y",50);sz=obj.get("size",48)
-                canvas.create_rectangle(x,y,x+sz,y+sz,fill=obj.get("color","#4777b6"),outline="#ffe66d" if i==player_index else "#8aa0bb",width=3 if i==player_index else 1)
-                canvas.create_text(x+sz/2,y-10,text=obj.get("name","Objeto"),fill=TEXT,font=("Segoe UI",9))
+                x,y,x2,y2=rect(obj);is_touch=any(i in pair for pair in collision_pairs)
+                canvas.create_rectangle(x,y,x2,y2,fill=obj.get("color","#4777b6"),outline="#ff6b6b" if is_touch else ("#ffe66d" if i==player_index else "#8aa0bb"),width=3 if i==player_index or is_touch else 1)
+                canvas.create_text((x+x2)/2,y-10,text=obj.get("name","Objeto"),fill=TEXT,font=("Segoe UI",9))
+            canvas.create_text(10,10,text=f"FPS: {fps_value}  |  Colisiones detectadas: {len(collision_pairs)}",anchor="nw",fill="#b7f36b",font=("Segoe UI",10,"bold"))
+        def report_status():
+            lines=["Estado: EJECUTANDO",f"Objetos: {len(objects)}",f"Colisiones activas: {len(collision_pairs)}",f"FPS aprox.: {fps_value}","", "Avisos:"]
+            lines+=issues if issues else ["Sin avisos estructurales detectados."]
+            lines+=["","Contactos:"]+[f"• {objects[a].get(chr(110)+chr(97)+chr(109)+chr(101),chr(79)+chr(98)+chr(106)+chr(101)+chr(116)+chr(111))} ↔ {objects[b].get(chr(110)+chr(97)+chr(109)+chr(101),chr(79)+chr(98)+chr(106)+chr(101)+chr(116)+chr(111))}" for a,b in sorted(collision_pairs)]
+            report.delete("1.0","end");report.insert("1.0","\n".join(lines))
         def key_down(e):keys.add(e.keysym.lower())
         def key_up(e):keys.discard(e.keysym.lower())
-        win.bind("<KeyPress>",key_down);win.bind("<KeyRelease>",key_up)
-        win.bind("<Escape>",lambda e:win.destroy());win.focus_force()
+        win.bind("<KeyPress>",key_down);win.bind("<KeyRelease>",key_up);win.bind("<Escape>",lambda e:win.destroy());win.focus_force()
         def tick():
-            nonlocal velocity_y,last_tick
+            nonlocal vel,last,collision_pairs,issues,frame_count,fps_value
             if not win.winfo_exists():return
-            now=time.time();dt=min(now-last_tick,.05);last_tick=now
-            obj=objects[player_index];sz=obj.get("size",48);ground=canvas.winfo_height()*.68-sz
-            if obj.get("physics",True):
-                gravity=float(obj.get("gravity",980));velocity_y+=gravity*dt;obj["y"]+=velocity_y*dt
-                if obj["y"]>=ground:obj["y"]=ground;velocity_y=0
-            if "a" in keys or "left" in keys:obj["x"]=max(0,obj.get("x",0)-speed)
-            if "d" in keys or "right" in keys:obj["x"]+=speed
-            if ("space" in keys or "w" in keys or "up" in keys) and obj.get("y",0)>=ground-1:velocity_y=-420
-            draw();win.after(16,tick)
+            now=time.time();dt=min(now-last,.04);last=now;h=max(canvas.winfo_height(),300);ground=h*.68
+            collision_pairs=set();issues=[];p=objects[player_index];ps=p.get("size",48)
+            if "a" in keys or "left" in keys: p["x"]-=speed*dt
+            if "d" in keys or "right" in keys: p["x"]+=speed*dt
+            p["x"]=max(0,min(p["x"],canvas.winfo_width()-ps))
+            if p.get("physics",True):
+                if ("space" in keys or "w" in keys or "up" in keys) and p["y"]>=ground-ps-2:vel[1]=-430
+                vel[1]+=float(p.get("gravity",980))*dt;p["y"]+=vel[1]*dt
+            p["y"]=min(p["y"],ground-ps)
+            if p["y"]>=ground-ps:vel[1]=0
+            for i,o in enumerate(objects):
+                if i==player_index or not o.get("physics",True):continue
+                size=o.get("size",48);o["y"]+=float(o.get("gravity",980))*dt
+                if o["y"]>ground-size:o["y"]=ground-size
+            for i in range(len(objects)):
+                for j in range(i+1,len(objects)):
+                    a,b=objects[i],objects[j]
+                    if not a.get("collisions",True) or not b.get("collisions",True):continue
+                    if overlaps(rect(a),rect(b)):
+                        collision_pairs.add((i,j));ax,ay,ax2,ay2=rect(a);bx,by,bx2,by2=rect(b)
+                        ox=min(ax2-bx,bx2-ax);oy=min(ay2-by,by2-ay)
+                        if i==player_index or j==player_index:
+                            moving=a if i==player_index else b;other=b if i==player_index else a
+                            if ox<oy:
+                                if moving["x"]<other["x"]:moving["x"]-=ox
+                                else:moving["x"]+=ox
+                                if i==player_index:vel[0]=0
+                            else:
+                                if moving["y"]<other["y"]:moving["y"]-=oy;vel[1]=0
+                                else:moving["y"]+=oy
+            if len(objects)>0:
+                for idx,o in enumerate(objects):
+                    if not isinstance(o.get("x"),(int,float)) or not isinstance(o.get("y"),(int,float)):issues.append(f"Objeto {idx+1}: posición inválida")
+                    if o.get("size",48)<=0:issues.append(f"Objeto {idx+1}: tamaño no válido")
+            frame_count+=1
+            if now-int(now)==0:fps_value=frame_count;frame_count=0
+            draw();report_status();win.after(16,tick)
         tick()
-        self.set_status("Modo prueba · gravedad y suelo activo; colisiones entre objetos se implementan en el siguiente paso")
+        self.set_status("Modo prueba activo · gravedad, suelo, colisiones AABB y diagnóstico en vivo")
     def add_liquid(self):
         self.set_status("Capa líquida creada como marcador · simulación no implementada");self.draw_scene()
     def get_selected_object(self):
