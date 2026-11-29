@@ -40,7 +40,10 @@ class Studio(tk.Tk):
         self.animation_var=tk.StringVar(self,value="Reposo"); self.brush_size_var=tk.IntVar(self,value=1)
         self.pixel_color="#ffffff"; self.paint_mode="pintar"; self.cells={}; self.image_cache=[]; self.node_items=[]; self.drag_node=None; self.node_pick=None; self.node_links=[]; self.playing=False; self.liquid_type=tk.StringVar(value="Agua"); self.liquid_color="#39a9ff"
         self.build_ui(); self.set_status("Listo · Proyecto nuevo · Guardado local")
+        self.autosave_interval_ms=60000
+        self._autosave_job=None
         self.after(100, self.mostrar_inicio)
+        self._schedule_autosave()
 
     def ruta_recientes(self):
         return Path.home() / ".blockforge_studio_pc" / "proyectos_recientes.json"
@@ -120,7 +123,7 @@ class Studio(tk.Tk):
         top=tk.Frame(self,bg="#10141c",height=44);top.pack(fill="x")
         tk.Label(top,text="◆ BLOCKFORGE",font=("Segoe UI",15,"bold"),bg="#10141c",fg=ACCENT).pack(side="left",padx=12)
         tk.Label(top,text="STUDIO PC",font=("Segoe UI",9,"bold"),bg="#10141c",fg=TEXT).pack(side="left",padx=2)
-        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("▶ Jugar código",self.run_code),("▶ Probar escena",self.start_scene_preview),("Importar",self.import_asset),("Fondo",self.import_background),("Código: mostrar/ocultar",self.toggle_code_dock)]:
+        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Jugar código",self.run_code),("▶ Probar escena",self.start_scene_preview),("Importar",self.import_asset),("Fondo",self.import_background),("Código: mostrar/ocultar",self.toggle_code_dock)]:
             tk.Button(top,text=label,command=cmd,bg=PANEL2,fg=TEXT,activebackground=ACCENT,relief="flat",
                      font=("Segoe UI",9),padx=10,pady=5).pack(side="left",padx=4,pady=4)
         self.modebar=tk.Frame(top,bg="#10141c");self.modebar.pack(side="right",padx=10)
@@ -1095,24 +1098,71 @@ class Studio(tk.Tk):
             self.scenes=[{"name":"Escena 1","objects":[]}];self.current_scene=0;self.scene_objects=self.scenes[0]["objects"]
             self.refresh_scene_selector();self.load_camera_settings();self.draw_scene()
         self.registrar_proyecto_reciente(self.project)
-    def save_project(self):
-        if not self.project:
-            folder=filedialog.askdirectory(title="Carpeta del proyecto")
-            if not folder:return
-            self.project=Path(folder)
-        (self.project/"Recursos").mkdir(exist_ok=True)
+    def _project_snapshot(self):
         self.sprite_animations[self.current_animation]=self.frames
         self._store_current_scene()
         self._sync_current_script()
-        data={"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"scripts":self.scripts,"current_script":self.current_script,"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"version":"prototipo-0.3"}
-        (self.project/"Proyecto.blockforge.json").write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
-        (self.project/"main.grafi").write_text(data["grafisript"],encoding="utf-8")
-        scripts_folder=self.project/"Scripts";scripts_folder.mkdir(parents=True,exist_ok=True)
-        for script_name,script_content in self.scripts.items():
-            if script_name and not any(c in script_name for c in '/\\:*?"<>|'):
-                (scripts_folder/(script_name+".grafi")).write_text(script_content,encoding="utf-8")
-        self.registrar_proyecto_reciente(self.project)
-        self.set_status("Proyecto guardado · "+str(self.project))
+        return {"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"scripts":self.scripts,"current_script":self.current_script,"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"version":"prototipo-0.4"}
+
+    @staticmethod
+    def _atomic_write(path, content):
+        path=Path(path)
+        temp=path.with_name(path.name+".tmp")
+        temp.write_text(content,encoding="utf-8")
+        os.replace(temp,path)
+
+    def _schedule_autosave(self):
+        if self._autosave_job is not None:
+            try:self.after_cancel(self._autosave_job)
+            except tk.TclError:pass
+        self._autosave_job=self.after(self.autosave_interval_ms,self._autosave_tick)
+
+    def _autosave_tick(self):
+        self._autosave_job=None
+        try:
+            if self.project is not None:
+                self.save_project(auto=True)
+        except Exception as exc:
+            self.set_status("Autoguardado falló · "+str(exc))
+        finally:
+            if self.winfo_exists():self._schedule_autosave()
+
+    def autosave_now(self):
+        if self.project is None:
+            self.set_status("Autoguardado · primero abre o crea un proyecto")
+            return
+        self.save_project(auto=True,forced=True)
+
+    def save_project(self, auto=False, forced=False):
+        if not self.project:
+            if auto:return
+            folder=filedialog.askdirectory(title="Carpeta del proyecto")
+            if not folder:return
+            self.project=Path(folder)
+        try:
+            self.project.mkdir(parents=True,exist_ok=True)
+            (self.project/"Recursos").mkdir(exist_ok=True)
+            data=self._project_snapshot()
+            payload=json.dumps(data,ensure_ascii=False,indent=2)
+            project_file=self.project/"Proyecto.blockforge.json"
+            recovery_file=self.project/".blockforge_recovery.json"
+            # Checkpoint previo al guardado: se conserva solo si el proceso se interrumpe.
+            self._atomic_write(recovery_file,payload)
+            self._atomic_write(project_file,payload)
+            self._atomic_write(self.project/"main.grafi",data["grafisript"])
+            scripts_folder=self.project/"Scripts";scripts_folder.mkdir(parents=True,exist_ok=True)
+            for script_name,script_content in self.scripts.items():
+                if script_name and not any(c in script_name for c in '/\\:*?"<>|'):
+                    self._atomic_write(scripts_folder/(script_name+".grafi"),script_content)
+            self.registrar_proyecto_reciente(self.project)
+            try:recovery_file.unlink()
+            except OSError:pass
+            self.set_status(("Autoguardado completado · " if auto else "Proyecto guardado · ")+str(self.project))
+            return True
+        except (OSError,ValueError,TypeError) as exc:
+            self.set_status(("Autoguardado falló · " if auto else "Guardado falló · ")+str(exc))
+            if not auto:messagebox.showerror("Guardar proyecto",str(exc))
+            return False
 if __name__=="__main__":
     if Image is None:print("Aviso: Pillow no está instalado. Instala con: pip install pillow")
     app=Studio();app.mainloop()
