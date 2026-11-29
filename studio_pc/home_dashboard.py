@@ -113,7 +113,8 @@ class PanelInicio(tk.Toplevel):
 
         acciones = tk.Frame(contenido, bg=FONDO)
         acciones.grid(row=0, column=0, sticky="ew", pady=(0, 13))
-        acciones.grid_columnconfigure((0, 1, 2), weight=1)
+        for columna in range(3):
+            acciones.grid_columnconfigure(columna, weight=1)
         self._tarjeta_accion(acciones, 0, "▤", "Nuevo\nProyecto",
                              "Empieza desde cero", self.al_crear, MORADO)
         self._tarjeta_accion(acciones, 1, "📂", "Abrir\nProyecto",
@@ -141,7 +142,8 @@ class PanelInicio(tk.Toplevel):
 
         inferior = tk.Frame(contenido, bg=FONDO)
         inferior.grid(row=2, column=0, sticky="ew", pady=(12, 0))
-        inferior.grid_columnconfigure((0, 1, 2), weight=1)
+        for columna in range(3):
+            inferior.grid_columnconfigure(columna, weight=1)
         self._panel_inferior(inferior, 0, "▥  Estadísticas", self._estadisticas())
         self._panel_inferior(inferior, 1, "💡  Consejo del día",
                              "Organiza tus objetos por escenas y usa nombres claros en Grafisript.")
