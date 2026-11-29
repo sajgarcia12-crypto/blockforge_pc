@@ -120,15 +120,16 @@ class Studio(tk.Tk):
         top=tk.Frame(self,bg="#10141c",height=44);top.pack(fill="x")
         tk.Label(top,text="◆ BLOCKFORGE",font=("Segoe UI",15,"bold"),bg="#10141c",fg=ACCENT).pack(side="left",padx=12)
         tk.Label(top,text="STUDIO PC",font=("Segoe UI",9,"bold"),bg="#10141c",fg=TEXT).pack(side="left",padx=2)
-        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("▶ Jugar código",self.run_code),("▶ Probar escena",self.start_scene_preview),("Importar",self.import_asset)]:
+        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("▶ Jugar código",self.run_code),("▶ Probar escena",self.start_scene_preview),("Importar",self.import_asset),("Fondo",self.import_background),("Código: mostrar/ocultar",self.toggle_code_dock)]:
             tk.Button(top,text=label,command=cmd,bg=PANEL2,fg=TEXT,activebackground=ACCENT,relief="flat",
                      font=("Segoe UI",9),padx=10,pady=5).pack(side="left",padx=4,pady=4)
         self.modebar=tk.Frame(top,bg="#10141c");self.modebar.pack(side="right",padx=10)
         self.tabs=ttk.Notebook(self);self.tabs.pack(fill="both",expand=True,padx=7,pady=5)
         self.scene_tab=tk.Frame(self.tabs,bg=BG);self.assets_tab=tk.Frame(self.tabs,bg=BG)
         self.tabs.add(self.scene_tab,text="Diseño");self.tabs.add(self.assets_tab,text="Recursos")
-        self.bottom_dock=ttk.Notebook(self.scene_tab)
+        self.bottom_dock=ttk.Notebook(self.scene_tab,height=155)
         self.bottom_dock.pack(side="bottom",fill="x",expand=False,padx=4,pady=3)
+        self.code_dock_visible=True
         self.code_tab=tk.Frame(self.bottom_dock,bg=BG);self.nodes_tab=tk.Frame(self.bottom_dock,bg=BG);self.sprite_tab=tk.Frame(self.bottom_dock,bg=BG)
         self.bottom_dock.add(self.code_tab,text="Grafisript");self.bottom_dock.add(self.nodes_tab,text="Nodos");self.bottom_dock.add(self.sprite_tab,text="Sprites")
         self.build_scene();self.build_sprite();self.build_code();self.build_nodes();self.build_assets()
@@ -142,8 +143,8 @@ class Studio(tk.Tk):
             self._pending_status=msg
     def build_scene(self):
         pane=tk.PanedWindow(self.scene_tab,orient="horizontal",bg=BG,sashwidth=5,relief="flat");pane.pack(fill="both",expand=True)
-        left=tk.Frame(pane,bg=PANEL,width=215);center=tk.Frame(pane,bg="#111722");right=tk.Frame(pane,bg=PANEL,width=255)
-        pane.add(left,minsize=185);pane.add(center);pane.add(right,minsize=225)
+        left=tk.Frame(pane,bg=PANEL,width=265);center=tk.Frame(pane,bg="#111722");right=tk.Frame(pane,bg=PANEL,width=225)
+        pane.add(left,minsize=235);pane.add(center);pane.add(right,minsize=205)
         tk.Label(left,text="RECURSOS",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10,pady=7)
         self.resource_search=tk.StringVar()
         search=tk.Entry(left,textvariable=self.resource_search,bg=PANEL2,fg=TEXT,insertbackground=TEXT,relief="flat")
@@ -157,6 +158,9 @@ class Studio(tk.Tk):
         self.scene_canvas.bind("<Configure>",lambda e:self.draw_scene());self.scene_canvas.bind("<Button-1>",self.scene_select);self.scene_canvas.bind("<B1-Motion>",self.scene_move)
         scene_bar=tk.Frame(center,bg=PANEL);scene_bar.pack(fill="x",side="bottom")
         tk.Label(scene_bar,text="ESCENAS",bg=PANEL,fg=ACCENT,font=("Segoe UI",9,"bold")).pack(side="left",padx=7)
+        tk.Button(scene_bar,text="Color de fondo",command=self.choose_scene_background,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=4)
+        tk.Button(scene_bar,text="Imagen de fondo",command=self.import_background,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=4)
+        tk.Button(scene_bar,text="Quitar fondo",command=self.clear_scene_background,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=4)
         self.scene_choice=tk.StringVar(value="Escena 1")
         self.scene_combo=ttk.Combobox(scene_bar,textvariable=self.scene_choice,state="readonly",width=22)
         self.scene_combo.pack(side="left",padx=4,pady=4);self.scene_combo.bind("<<ComboboxSelected>>",self.change_scene)
@@ -227,11 +231,20 @@ class Studio(tk.Tk):
         self.set_status("Posición aplicada y escrita en Grafisript")
     def draw_scene(self):
         c=self.scene_canvas;c.delete("all");w=max(c.winfo_width(),450);h=max(c.winfo_height(),300)
-        c.create_rectangle(0,0,w,h,fill="#18202c",outline="")
-        for x in range(0,w,32):c.create_line(x,0,x,h,fill="#273244")
+        scene=self.scenes[self.current_scene] if self.scenes else {}
+        background=scene.get("background_color","#18202c")
+        c.create_rectangle(0,0,w,h,fill=background,outline="")
+        image_path=scene.get("background_image")
+        if image_path and Image is not None and ImageTk is not None:
+            try:
+                image=Image.open(image_path).convert("RGBA")
+                image.thumbnail((w,h),Image.Resampling.LANCZOS)
+                self._scene_bg_photo=ImageTk.PhotoImage(image)
+                c.create_image(w/2,h/2,image=self._scene_bg_photo,tags="background_image")
+            except (OSError,ValueError):
+                self._scene_bg_photo=None
+        for x in range(0,w,32):c.create_line(x,0,x+w*0,h,fill="#273244")
         for y in range(0,h,32):c.create_line(0,y,w,y,fill="#273244")
-        c.create_rectangle(0,h*.70,w,h,fill="#754426",outline="")
-        c.create_rectangle(0,h*.68,w,h*.72,fill="#58b849",outline="")
         if not self.scene_objects:c.create_text(w/2,h/2,text="Escena vacía · usa + Crear objeto",fill=MUTED,font=("Segoe UI",12))
         for obj in self.scene_objects:
             x=obj.get("x",100);y=obj.get("y",120);size=obj.get("size",48);selected=obj is self.get_selected_object()
@@ -802,9 +815,37 @@ class Studio(tk.Tk):
     def import_asset(self):
         paths=filedialog.askopenfilenames(title="Importar recursos",filetypes=[("Recursos","*.png *.jpg *.jpeg *.gif *.bmp *.wav *.mp3 *.ogg *.flac"),("Todos","*.*")])
         for p in paths:self.add_asset(p,"audio" if validar_audio(p) else "imagen/recurso")
+    def choose_scene_background(self):
+        color=colorchooser.askcolor(title="Color de fondo de la escena",parent=self)
+        if not color or not color[1]:return
+        self.scenes[self.current_scene]["background_color"]=color[1]
+        self.scenes[self.current_scene].pop("background_image",None)
+        self.draw_scene()
+        self.set_status("Color de fondo aplicado a esta escena")
+
+    def clear_scene_background(self):
+        self.scenes[self.current_scene].pop("background_image",None)
+        self.scenes[self.current_scene]["background_color"]="#18202c"
+        self.draw_scene()
+        self.set_status("Fondo de escena restablecido")
+
     def import_background(self):
-        p=filedialog.askopenfilename(title="Seleccionar fondo",filetypes=[("Imagen","*.png *.jpg *.jpeg *.bmp")])
-        if p:self.add_asset(p,"fondo")
+        p=filedialog.askopenfilename(title="Seleccionar imagen de fondo",filetypes=[("Imágenes","*.png *.jpg *.jpeg *.bmp *.gif")])
+        if not p:return
+        self.scenes[self.current_scene]["background_image"]=p
+        self.add_asset(p,"fondo")
+        self.draw_scene()
+        self.set_status("Imagen de fondo aplicada a la escena actual")
+
+    def toggle_code_dock(self):
+        if self.code_dock_visible:
+            self.bottom_dock.pack_forget()
+            self.code_dock_visible=False
+            self.set_status("Panel Grafisript oculto · más espacio para diseñar")
+        else:
+            self.bottom_dock.pack(side="bottom",fill="x",expand=False,padx=4,pady=3)
+            self.code_dock_visible=True
+            self.set_status("Panel Grafisript visible")
     def import_audio(self):
         p=filedialog.askopenfilename(title="Seleccionar sonido",filetypes=[("Audio","*.wav *.mp3 *.ogg *.flac")])
         if p:self.add_asset(p,"audio")
