@@ -133,8 +133,13 @@ class Studio(tk.Tk):
         self.bottom_dock.add(self.code_tab,text="Grafisript");self.bottom_dock.add(self.nodes_tab,text="Nodos");self.bottom_dock.add(self.sprite_tab,text="Sprites")
         self.build_scene();self.build_sprite();self.build_code();self.build_nodes();self.build_assets()
         bottom=tk.Frame(self,bg="#10141c",height=26);bottom.pack(fill="x",side="bottom")
-        self.status=tk.Label(bottom,text="",bg="#10141c",fg=MUTED,anchor="w",font=("Segoe UI",9));self.status.pack(fill="x",padx=10,pady=3)
-    def set_status(self,msg):self.status.config(text=msg)
+        self.status=tk.Label(bottom,text=getattr(self,"_pending_status",""),bg="#10141c",fg=MUTED,anchor="w",font=("Segoe UI",9));self.status.pack(fill="x",padx=10,pady=3)
+    def set_status(self,msg):
+        status=getattr(self,"status",None)
+        if status is not None and status.winfo_exists():
+            status.config(text=msg)
+        else:
+            self._pending_status=msg
     def build_scene(self):
         pane=tk.PanedWindow(self.scene_tab,orient="horizontal",bg=BG,sashwidth=5,relief="flat");pane.pack(fill="both",expand=True)
         left=tk.Frame(pane,bg=PANEL,width=215);center=tk.Frame(pane,bg="#111722");right=tk.Frame(pane,bg=PANEL,width=255)
