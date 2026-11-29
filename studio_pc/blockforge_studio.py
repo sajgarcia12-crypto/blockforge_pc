@@ -159,7 +159,7 @@ class Studio(tk.Tk):
         self.tabs.add(self.scene_tab,text="Diseño");self.tabs.add(self.assets_tab,text="Recursos")
         self.scene_split=tk.PanedWindow(self.scene_tab,orient="vertical",bg=BG,sashwidth=6,relief="flat")
         self.scene_split.pack(fill="both",expand=True,padx=4,pady=3)
-        self.bottom_dock=ttk.Notebook(self.scene_tab,height=155)
+        self.bottom_dock=ttk.Notebook(self.scene_split,height=155)
         self.code_dock_visible=True
         self.code_tab=tk.Frame(self.bottom_dock,bg=BG);self.nodes_tab=tk.Frame(self.bottom_dock,bg=BG);self.sprite_tab=tk.Frame(self.bottom_dock,bg=BG)
         self.bottom_dock.add(self.code_tab,text="Grafisript");self.bottom_dock.add(self.nodes_tab,text="Nodos");self.bottom_dock.add(self.sprite_tab,text="Sprites")
@@ -175,7 +175,7 @@ class Studio(tk.Tk):
         else:
             self._pending_status=msg
     def build_scene(self):
-        pane=tk.PanedWindow(self.scene_tab,orient="horizontal",bg=BG,sashwidth=5,relief="flat");self.scene_split.add(pane,minsize=360)
+        pane=tk.PanedWindow(self.scene_split,orient="horizontal",bg=BG,sashwidth=5,relief="flat");self.scene_split.add(pane,minsize=360)
         left=tk.Frame(pane,bg=PANEL,width=265);center=tk.Frame(pane,bg="#111722");right=tk.Frame(pane,bg=PANEL,width=290)
         pane.add(left,minsize=220);pane.add(center,minsize=250);pane.add(right,minsize=270)
         tk.Label(left,text="RECURSOS",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10,pady=7)
