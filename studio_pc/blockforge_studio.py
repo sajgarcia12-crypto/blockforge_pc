@@ -35,7 +35,7 @@ class Studio(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(APP_TITLE); self.geometry("1420x900"); self.minsize(1050,700); self.configure(bg=BG)
-        self.project=None; self.assets=[]; self.scenes=[{"name":"Escena 1","objects":[]}]; self.current_scene=0; self.scene_objects=self.scenes[0]["objects"]; self.selected_object=None; self.sprite_size=32; self.frames=[self.blank_frame()]; self.frame_index=0
+        self.project=None; self.controls_settings={"left":["a","left"],"right":["d","right"],"jump":["space","w","up"]}; self.assets=[]; self.scenes=[{"name":"Escena 1","objects":[]}]; self.current_scene=0; self.scene_objects=self.scenes[0]["objects"]; self.selected_object=None; self.sprite_size=32; self.frames=[self.blank_frame()]; self.frame_index=0
         self.sprite_animations={name:[self.blank_frame()] for name in ("Reposo","Caminar","Saltar","Caer","Morir","Golpear")}; self.sprite_animations["Reposo"]=self.frames; self.current_animation="Reposo"
         self.animation_var=tk.StringVar(self,value="Reposo"); self.animation_fps={"Reposo":8,"Caminar":8,"Saltar":8,"Caer":8,"Morir":8,"Golpear":8}; self.animation_loop=True; self.brush_size_var=tk.IntVar(self,value=1)
         self.pixel_color="#ffffff"; self.paint_mode="pintar"; self.cells={}; self.image_cache=[]; self.node_items=[]; self.drag_node=None; self.node_pick=None; self.node_links=[]; self.playing=False; self.liquid_type=tk.StringVar(value="Agua"); self.liquid_color="#39a9ff"
@@ -150,7 +150,7 @@ class Studio(tk.Tk):
         top=tk.Frame(self,bg="#10141c",height=44);top.pack(fill="x")
         tk.Label(top,text="◆ BLOCKFORGE",font=("Segoe UI",15,"bold"),bg="#10141c",fg=ACCENT).pack(side="left",padx=12)
         tk.Label(top,text="STUDIO PC",font=("Segoe UI",9,"bold"),bg="#10141c",fg=TEXT).pack(side="left",padx=2)
-        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Jugar código",self.run_code),("▶ Probar escena",self.start_scene_preview),("Importar",self.import_asset),("Fondo",self.import_background),("Código: mostrar/ocultar",self.toggle_code_dock),("Pantalla completa",self.toggle_fullscreen)]:
+        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Jugar código",self.run_code),("▶ Probar escena",self.start_scene_preview),("Controles",self.configure_controls),("Importar",self.import_asset),("Fondo",self.import_background),("Código: mostrar/ocultar",self.toggle_code_dock),("Pantalla completa",self.toggle_fullscreen)]:
             tk.Button(top,text=label,command=cmd,bg=PANEL2,fg=TEXT,activebackground=ACCENT,relief="flat",
                      font=("Segoe UI",9),padx=10,pady=5).pack(side="left",padx=4,pady=4)
         self.modebar=tk.Frame(top,bg="#10141c");self.modebar.pack(side="right",padx=10)
@@ -335,6 +335,63 @@ class Studio(tk.Tk):
             c.create_text(x+size/2,y-10,text=obj.get("name","Objeto"),fill=TEXT if selected else MUTED,font=("Segoe UI",9))
         c.create_text(16,12,text="VISTA DE ESCENA · clic/arrastrar",anchor="nw",fill=MUTED,font=("Segoe UI",9))
         c.create_text(16,h-18,text="Cuadrícula 32 px · objetos editables",anchor="w",fill=MUTED,font=("Segoe UI",9))
+    @staticmethod
+    def _default_controls():
+        return {"left":["a","left"],"right":["d","right"],"jump":["space","w","up"]}
+
+    def _sanitize_controls(self, value):
+        defaults=self._default_controls()
+        if not isinstance(value,dict):return defaults
+        result={}
+        used=set()
+        for action in ("left","right","jump"):
+            raw=value.get(action,defaults[action])
+            if isinstance(raw,str):raw=raw.split(",")
+            if not isinstance(raw,(list,tuple)):raw=defaults[action]
+            keys=[]
+            for item in raw:
+                key=str(item).strip().lower()
+                if key==" ":key="space"
+                if key and key not in keys and key not in used and len(key)<=20:
+                    keys.append(key);used.add(key)
+            result[action]=keys or list(defaults[action])
+            used.update(result[action])
+        # Si un archivo antiguo o editado contiene asignaciones cruzadas, prioriza los valores predeterminados.
+        flat=[k for action in result for k in result[action]]
+        if len(flat)!=len(set(flat)):return defaults
+        return result
+
+    def configure_controls(self):
+        current=self._sanitize_controls(getattr(self,"controls_settings",None))
+        dialog=tk.Toplevel(self);dialog.title("Controles del juego");dialog.configure(bg=PANEL);dialog.resizable(False,False);dialog.transient(self);dialog.grab_set()
+        tk.Label(dialog,text="CONTROLES DEL JUEGO",bg=PANEL,fg=ACCENT,font=("Segoe UI",11,"bold")).pack(anchor="w",padx=12,pady=(12,4))
+        tk.Label(dialog,text="Escribe una o varias teclas separadas por comas. Ejemplo: a, left",bg=PANEL,fg=MUTED).pack(anchor="w",padx=12,pady=(0,8))
+        variables={}
+        labels=(("left","Mover a la izquierda"),("right","Mover a la derecha"),("jump","Saltar"))
+        for action,label in labels:
+            row=tk.Frame(dialog,bg=PANEL);row.pack(fill="x",padx=12,pady=4)
+            tk.Label(row,text=label,width=22,anchor="w",bg=PANEL,fg=TEXT).pack(side="left")
+            var=tk.StringVar(value=", ".join(current[action]));variables[action]=var
+            tk.Entry(row,textvariable=var,width=25,bg=PANEL2,fg=TEXT,insertbackground=TEXT,relief="flat").pack(side="left")
+        def reset_defaults():
+            for action,keys in self._default_controls().items():variables[action].set(", ".join(keys))
+        def apply():
+            candidate={action:[k.strip().lower() for k in var.get().split(",") if k.strip()] for action,var in variables.items()}
+            flat=[key for keys in candidate.values() for key in keys]
+            if any(not keys for keys in candidate.values()):
+                messagebox.showwarning("Controles","Cada acción necesita al menos una tecla.",parent=dialog);return
+            if len(flat)!=len(set(flat)):
+                messagebox.showwarning("Controles","No repitas una misma tecla en acciones diferentes.",parent=dialog);return
+            if any(len(key)>20 or any(ch.isspace() for ch in key) for key in flat):
+                messagebox.showwarning("Controles","Usa nombres de tecla válidos, sin espacios internos.",parent=dialog);return
+            self.controls_settings=self._sanitize_controls(candidate)
+            dialog.destroy();self.set_status("Controles actualizados · guarda el proyecto para conservarlos")
+        buttons=tk.Frame(dialog,bg=PANEL);buttons.pack(fill="x",padx=12,pady=12)
+        tk.Button(buttons,text="Restablecer",command=reset_defaults,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left")
+        tk.Button(buttons,text="Cancelar",command=dialog.destroy,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=4)
+        tk.Button(buttons,text="Aplicar",command=apply,bg=ACCENT,fg="#10141c",relief="flat").pack(side="right")
+        dialog.wait_window()
+
     def start_scene_preview(self):
         if not self.scene_objects:
             messagebox.showinfo("Prueba de escena","Crea al menos un objeto para probar la escena.");return
@@ -350,7 +407,7 @@ class Studio(tk.Tk):
         tk.Label(diag,text="DIAGNÓSTICO EN TIEMPO REAL",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=8)
         report=tk.Text(diag,bg="#111722",fg=TEXT,wrap="word",height=20,relief="flat");report.pack(fill="both",expand=True,padx=6,pady=5)
         originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];player_index=next((i for i,o in enumerate(objects) if o.get('sprite_role')=='Jugador'), self.selected_object if self.selected_object is not None else 0)
-        player_index=max(0,min(player_index,len(objects)-1));speed=260;velocities={i:[0.0,0.0] for i in range(len(objects))};grounded=set();world_ground=600.0;last=time.time();fps_epoch=last;keys=set();jump_pressed=[False];collision_pairs=set();issues=[];frame_count=0;fps_value=0
+        player_index=max(0,min(player_index,len(objects)-1));speed=260;velocities={i:[0.0,0.0] for i in range(len(objects))};grounded=set();world_ground=600.0;last=time.time();fps_epoch=last;keys=set();jump_pressed=[False];controls=self._sanitize_controls(getattr(self,"controls_settings",None));left_keys=set(controls["left"]);right_keys=set(controls["right"]);jump_keys=set(controls["jump"]);collision_pairs=set();issues=[];frame_count=0;fps_value=0
         camera_cfg=dict(self._camera_settings());camera_x=objects[player_index].get("x",0)+objects[player_index].get("size",48)/2;camera_y=objects[player_index].get("y",0)+objects[player_index].get("size",48)/2;camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
         world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
         transition_overlay=False;runtime_scene_index=[self.current_scene]
@@ -459,11 +516,11 @@ class Studio(tk.Tk):
                         canvas.after(160,reveal)
                     canvas.after(160,switch_scene)
                 return
-            if key in ("space","w","up") and key not in keys:jump_pressed[0]=True
+            if key in jump_keys and key not in keys:jump_pressed[0]=True
             keys.add(key)
         def key_up(e):
             key=e.keysym.lower();keys.discard(key)
-            if key in ("space","w","up"):jump_pressed[0]=False
+            if key in jump_keys:jump_pressed[0]=False
         def zoom_camera(e):
             nonlocal camera_zoom
             camera_zoom=max(.5,min(2.5,camera_zoom*(1.1 if e.delta>0 else 1/1.1)));draw()
@@ -475,7 +532,7 @@ class Studio(tk.Tk):
             now=time.time();dt=min(now-last,.04);last=now
             collision_pairs=set();issues=[];p=objects[player_index]
             player_velocity=velocities.setdefault(player_index,[0.0,0.0])
-            direction=(1 if ("d" in keys or "right" in keys) else 0)-(1 if ("a" in keys or "left" in keys) else 0)
+            direction=(1 if keys.intersection(right_keys) else 0)-(1 if keys.intersection(left_keys) else 0)
             if p.get("physics",True):
                 if direction:player_velocity[0]=direction*speed
                 else:
@@ -1510,7 +1567,7 @@ class Studio(tk.Tk):
                 if self.current_script not in self.scripts:self.current_script=next(iter(self.scripts))
                 self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[self.current_script])
                 if hasattr(self,"script_combo"):self.refresh_script_selector()
-                self.scenes=data.get("scenes",[{"name":"Escena 1","objects":data.get("scene_objects",[])}]);self.scenes=self.scenes or [{"name":"Escena 1","objects":[]}];self.current_scene=max(0,min(int(data.get("current_scene",0)),len(self.scenes)-1));self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.refresh_scene_selector();self.load_camera_settings();self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_fps={name:8 for name in self.sprite_animations};saved_fps=data.get("animation_fps",{});self.animation_fps.update(saved_fps if isinstance(saved_fps,dict) else {});self.animation_loop=bool(data.get("animation_loop",True));self.loop_var.set(self.animation_loop);self.animation_var.set(self.current_animation);self.animation_combo["values"]=list(self.sprite_animations);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(self.animation_fps.get(self.current_animation,data.get("fps","8"))));self.refresh_frames();self.draw_sprite();self.draw_scene()
+                self.controls_settings=self._sanitize_controls(data.get("controls",self._default_controls()));self.scenes=data.get("scenes",[{"name":"Escena 1","objects":data.get("scene_objects",[])}]);self.scenes=self.scenes or [{"name":"Escena 1","objects":[]}];self.current_scene=max(0,min(int(data.get("current_scene",0)),len(self.scenes)-1));self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.refresh_scene_selector();self.load_camera_settings();self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_fps={name:8 for name in self.sprite_animations};saved_fps=data.get("animation_fps",{});self.animation_fps.update(saved_fps if isinstance(saved_fps,dict) else {});self.animation_loop=bool(data.get("animation_loop",True));self.loop_var.set(self.animation_loop);self.animation_var.set(self.current_animation);self.animation_combo["values"]=list(self.sprite_animations);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(self.animation_fps.get(self.current_animation,data.get("fps","8"))));self.refresh_frames();self.draw_sprite();self.draw_scene()
                 for a in data.get("assets",[]):self.add_asset(a["path"],a["type"])
                 self.filter_resource_tree()
             except Exception as e:messagebox.showwarning("Proyecto",f"No se pudo leer el archivo de proyecto: {e}")
@@ -1524,7 +1581,7 @@ class Studio(tk.Tk):
         self.sprite_animations[self.current_animation]=self.frames
         self._store_current_scene()
         self._sync_current_script()
-        return {"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"scripts":self.scripts,"current_script":self.current_script,"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"animation_fps":self.animation_fps,"animation_loop":bool(self.loop_var.get()) if hasattr(self,"loop_var") else True,"version":"prototipo-0.4"}
+        return {"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"scripts":self.scripts,"current_script":self.current_script,"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"animation_fps":self.animation_fps,"animation_loop":bool(self.loop_var.get()) if hasattr(self,"loop_var") else True,"controls":self._sanitize_controls(getattr(self,"controls_settings",None)),"version":"prototipo-0.4"}
 
     @staticmethod
     def _atomic_write(path, content):
