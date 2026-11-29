@@ -3,7 +3,12 @@
 import json, os, sys, subprocess, threading, time, tkinter as tk
 from tkinter import ttk, filedialog, messagebox, colorchooser, simpledialog
 from pathlib import Path
-try:\n    from studio_pc.core.grafisript_runtime import Runtime, GrafisriptError\n    from studio_pc.core.audio_assets import validar_audio\nexcept ModuleNotFoundError:\n    from core.grafisript_runtime import Runtime, GrafisriptError\n    from core.audio_assets import validar_audio
+try:
+    from studio_pc.core.grafisript_runtime import Runtime, GrafisriptError
+    from studio_pc.core.audio_assets import validar_audio
+except ModuleNotFoundError:
+    from core.grafisript_runtime import Runtime, GrafisriptError
+    from core.audio_assets import validar_audio
 try:
     from PIL import Image, ImageDraw, ImageTk
 except ImportError:
@@ -194,7 +199,8 @@ class Studio(tk.Tk):
             tk.Button(head,text="+ "+n,command=lambda name=n:self.add_node(name),bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=3)
         self.node_canvas=tk.Canvas(self.nodes_tab,bg="#111722",highlightthickness=0);self.node_canvas.pack(fill="both",expand=True)
         self.node_canvas.bind("<Button-1>",self.node_click);self.node_canvas.bind("<B1-Motion>",self.node_drag);self.node_canvas.bind("<ButtonRelease-1>",lambda e:setattr(self,"drag_node",None))
-        tk.Label(self.nodes_tab,text="Haz clic en un nodo y después en otro para crear un enlace visual. Aún no genera código.",bg=PANEL,fg=MUTED).pack(anchor="w",pad=5)\n        self.add_node("Evento");self.add_node("Movimiento");self.add_node("Colisión")
+        tk.Label(self.nodes_tab,text="Haz clic en un nodo y después en otro para crear un enlace visual. Aún no genera código.",bg=PANEL,fg=MUTED).pack(anchor="w",pad=5)
+        self.add_node("Evento");self.add_node("Movimiento");self.add_node("Colisión")
     def add_node(self,name):
         if not hasattr(self,"node_canvas"):return
         x=60+len(self.node_items)*70;y=70+(len(self.node_items)%4)*85
@@ -222,7 +228,7 @@ class Studio(tk.Tk):
         item,text,port,x,y,name=self.node_items[self.drag_node];dx=e.x-x;dy=e.y-y
         self.node_canvas.coords(item,x+dx,y+dy,x+dx+170,y+dy+65);self.node_canvas.coords(text,x+dx+85,y+dy+20);self.node_canvas.coords(port,x+dx+160,y+dy+26,x+dx+174,y+dy+40)
         self.node_items[self.drag_node]=(item,text,port,x+dx,y+dy,name)
-        self.draw_node_links()\n        self.node_canvas.delete("link");self.draw_node_links()
+        self.draw_node_links()
     def build_assets(self):
         self.asset_tree=ttk.Treeview(self.assets_tab,columns=("tipo","ruta"),show="headings");self.asset_tree.heading("tipo",text="Tipo");self.asset_tree.heading("ruta",text="Archivo / ruta");self.asset_tree.column("tipo",width=140);self.asset_tree.pack(fill="both",expand=True,padx=12,pady=12)
         controls=tk.Frame(self.assets_tab,bg=PANEL);controls.pack(fill="x")
