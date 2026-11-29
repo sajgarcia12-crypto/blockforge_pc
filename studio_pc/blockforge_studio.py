@@ -337,7 +337,7 @@ class Studio(tk.Tk):
         diag=tk.Frame(body,bg=PANEL,width=250);diag.pack(side="right",fill="y");diag.pack_propagate(False)
         tk.Label(diag,text="DIAGNÓSTICO EN TIEMPO REAL",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=8)
         report=tk.Text(diag,bg="#111722",fg=TEXT,wrap="word",height=20,relief="flat");report.pack(fill="both",expand=True,padx=6,pady=5)
-        originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];player_index=self.selected_object if self.selected_object is not None else 0
+        originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];player_index=next((i for i,o in enumerate(objects) if o.get('sprite_role')=='Jugador'), self.selected_object if self.selected_object is not None else 0)
         player_index=max(0,min(player_index,len(objects)-1));speed=260;velocities={i:[0.0,0.0] for i in range(len(objects))};grounded=set();world_ground=600.0;last=time.time();fps_epoch=last;keys=set();jump_pressed=[False];collision_pairs=set();issues=[];frame_count=0;fps_value=0
         camera_cfg=dict(self._camera_settings());camera_x=objects[player_index].get("x",0)+objects[player_index].get("size",48)/2;camera_y=objects[player_index].get("y",0)+objects[player_index].get("size",48)/2;camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
         world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
@@ -356,6 +356,146 @@ class Studio(tk.Tk):
             if background_path and Image is not None and ImageTk is not None:
                 try:
                     bg_image=Image.open(background_path).convert("RGBA");bg_image.thumbnail((w,h),Image.Resampling.LANCZOS)
+                    self._preview_bg_photo=ImageTk.PhotoImage(bg_image);canvas.create_image(w/2,h/2,image=self._preview_bg_photo)
+                except (OSError,ValueError,tk.TclError):self._preview_bg_photo=None
+            origin_x=w/2-camera_x*camera_zoom;origin_y=h*.45-camera_y*camera_zoom
+            step=max(8,int(32*camera_zoom))
+            for gx in range(int(origin_x)%step,w,step):canvas.create_line(gx,0,gx,h,fill="#273244")
+            for gy in range(int(origin_y)%step,h,step):canvas.create_line(0,gy,w,gy,fill="#273244")
+            ground_screen=origin_y+ground_y*camera_zoom
+            canvas.create_rectangle(0,ground_screen,w,h,fill="#754426",outline="");canvas.create_rectangle(0,ground_screen-4*camera_zoom,w,ground_screen+4*camera_zoom,fill="#58b849",outline="")
+            for i,obj in enumerate(objects):
+                bx=float(obj.get("x",0));by=float(obj.get("y",0));size=max(1,float(obj.get("size",48)))
+                sx=origin_x+bx*camera_zoom;sy=origin_y+by*camera_zoom;is_touch=any(i in pair for pair in collision_pairs)
+                outline="#ff6b6b" if is_touch else ("#ffe66d" if i==player_index else "#8aa0bb")
+                image_drawn=False
+                animation_name=str(obj.get("animation","Reposo"))
+                if i==player_index:
+                    vy=velocities.get(i,[0.0,0.0])[1];vx=velocities.get(i,[0.0,0.0])[0]
+                    automatic="Saltar" if vy < -5 else ("Caer" if vy > 5 else ("Caminar" if abs(vx)>8 else "Reposo"))
+                    if automatic in self.sprite_animations:animation_name=automatic
+                animation_frames=self.sprite_animations.get(animation_name,[])
+                if animation_frames and Image is not None and ImageTk is not None:
+                    frame_index=int(time.time()*max(1,int(self.fps.get() or 8)))%len(animation_frames)
+                    matrix=animation_frames[frame_index]
+                    try:
+                        pixels=Image.new("RGBA",(32,32),(0,0,0,0))
+                        for py,row in enumerate(matrix):
+                            for px,col in enumerate(row):
+                                if col!="#00000000":
+                                    rgba=tuple(bytes.fromhex(col[1:]))+(255,) if isinstance(col,str) and col.startswith("#") and len(col)==7 else (0,0,0,0)
+                                    pixels.putpixel((px,py),rgba)
+                        if pixels.getbbox():
+                            pixels=pixels.resize((max(1,int(size*camera_zoom)),max(1,int(size*camera_zoom))),Image.Resampling.NEAREST)
+                            cache=getattr(self,"_preview_frame_cache",{})
+                            cache_key=(animation_name,frame_index,int(size*camera_zoom))
+                            photo=cache.get(cache_key)
+                            if photo is None:
+                                photo=ImageTk.PhotoImage(pixels);cache[cache_key]=photo;self._preview_frame_cache=cache
+                            canvas.create_image(sx,sy,image=photo,anchor="nw");image_drawn=True
+                    except (ValueError,TypeError,tk.TclError):image_drawn=False
+                if not image_drawn and obj.get("sprite") and Image is not None and ImageTk is not None:
+                    try:
+                        cache=getattr(self,"_preview_sprite_cache",{});key=(str(obj["sprite"]),int(size*camera_zoom))
+                        photo=cache.get(key)
+                        if photo is None:
+                            image=Image.open(obj["sprite"]).convert("RGBA").resize((max(1,int(size*camera_zoom)),max(1,int(size*camera_zoom))),Image.Resampling.NEAREST)
+                            photo=ImageTk.PhotoImage(image);cache[key]=photo;self._preview_sprite_cache=cache
+                        canvas.create_image(sx,sy,image=photo,anchor="nw");image_drawn=True
+                    except (OSError,ValueError,tk.TclError):image_drawn=False
+                if not image_drawn:
+                    canvas.create_rectangle(sx,sy,origin_x+(bx+size)*camera_zoom,origin_y+(by+size)*camera_zoom,fill=obj.get("color","#4777b6"),outline=outline,width=3 if i==player_index or is_touch else 1)
+                else:canvas.create_rectangle(sx,sy,origin_x+(bx+size)*camera_zoom,origin_y+(by+size)*camera_zoom,outline=outline,width=3 if i==player_index or is_touch else 1)
+                if obj.get("hitbox_enabled",False):
+                    hx,hy,hr,hb=hitbox_rect(obj)
+                    canvas.create_rectangle(origin_x+hx*camera_zoom,origin_y+hy*camera_zoom,origin_x+hr*camera_zoom,origin_y+hb*camera_zoom,outline="#ff9f43",width=2,dash=(5,3))
+                canvas.create_text(sx+size*camera_zoom/2,sy-10,text=obj.get("name","Objeto"),fill=TEXT,font=("Segoe UI",9))
+            canvas.create_text(10,10,text=f"FPS: {fps_value}  |  Colisiones detectadas: {len(collision_pairs)}",anchor="nw",fill="#b7f36b",font=("Segoe UI",10,"bold"))
+            if transition_overlay:
+                canvas.create_rectangle(0,0,w,h,fill="black",outline="")
+        def report_status():
+            lines=["Estado: EJECUTANDO",f"Objetos: {len(objects)}",f"Colisiones activas: {len(collision_pairs)}",f"FPS aprox.: {fps_value}","", "Avisos:"]
+            lines+=issues if issues else ["Sin avisos estructurales detectados."]
+            lines+=["","Contactos:"]+[f"• {objects[a].get(chr(110)+chr(97)+chr(109)+chr(101),chr(79)+chr(98)+chr(106)+chr(101)+chr(116)+chr(111))} ↔ {objects[b].get(chr(110)+chr(97)+chr(109)+chr(101),chr(79)+chr(98)+chr(106)+chr(101)+chr(116)+chr(111))}" for a,b in sorted(collision_pairs)]
+            report.delete("1.0","end");report.insert("1.0","\n".join(lines))
+        def toggle_preview_fullscreen():
+            is_full=str(win.attributes("-fullscreen")).lower() in ("1","true")
+            win.attributes("-fullscreen",not is_full)
+        def key_down(e):
+            nonlocal transition_overlay,objects,originals,player_index,velocities,camera_cfg,camera_zoom,camera_x,camera_y
+            key=e.keysym.lower()
+            if key=="n" and len(self.scenes)>1 and not transition_overlay:
+                target=(runtime_scene_index[0]+1)%len(self.scenes)
+                next_objects=[dict(o) for o in self.scenes[target].get("objects",[])]
+                if next_objects:
+                    transition_overlay=True;draw()
+                    def switch_scene():
+                        nonlocal objects,originals,player_index,velocities,camera_cfg,camera_zoom,camera_x,camera_y,world_width,world_height,world_ground,transition_overlay
+                        if not win.winfo_exists():return
+                        objects=next_objects;originals=[dict(o) for o in next_objects];player_index=0;velocities={i:[0.0,0.0] for i in range(len(objects))};grounded.clear()
+                        camera_cfg=dict(self.scenes[target].get("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True,"world_width":2000.0,"world_height":600.0}))
+                        camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
+                        world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
+                        camera_x=objects[0].get("x",0)+objects[0].get("size",48)/2;camera_y=objects[0].get("y",0)+objects[0].get("size",48)/2
+                        runtime_scene_index[0]=target
+                        draw()
+                        def reveal():
+                            nonlocal transition_overlay
+                            transition_overlay=False;draw();self.set_status("Transición completada: "+self.scenes[target].get("name","Escena"))
+                        canvas.after(160,reveal)
+                    canvas.after(160,switch_scene)
+                return
+            if key in ("space","w","up") and key not in keys:jump_pressed[0]=True
+            keys.add(key)
+        def key_up(e):
+            key=e.keysym.lower();keys.discard(key)
+            if key in ("space","w","up"):jump_pressed[0]=False
+        def zoom_camera(e):
+            nonlocal camera_zoom
+            camera_zoom=max(.5,min(2.5,camera_zoom*(1.1 if e.delta>0 else 1/1.1)));draw()
+        canvas.bind("<MouseWheel>",zoom_camera)
+        win.bind("<KeyPress>",key_down);win.bind("<KeyRelease>",key_up);win.bind("<Escape>",lambda e:win.attributes("-fullscreen",False) if str(win.attributes("-fullscreen")).lower() in ("1","true") else win.destroy());win.focus_force()
+        def tick():
+            nonlocal velocities,last,collision_pairs,issues,frame_count,fps_value,fps_epoch,camera_x,camera_y
+            if not win.winfo_exists():return
+            now=time.time();dt=min(now-last,.04);last=now
+            collision_pairs=set();issues=[];p=objects[player_index]
+            player_velocity=velocities.setdefault(player_index,[0.0,0.0])
+            direction=(1 if ("d" in keys or "right" in keys) else 0)-(1 if ("a" in keys or "left" in keys) else 0)
+            if p.get("physics",True):
+                if direction:player_velocity[0]=direction*speed
+                else:
+                    friction=max(0.0,float(p.get("friction",5.0)))
+                    player_velocity[0]*=max(0.0,1.0-friction*dt)
+                    if abs(player_velocity[0])<2:player_velocity[0]=0.0
+                if jump_pressed[0]:
+                    if player_index in grounded:
+                        player_velocity[1]=-430.0;grounded.discard(player_index)
+                    jump_pressed[0]=False
+            else:
+                player_velocity[:]=[0.0,0.0]
+                jump_pressed[0]=False
+            collision_pairs=step_physics(objects,velocities,grounded,dt,world_ground)
+            if len(objects)>0:
+                for idx,o in enumerate(objects):
+                    if not isinstance(o.get("x"),(int,float)) or not isinstance(o.get("y"),(int,float)):issues.append(f"Objeto {idx+1}: posición inválida")
+                    if o.get("size",48)<=0:issues.append(f"Objeto {idx+1}: tamaño no válido")
+            if camera_cfg.get("follow",True):
+                player_size=max(1.0,float(p.get("size",48)));target_x=p.get("x",0)+player_size/2;target_y=p.get("y",0)+player_size/2
+                smoothing=max(1.0,min(20.0,float(camera_cfg.get("smooth",8.0))))
+                blend=min(1.0,smoothing*dt)
+                camera_x+=(target_x-camera_x)*blend;camera_y+=(target_y-camera_y)*blend
+            if camera_cfg.get("bounds",True):
+                half_w=max(1.0,canvas.winfo_width())/(2.0*camera_zoom);half_h=max(1.0,canvas.winfo_height())/(2.0*camera_zoom)
+                camera_x=world_width/2.0 if world_width<=2*half_w else max(half_w,min(camera_x,world_width-half_w))
+                camera_y=world_height/2.0 if world_height<=2*half_h else max(half_h,min(camera_y,world_height-half_h))
+            frame_count+=1
+            if now-int(now)==0:fps_value=frame_count;frame_count=0
+            draw();report_status();win.after(16,tick)
+        tick()
+        self.set_status("Modo prueba activo · gravedad, suelo, colisiones AABB y diagnóstico en vivo")
+
+ZOS)
                     self._preview_bg_photo=ImageTk.PhotoImage(bg_image);canvas.create_image(w/2,h/2,image=self._preview_bg_photo)
                 except (OSError,ValueError,tk.TclError):self._preview_bg_photo=None
             origin_x=w/2-camera_x*camera_zoom;origin_y=h*.45-camera_y*camera_zoom
@@ -723,10 +863,18 @@ class Studio(tk.Tk):
         self.onion_var=tk.BooleanVar(value=False)
         tk.Checkbutton(tab_anim,text="Piel de cebolla",variable=self.onion_var,command=self.draw_sprite,bg=PANEL,fg=TEXT,selectcolor=PANEL2,activebackground=PANEL).pack(anchor="w",padx=5,pady=4)
         tk.Label(tab_files,text="Importar y exportar",bg=PANEL,fg=TEXT).pack(pady=6)
+        tk.Label(tab_files,text="Resolución de salida",bg=PANEL,fg=TEXT).pack(pady=(4,0))
+        self.sprite_output_size=tk.StringVar(value="32×32")
+        ttk.Combobox(tab_files,textvariable=self.sprite_output_size,state="readonly",values=("16×16","32×32","64×64","128×128"),width=12).pack(fill="x",padx=5,pady=2)
+        tk.Label(tab_files,text="Tipo de sprite",bg=PANEL,fg=TEXT).pack(pady=(4,0))
+        self.sprite_role_var=tk.StringVar(value="Jugador")
+        ttk.Combobox(tab_files,textvariable=self.sprite_role_var,state="readonly",values=("Jugador","Suelo","Pared","Decoración","Interacción"),width=15).pack(fill="x",padx=5,pady=2)
+        tk.Label(tab_files,text="El tamaño se aplica al PNG generado; el lienzo de dibujo base sigue siendo 32×32.",bg=PANEL,fg=MUTED,wraplength=230).pack(padx=5,pady=3)
         for label,cmd in [("Importar imagen",self.import_sprite),("Crear sprite predeterminado",self.sprite_presets),("Biblioteca predeterminada",self.abrir_biblioteca_predeterminada),("Añadir sprite dibujado a escena",self.add_current_sprite_to_scene),("Exportar PNG",self.export_sprite),("Exportar atlas",self.export_atlas)]:
             tk.Button(tab_files,text=label,command=cmd,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5,pady=3)
         self.animation_combo["values"]=list(self.sprite_animations)
         self.refresh_frames();self.draw_sprite()
+
     def change_animation(self,e=None):
         name=self.animation_var.get();self.sprite_animations.setdefault(name,[self.blank_frame()]);self.current_animation=name;self.frames=self.sprite_animations[name];self.frame_index=0;self.refresh_frames();self.draw_sprite()
         if hasattr(self,"animation_combo"):self.animation_combo["values"]=list(self.sprite_animations)
@@ -943,23 +1091,33 @@ class Studio(tk.Tk):
         try:
             folder=self.project/"Recursos"/"Sprites";folder.mkdir(parents=True,exist_ok=True)
             base=self.current_animation.replace(" ","_")
+            size_label=getattr(self,"sprite_output_size",None)
+            try:output_size=int(size_label.get().split("×")[0]) if size_label else 32
+            except (ValueError,AttributeError):output_size=32
+            output_size=max(8,min(512,output_size))
+            role=getattr(self,"sprite_role_var",None)
+            role=role.get() if role else "Jugador"
+            if role not in ("Jugador","Suelo","Pared","Decoración","Interacción"):role="Decoración"
             path=folder/(base+".png")
             im=Image.new("RGBA",(32,32),(0,0,0,0))
             for y,row in enumerate(self.frames[self.frame_index]):
                 for x,col in enumerate(row):
-                    if col!="#00000000":im.putpixel((x,y),tuple(bytes.fromhex(col[1:]))+(255,))
+                    if col!="#00000000" and isinstance(col,str) and len(col)==7:
+                        im.putpixel((x,y),tuple(bytes.fromhex(col[1:]))+(255,))
+            if output_size!=32:im=im.resize((output_size,output_size),Image.Resampling.NEAREST)
             im.save(path)
             name=base;used={str(o.get("name","")).casefold() for o in self.scene_objects};n=2
             while name.casefold() in used:name=f"{base}_{n}";n+=1
+            player=role=="Jugador";solid=role in ("Suelo","Pared")
             obj={"name":name,"x":80+len(self.scene_objects)*36,"y":100+len(self.scene_objects)*24,
-                 "size":64,"color":"#4777b6","physics":True,"gravity":980,"friction":5,
-                 "collisions":True,"sprite":str(path),"animation":self.current_animation}
+                 "size":output_size,"color":"#4777b6","physics":player,"gravity":980 if player else 0,"friction":5,
+                 "collisions":player or solid,"sprite_role":role,"sprite":str(path),"animation":self.current_animation,
+                 "visible":True,"hitbox_enabled":False}
             self.scene_objects.append(obj);self.selected_object=len(self.scene_objects)-1
             self.add_asset(str(path),"sprite");self.load_object_inspector(obj);self.draw_scene()
-            self.tabs.select(self.scene_tab);self.set_status("Sprite dibujado añadido a la escena: "+name)
+            self.tabs.select(self.scene_tab);self.set_status(f"Sprite añadido a escena · {role} · {output_size}×{output_size}")
         except (OSError,ValueError) as exc:
             messagebox.showerror("Sprites","No se pudo añadir el sprite: "+str(exc))
-
     def import_sprite(self):
         if Image is None:messagebox.showerror("Falta Pillow","Instala Pillow para importar imágenes.");return
         path=filedialog.askopenfilename(title="Importar sprite",filetypes=[("Imágenes","*.png *.gif *.bmp *.jpg *.jpeg"),("Todos","*.*")])
@@ -974,6 +1132,8 @@ class Studio(tk.Tk):
                         rr,gg,bb,aa=im.getpixel((x,y));frame[y][x]=f"#{rr:02x}{gg:02x}{bb:02x}" if aa else "#00000000"
                 loaded.append(frame)
             self.frames=loaded or [self.blank_frame()];self.frame_index=0;self.sprite_animations[self.current_animation]=self.frames;self.refresh_frames();self.draw_sprite();self.add_asset(path,"sprite")
+            self.tabs.select(self.scene_tab)
+            self.add_current_sprite_to_scene()
         except Exception as ex:messagebox.showerror("Importación fallida",str(ex))
     def export_sprite(self):
         if Image is None:messagebox.showerror("Falta Pillow","Instala Pillow para exportar PNG.");return
