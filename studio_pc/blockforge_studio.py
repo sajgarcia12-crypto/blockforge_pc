@@ -37,17 +37,24 @@ class Studio(tk.Tk):
     def blank_frame(self):
         return [["#00000000" for _ in range(32)] for __ in range(32)]
     def build_ui(self):
-        top=tk.Frame(self,bg="#10141c",height=58);top.pack(fill="x")
-        tk.Label(top,text="◆ BLOCKFORGE",font=("Segoe UI",16,"bold"),bg="#10141c",fg=ACCENT).pack(side="left",padx=16)
-        tk.Label(top,text="STUDIO PC",font=("Segoe UI",10,"bold"),bg="#10141c",fg=TEXT).pack(side="left",padx=3)
-        for label,cmd in [("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Recursos",self.import_asset),("▶ Jugar",self.run_code)]:
-            tk.Button(top,text=label,command=cmd,bg=PANEL2,fg=TEXT,activebackground=ACCENT,relief="flat",padx=12,pady=6).pack(side="right",padx=4,pady=9)
-        self.tabs=ttk.Notebook(self);self.tabs.pack(fill="both",expand=True,padx=10,pady=10)
+        # Layout de estudio acoplado inspirado en la referencia.
+        menu=tk.Frame(self,bg="#10141c",height=30);menu.pack(fill="x")
+        for title in ["Archivo","Editar","Proyecto","Escena","Objetos","Herramientas","Ventana","Ayuda"]:
+            tk.Button(menu,text=title,bg="#10141c",fg=TEXT,relief="flat",activebackground=PANEL2,
+                     font=("Segoe UI",9),command=lambda t=title:self.set_status(f"Menú {t} · opciones en desarrollo")).pack(side="left",padx=6)
+        top=tk.Frame(self,bg="#10141c",height=44);top.pack(fill="x")
+        tk.Label(top,text="◆ BLOCKFORGE",font=("Segoe UI",15,"bold"),bg="#10141c",fg=ACCENT).pack(side="left",padx=12)
+        tk.Label(top,text="STUDIO PC",font=("Segoe UI",9,"bold"),bg="#10141c",fg=TEXT).pack(side="left",padx=2)
+        for label,cmd in [("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("▶ Jugar",self.run_code),("Importar",self.import_asset)]:
+            tk.Button(top,text=label,command=cmd,bg=PANEL2,fg=TEXT,activebackground=ACCENT,relief="flat",
+                     font=("Segoe UI",9),padx=10,pady=5).pack(side="left",padx=4,pady=4)
+        self.modebar=tk.Frame(top,bg="#10141c");self.modebar.pack(side="right",padx=10)
+        self.tabs=ttk.Notebook(self);self.tabs.pack(fill="both",expand=True,padx=7,pady=5)
         self.scene_tab=tk.Frame(self.tabs,bg=BG);self.sprite_tab=tk.Frame(self.tabs,bg=BG);self.code_tab=tk.Frame(self.tabs,bg=BG);self.nodes_tab=tk.Frame(self.tabs,bg=BG);self.assets_tab=tk.Frame(self.tabs,bg=BG)
-        for f,n in [(self.scene_tab,"Escena 2D"),(self.sprite_tab,"Taller de sprites"),(self.code_tab,"El Grafisript"),(self.nodes_tab,"Editor de nodos"),(self.assets_tab,"Recursos")]:self.tabs.add(f,text=n)
+        self.tabs.add(self.scene_tab,text="Diseño");self.tabs.add(self.code_tab,text="Código");self.tabs.add(self.nodes_tab,text="Nodos");self.tabs.add(self.sprite_tab,text="Sprites");self.tabs.add(self.assets_tab,text="Recursos")
         self.build_scene();self.build_sprite();self.build_code();self.build_nodes();self.build_assets()
-        bottom=tk.Frame(self,bg="#10141c",height=28);bottom.pack(fill="x",side="bottom")
-        self.status=tk.Label(bottom,text="",bg="#10141c",fg=MUTED,anchor="w");self.status.pack(fill="x",padx=12,pady=4)
+        bottom=tk.Frame(self,bg="#10141c",height=26);bottom.pack(fill="x",side="bottom")
+        self.status=tk.Label(bottom,text="",bg="#10141c",fg=MUTED,anchor="w",font=("Segoe UI",9));self.status.pack(fill="x",padx=10,pady=3)
     def set_status(self,msg):self.status.config(text=msg)
     def build_scene(self):
         pane=tk.PanedWindow(self.scene_tab,orient="horizontal",bg=BG,sashwidth=6);pane.pack(fill="both",expand=True)
