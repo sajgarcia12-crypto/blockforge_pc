@@ -11,7 +11,7 @@ struct Vector2 { double x=0,y=0; };
 struct Color { std::uint8_t r=80,g=160,b=240,a=255; };
 struct Objeto {
  std::string nombre,sprite;Vector2 posicion{},tamano{32,32},velocidad{},aceleracion{};Color color{};
- double friccion=0;bool fisica=false,solido=true,visible=true,suelo=false;
+ double friccion=0,velocidad_control=250,fuerza_salto=420;bool fisica=false,solido=true,visible=true,suelo=false;
 };
 struct Colision{std::string a,b;};
 class Mundo {
@@ -24,6 +24,8 @@ public:
  void posicion(const std::string&n,double x,double y){exigir(n).posicion={x,y};}
  void tamano(const std::string&n,double w,double h){if(w<=0||h<=0||w>8192||h>8192)throw std::runtime_error("Tamaño 2D fuera de rango");exigir(n).tamano={w,h};}
  void velocidad(const std::string&n,double x,double y){exigir(n).velocidad={x,y};}
+ void mover_horizontal(const std::string&n,int direccion){if(direccion<-1||direccion>1)throw std::runtime_error("Dirección horizontal fuera de rango");auto&o=exigir(n);o.velocidad.x=direccion*o.velocidad_control;}
+ void saltar(const std::string&n,double fuerza=-1){auto&o=exigir(n);if(!o.suelo)return;double impulso=fuerza<0?o.fuerza_salto:fuerza;if(impulso<=0||impulso>5000)throw std::runtime_error("Fuerza de salto fuera de rango");o.velocidad.y=-impulso;o.suelo=false;}
  void aceleracion(const std::string&n,double x,double y){exigir(n).aceleracion={x,y};}
  void friccion(const std::string&n,double f){if(f<0||f>10000)throw std::runtime_error("Fricción fuera de rango");exigir(n).friccion=f;}
  void color(const std::string&n,Color c){exigir(n).color=c;}
