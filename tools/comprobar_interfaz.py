@@ -33,17 +33,25 @@ def main():
         app.pixel_color = "#ff0000"
         app.paint_mode = "linea"
         app.shape_start = app.shape_current = None
-        app.paint(type("Event", (), {"x": int(origin_x + 2.5 * cell), "y": int(origin_y + 2.5 * cell)})())
-        app.paint(type("Event", (), {"x": int(origin_x + 6.5 * cell), "y": int(origin_y + 2.5 * cell)})())
+        start_event_x, start_event_y = int(origin_x + 2.5 * cell), int(origin_y + 2.5 * cell)
+        end_event_x, end_event_y = int(origin_x + 6.5 * cell), int(origin_y + 2.5 * cell)
+        start_pixel = int((start_event_x - origin_x) / cell), int((start_event_y - origin_y) / cell)
+        end_pixel = int((end_event_x - origin_x) / cell), int((end_event_y - origin_y) / cell)
+        app.paint(type("Event", (), {"x": start_event_x, "y": start_event_y})())
+        app.paint(type("Event", (), {"x": end_event_x, "y": end_event_y})())
         app.paint_release()
-        assert app.frames[app.frame_index][2][2] == "#ff0000" and app.frames[app.frame_index][2][6] == "#ff0000", "Line tool should paint between its endpoints"
+        assert app.frames[app.frame_index][start_pixel[1]][start_pixel[0]] == "#ff0000" and app.frames[app.frame_index][end_pixel[1]][end_pixel[0]] == "#ff0000", "Line tool should paint between its endpoints"
 
         app.paint_mode = "rectangulo"
         app.shape_start = app.shape_current = None
-        app.paint(type("Event", (), {"x": int(origin_x + 3.5 * cell), "y": int(origin_y + 4.5 * cell)})())
-        app.paint(type("Event", (), {"x": int(origin_x + 7.5 * cell), "y": int(origin_y + 7.5 * cell)})())
+        rect_start_x, rect_start_y = int(origin_x + 3.5 * cell), int(origin_y + 4.5 * cell)
+        rect_end_x, rect_end_y = int(origin_x + 7.5 * cell), int(origin_y + 7.5 * cell)
+        rect_start_pixel = int((rect_start_x - origin_x) / cell), int((rect_start_y - origin_y) / cell)
+        rect_end_pixel = int((rect_end_x - origin_x) / cell), int((rect_end_y - origin_y) / cell)
+        app.paint(type("Event", (), {"x": rect_start_x, "y": rect_start_y})())
+        app.paint(type("Event", (), {"x": rect_end_x, "y": rect_end_y})())
         app.paint_release()
-        assert app.frames[app.frame_index][4][3] == "#ff0000" and app.frames[app.frame_index][7][7] == "#ff0000", "Rectangle tool should paint its outline"
+        assert app.frames[app.frame_index][rect_start_pixel[1]][rect_start_pixel[0]] == "#ff0000" and app.frames[app.frame_index][rect_end_pixel[1]][rect_end_pixel[0]] == "#ff0000", "Rectangle tool should paint its outline"
 
         app.add_frame()
         assert len(app.frames) == 2 and app.frame_index == 1, "New frame should be created and selected"
