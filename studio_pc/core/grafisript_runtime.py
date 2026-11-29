@@ -48,6 +48,12 @@ class Runtime:
         try:self._block(lines,0,len(lines),0,skip_functions=True)
         except _Return:raise GrafisriptError("Retornar solo se permite dentro de una función.")
         return "\n".join(map(str,self.output))
+    def _eval(self,text,depth):
+        call=re.fullmatch(r"([A-Za-z_][\\w]*)\\((.*)\\)",text.strip())
+        if call and call.group(1) in self.functions:
+            args=[self._eval(x,depth) for x in self._split_args(call.group(2))]
+            return self._call(call.group(1),args,depth)
+        return eval_expr(text,self.variables)
     def _call(self,name,args,depth):
         if depth>32:raise GrafisriptError("Límite de llamadas de funciones.")
         if name not in self.functions:raise GrafisriptError("Función desconocida: "+name)
@@ -69,13 +75,13 @@ class Runtime:
             if line.startswith("Funcion ") and line.endswith(")"):
                 stop=self._find(lines,i+1,end,("Fin_funcion",));i=stop+1;continue
             if line.startswith("Mostrar "):
-                self.output.append(eval_expr(line[8:],self.variables));i+=1;continue
+                self.output.append(self._eval(line[8:],depth));i+=1;continue
             if line.startswith("Crear constante ") and "=" in line:
                 name,expr=line[15:].split("=",1);name=name.strip()
                 if name in self.variables:raise GrafisriptError(f"Línea {ln}: nombre ya definido: {name}")
                 self.variables[name]=eval_expr(expr,self.variables);self.constants.add(name);i+=1;continue
             if line.startswith("Crear variable ") and "=" in line:
-                name,expr=line[14:].split("=",1);name=name.strip();self.variables[name]=eval_expr(expr,self.variables);i+=1;continue
+                name,expr=line[14:].split("=",1);name=name.strip();self.variables[name]=self._eval(expr,depth);i+=1;continue
             if line.startswith(("Crear numero ","Crear texto ","Crear booleano ","Crear lista ","Crear diccionario ")) and "=" in line:
                 typ,rest=line.split(" ",2)[1:];name,expr=rest.split("=",1);name=name.strip();value=eval_expr(expr,self.variables)
                 expected={"numero":(int,float),"texto":(str,),"booleano":(bool,),"lista":(list,),"diccionario":(dict,)}[typ]
@@ -94,7 +100,7 @@ class Runtime:
                 if name in self.constants:raise GrafisriptError(f"Línea {ln}: constante inmutable.")
                 self.variables[name]=self.variables.get(name,0)-eval_expr(n,self.variables);i+=1;continue
             if line.startswith("Preguntar ") and " y guardar en " in line:
-                prompt,name=line[10:].split(" y guardar en ",1);self.variables[name.strip()]=self.input_provider(str(eval_expr(prompt,self.variables)));i+=1;continue
+                prompt,name=line[10:].split(" y guardar en ",1);self.variables[name.strip()]=self.input_provider(str(self._eval(prompt,depth)));i+=1;continue
             if line.startswith("Crear objeto ") or line.startswith("Crear jugador "):
                 name=line.split(" ",2)[2].strip()
                 if name in self.objects:raise GrafisriptError(f"Línea {ln}: objeto duplicado: {name}")
@@ -102,16 +108,16 @@ class Runtime:
             if line.startswith("Mover ") and " a " in line:
                 name,coords=line[6:].split(" a ",1);parts=[p.strip() for p in coords.split(",")]
                 if len(parts)!=2 or name.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Mover requiere objeto existente y X, Y.")
-                self.objects[name.strip()]["x"]=eval_expr(parts[0],self.variables);self.objects[name.strip()]["y"]=eval_expr(parts[1],self.variables);i+=1;continue
+                self.objects[name.strip()]["x"]=self._eval(parts[0],depth);self.objects[name.strip()]["y"]=self._eval(parts[1],depth);i+=1;continue
             if line.startswith("Cambiar sprite de ") and " a " in line:
                 name,sprite=line[18:].split(" a ",1)
                 if name.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: objeto inexistente.")
-                self.objects[name.strip()]["sprite"]=eval_expr(sprite,self.variables);i+=1;continue
+                self.objects[name.strip()]["sprite"]=self._eval(sprite,depth);i+=1;continue
             if line.startswith("Mostrar posición de "):
-                name=line[19:].strip()
+                name=line.split("Mostrar posición de ",1)[1].strip()
                 if name not in self.objects:raise GrafisriptError(f"Línea {ln}: objeto inexistente.")
                 obj=self.objects[name];self.output.append(f"{name}: ({obj['x']}, {obj['y']})");i+=1;continue
-            if line.startswith("Cambiar escena a "):self.scene=str(eval_expr(line[16:],self.variables));i+=1;continue
+            if line.startswith("Cambiar escena a "):self.scene=str(self._eval(line.split("Cambiar escena a ",1)[1],depth));i+=1;continue
             if line.startswith("Si ") and line.endswith(" entonces"):
                 stop=self._find(lines,i+1,end,("Fin_si",));elsepos=self._find_else(lines,i+1,stop)
                 if eval_expr(line[3:-8],self.variables):self._block(lines,i+1,elsepos,depth+1)
@@ -131,7 +137,7 @@ class Runtime:
                 i=stop+1;continue
             call=re.match(r"([A-Za-z_][\w]*)\((.*)\)$",line)
             if call:
-                name=call.group(1);args=[eval_expr(x,self.variables) for x in self._split_args(call.group(2))]
+                name=call.group(1);args=[self._eval(x,depth) for x in self._split_args(call.group(2))]
                 self._call(name,args,depth);i+=1;continue
             if line.startswith("Retornar"):raise _Return(eval_expr(line[8:].strip(),self.variables) if line[8:].strip() else None)
             raise GrafisriptError(f"Línea {ln}: comando no reconocido: {line}")
