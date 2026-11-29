@@ -45,7 +45,7 @@ class Studio(tk.Tk):
         top=tk.Frame(self,bg="#10141c",height=44);top.pack(fill="x")
         tk.Label(top,text="◆ BLOCKFORGE",font=("Segoe UI",15,"bold"),bg="#10141c",fg=ACCENT).pack(side="left",padx=12)
         tk.Label(top,text="STUDIO PC",font=("Segoe UI",9,"bold"),bg="#10141c",fg=TEXT).pack(side="left",padx=2)
-        for label,cmd in [("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("▶ Jugar",self.run_code),("Importar",self.import_asset)]:
+        for label,cmd in [("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("▶ Jugar código",self.run_code),("▶ Probar escena",self.start_scene_preview),("Importar",self.import_asset)]:
             tk.Button(top,text=label,command=cmd,bg=PANEL2,fg=TEXT,activebackground=ACCENT,relief="flat",
                      font=("Segoe UI",9),padx=10,pady=5).pack(side="left",padx=4,pady=4)
         self.modebar=tk.Frame(top,bg="#10141c");self.modebar.pack(side="right",padx=10)
@@ -118,6 +118,34 @@ class Studio(tk.Tk):
             c.create_text(x+size/2,y-10,text=obj.get("name","Objeto"),fill=TEXT if selected else MUTED,font=("Segoe UI",9))
         c.create_text(16,12,text="VISTA DE ESCENA · clic/arrastrar",anchor="nw",fill=MUTED,font=("Segoe UI",9))
         c.create_text(16,h-18,text="Cuadrícula 32 px · objetos editables",anchor="w",fill=MUTED,font=("Segoe UI",9))
+    def start_scene_preview(self):
+        if not self.scene_objects:
+            messagebox.showinfo("Prueba de escena","Crea al menos un objeto para probar la escena.")
+            return
+        win=tk.Toplevel(self);win.title("BlockForge · Prueba de escena");win.geometry("900x600");win.configure(bg=BG)
+        bar=tk.Frame(win,bg="#10141c");bar.pack(fill="x")
+        tk.Label(bar,text="MODO PRUEBA · WASD / flechas para mover el objeto seleccionado · ESC salir",bg="#10141c",fg=TEXT).pack(side="left",pad=8)
+        tk.Button(bar,text="■ Detener",command=win.destroy,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",pad=6)
+        canvas=tk.Canvas(win,bg="#18202c",highlightthickness=0);canvas.pack(fill="both",expand=True)
+        objects=[dict(o) for o in self.scene_objects];player_index=self.selected_object if self.selected_object is not None else 0
+        player_index=max(0,min(player_index,len(objects)-1));speed=8
+        def draw():
+            if not win.winfo_exists():return
+            canvas.delete("all");w=max(canvas.winfo_width(),400);h=max(canvas.winfo_height(),300)
+            canvas.create_rectangle(0,0,w,h,fill="#18202c",outline="")
+            for x in range(0,w,32):canvas.create_line(x,0,x,h,fill="#273244")
+            for y in range(0,h,32):canvas.create_line(0,y,w,y,fill="#273244")
+            canvas.create_rectangle(0,h*.70,w,h,fill="#754426",outline="");canvas.create_rectangle(0,h*.68,w,h*.72,fill="#58b849",outline="")
+            for i,obj in enumerate(objects):
+                x=obj.get("x",50);y=obj.get("y",50);sz=obj.get("size",48)
+                canvas.create_rectangle(x,y,x+sz,y+sz,fill=obj.get("color","#4777b6"),outline="#ffe66d" if i==player_index else "#8aa0bb",width=3 if i==player_index else 1)
+                canvas.create_text(x+sz/2,y-10,text=obj.get("name","Objeto"),fill=TEXT,font=("Segoe UI",9))
+        def move(dx,dy):
+            obj=objects[player_index];obj["x"]=max(0,obj.get("x",0)+dx*speed);obj["y"]=max(0,obj.get("y",0)+dy*speed);draw()
+        for key,dx,dy in [("<Left>",-1,0),("<Right>",1,0),("<Up>",0,-1),("<Down>",0,1),("a",-1,0),("d",1,0),("w",0,-1),("s",0,1)]:
+            win.bind(key,lambda e,dx=dx,dy=dy:move(dx,dy))
+        win.bind("<Escape>",lambda e:win.destroy());win.focus_force();draw()
+        self.set_status("Modo prueba iniciado · movimiento manual; físicas aún pendientes")
     def add_liquid(self):
         self.set_status("Capa líquida creada como marcador · simulación no implementada");self.draw_scene()
     def get_selected_object(self):
