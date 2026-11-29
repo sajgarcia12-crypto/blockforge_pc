@@ -2,7 +2,8 @@
 """BlockForge Studio PC — editor de prototipo en español. Requiere Python 3.11 y Pillow."""
 import json, os, sys, subprocess, threading, time, tkinter as tk
 from tkinter import ttk, filedialog, messagebox, colorchooser, simpledialog
-from pathlib import Path\nfrom studio_pc.core.grafisript_runtime import Runtime, GrafisriptError\nfrom studio_pc.core.audio_assets import validar_audio
+from pathlib import Path
+from studio_pc.core.grafisript_runtime import Runtime, GrafisriptError\nfrom studio_pc.core.audio_assets import validar_audio
 try:
     from PIL import Image, ImageDraw, ImageTk
 except ImportError:
