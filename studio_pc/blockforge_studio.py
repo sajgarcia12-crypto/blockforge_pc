@@ -243,7 +243,7 @@ class Studio(tk.Tk):
                 c.create_image(w/2,h/2,image=self._scene_bg_photo,tags="background_image")
             except (OSError,ValueError):
                 self._scene_bg_photo=None
-        for x in range(0,w,32):c.create_line(x,0,x+w*0,h,fill="#273244")
+        for x in range(0,w,32):c.create_line(x,0,x,h,fill="#273244")
         for y in range(0,h,32):c.create_line(0,y,w,y,fill="#273244")
         if not self.scene_objects:c.create_text(w/2,h/2,text="Escena vacía · usa + Crear objeto",fill=MUTED,font=("Segoe UI",12))
         for obj in self.scene_objects:
@@ -832,6 +832,14 @@ class Studio(tk.Tk):
     def import_background(self):
         p=filedialog.askopenfilename(title="Seleccionar imagen de fondo",filetypes=[("Imágenes","*.png *.jpg *.jpeg *.bmp *.gif")])
         if not p:return
+        if self.project:
+            import shutil
+            folder=self.project/"Recursos"/"Fondos"
+            folder.mkdir(parents=True,exist_ok=True)
+            destino=folder/Path(p).name
+            if Path(p).resolve()!=destino.resolve():
+                shutil.copy2(p,destino)
+            p=str(destino)
         self.scenes[self.current_scene]["background_image"]=p
         self.add_asset(p,"fondo")
         self.draw_scene()
