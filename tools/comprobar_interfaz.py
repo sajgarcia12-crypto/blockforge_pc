@@ -43,7 +43,7 @@ def main():
         app.paint_release()
         painted = [(x, y) for y, row in enumerate(app.frames[app.frame_index]) for x, pixel in enumerate(row) if pixel == "#ff0000"]
         print("LINE PIXELS", painted)
-        assert app.frames[app.frame_index][start_pixel[1]][start_pixel[0]] == "#ff0000" and app.frames[app.frame_index][end_pixel[1]][end_pixel[0]] == "#ff0000, "Line tool should paint between its endpoints"
+        assert app.frames[app.frame_index][start_pixel[1]][start_pixel[0]] == "#ff0000" and app.frames[app.frame_index][end_pixel[1]][end_pixel[0]] == "#ff0000", "Line tool should paint between its endpoints"
 
         app.paint_mode = "rectangulo"
         app.shape_start = app.shape_current = None
