@@ -74,7 +74,7 @@ class Runtime:
             if not line or line.startswith("#") or line.startswith("//"):i+=1;continue
             if line.startswith("Funcion ") and line.endswith(")"):
                 stop=self._find(lines,i+1,end,("Fin_funcion",));i=stop+1;continue
-            if line.startswith("Mostrar "):
+            if line.startswith("Mostrar ") and not line.startswith("Mostrar posición de "):
                 self.output.append(self._eval(line[8:],depth));i+=1;continue
             if line.startswith("Crear constante ") and "=" in line:
                 name,expr=line[15:].split("=",1);name=name.strip()
