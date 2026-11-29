@@ -40,3 +40,8 @@ Fin_repetir
 - Editor, formateador, depurador, pruebas y gestor de paquetes en español.
 
 La especificación debe actualizarse junto al runtime y tests. No introducir comandos nuevos como si fueran compatibles hasta implementarlos y probarlos.
+
+
+## Studio PC: intérprete experimental de Python (no sustituye el runtime C++)
+
+La interfaz PC incluye un intérprete independiente de pruebas que reconoce un subconjunto: variables, asignación, sumar/restar, Mostrar, Si/Si_no, Repetir, Mientras y expresiones. Tiene límites de repetición y profundidad. Este intérprete no debe confundirse con el runtime C++ compartido ni considerarse compatibilidad oficial del lenguaje. La sintaxis y las pruebas deben converger antes de fusionar runtimes.
