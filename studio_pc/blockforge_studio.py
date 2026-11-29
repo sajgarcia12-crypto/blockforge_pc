@@ -173,7 +173,7 @@ class Studio(tk.Tk):
         self.frame_list.bind("<<ListboxSelect>>",self.select_frame)
         tk.Button(timeline,text="+ Fotograma",command=self.add_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=5)
         tk.Button(timeline,text="Duplicar",command=self.duplicate_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=5)
-        tk.Button(timeline,text="Eliminar",command=self.delete_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=5)
+        tk.Button(timeline,text="Eliminar",command=self.delete_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=5);tk.Button(timeline,text="↑",command=self.move_frame_up,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=2);tk.Button(timeline,text="↓",command=self.move_frame_down,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=2)
         tk.Label(timeline,text="FPS",bg=PANEL,fg=TEXT).pack(side="left",pad=(14,2));self.fps=tk.StringVar(value="8");tk.Entry(timeline,textvariable=self.fps,width=4).pack(side="left")
         self.refresh_frames();self.draw_sprite()
     def change_animation(self,e=None):
@@ -276,6 +276,12 @@ class Studio(tk.Tk):
         sel=self.frame_list.curselection()
         if sel:self.frame_index=sel[0];self.draw_sprite()
     def add_frame(self):self.frames.append(self.blank_frame());self.frame_index=len(self.frames)-1;self.refresh_frames();self.draw_sprite()
+    def move_frame_up(self):
+        i=self.frame_index
+        if i>0:self.frames[i-1],self.frames[i]=self.frames[i],self.frames[i-1];self.frame_index-=1;self.refresh_frames();self.draw_sprite()
+    def move_frame_down(self):
+        i=self.frame_index
+        if i<len(self.frames)-1:self.frames[i+1],self.frames[i]=self.frames[i],self.frames[i+1];self.frame_index+=1;self.refresh_frames();self.draw_sprite()
     def duplicate_frame(self):self.frames.append([r[:] for r in self.frames[self.frame_index]]);self.frame_index=len(self.frames)-1;self.refresh_frames();self.draw_sprite()
     def delete_frame(self):
         if len(self.frames)<=1:return
@@ -428,7 +434,7 @@ class Studio(tk.Tk):
         if p.exists():
             try:
                 data=json.loads(p.read_text(encoding="utf-8"));self.code.delete("1.0","end");self.code.insert("1.0",data.get("grafisript",START_CODE))
-                self.scene_objects=data.get("scene_objects",[]);self.frames=data.get("frames",self.frames);self.frame_index=0;self.fps.set(str(data.get("fps","8")));self.refresh_frames();self.draw_sprite();self.draw_scene()
+                self.scene_objects=data.get("scene_objects",[]);self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_var.set(self.current_animation);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(data.get("fps","8")));self.refresh_frames();self.draw_sprite();self.draw_scene()
                 for a in data.get("assets",[]):self.add_asset(a["path"],a["type"])
                 self.filter_resource_tree()
             except Exception as e:messagebox.showwarning("Proyecto",f"No se pudo leer el archivo de proyecto: {e}")
@@ -438,7 +444,8 @@ class Studio(tk.Tk):
             if not folder:return
             self.project=Path(folder)
         (self.project/"Recursos").mkdir(exist_ok=True)
-        data={"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"assets":self.assets,"scene_objects":self.scene_objects,"fps":self.fps.get(),"frames":self.frames,"version":"prototipo-0.2"}
+        self.sprite_animations[self.current_animation]=self.frames
+        data={"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"assets":self.assets,"scene_objects":self.scene_objects,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"version":"prototipo-0.3"}
         (self.project/"Proyecto.blockforge.json").write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
         (self.project/"main.grafi").write_text(data["grafisript"],encoding="utf-8")
         self.set_status("Proyecto guardado · "+str(self.project))
