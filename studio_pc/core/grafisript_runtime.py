@@ -1,5 +1,5 @@
 """Grafisript PC experimental: fundamentals and small 2D-game API."""
-import ast, operator, re
+import ast, operator, re, math
 OPS={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:operator.truediv,ast.Mod:operator.mod,ast.Pow:operator.pow,ast.Eq:operator.eq,ast.NotEq:operator.ne,ast.Lt:operator.lt,ast.LtE:operator.le,ast.Gt:operator.gt,ast.GtE:operator.ge}
 class GrafisriptError(Exception): pass
 class _Return(Exception):
@@ -37,7 +37,12 @@ class Runtime:
         self.variables={};self.constants=set();self.output=[];self.objects={};self.functions={};self.scene="Principal"
     def run(self,source):
         self.variables={};self.constants=set();self.output=[]
-        self.objects={str(obj.get("name",f"Objeto {i+1}")):dict(obj) for i,obj in enumerate(self.scene_objects)}
+        self.objects={}
+        for i,obj in enumerate(self.scene_objects):
+            name=str(obj.get("name") or f"Objeto {i+1}").strip()
+            if name in self.objects:raise GrafisriptError(f"Nombre de objeto duplicado en la escena: {name}")
+            state=dict(obj);state["name"]=name
+            self.objects[name]=state
         self.functions={};self.scene="Principal"
         lines=source.splitlines()
         # Register functions first; function bodies are skipped during top-level pass.
@@ -112,7 +117,10 @@ class Runtime:
             if line.startswith("Mover ") and " a " in line:
                 name,coords=line[6:].split(" a ",1);parts=[p.strip() for p in coords.split(",")]
                 if len(parts)!=2 or name.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Mover requiere objeto existente y X, Y.")
-                self.objects[name.strip()]["x"]=self._eval(parts[0],depth);self.objects[name.strip()]["y"]=self._eval(parts[1],depth);i+=1;continue
+                x=self._eval(parts[0],depth);y=self._eval(parts[1],depth)
+                if any(isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v) for v in (x,y)):
+                    raise GrafisriptError(f"Línea {ln}: las coordenadas X e Y deben ser números finitos.")
+                self.objects[name.strip()]["x"]=x;self.objects[name.strip()]["y"]=y;i+=1;continue
             if line.startswith("Cambiar sprite de ") and " a " in line:
                 name,sprite=line.split("Cambiar sprite de ",1)[1].split(" a ",1)
                 if name.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: objeto inexistente.")
