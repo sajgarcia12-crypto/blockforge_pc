@@ -66,4 +66,5 @@ class RuntimeTests(unittest.TestCase):
   self.assertEqual(played,[None])
  def test_audio_command_without_backend_reports_error(self):
   with self.assertRaises(GrafisriptError):Runtime().run('Reproducir sonido "coin.wav"')
-\nif __name__=='__main__':unittest.main()
+
+if __name__=='__main__':unittest.main()
