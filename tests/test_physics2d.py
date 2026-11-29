@@ -1,6 +1,6 @@
 import unittest
 
-from studio_pc.core.physics2d import step_physics
+from studio_pc.core.physics2d import step_physics, hitbox_rect
 
 
 class Physics2DTests(unittest.TestCase):
@@ -42,6 +42,48 @@ class Physics2DTests(unittest.TestCase):
             step_physics(objects, velocities, set(), 1 / 60, ground_y=500)
         self.assertAlmostEqual(objects[0]["x"], 20)
         self.assertEqual(velocities[0][0], 0)
+
+    def test_custom_hitbox_offsets_and_size(self):
+        obj = {"x": 10, "y": 20, "size": 64, "hitbox_enabled": True,
+               "hitbox_offset_x": 8, "hitbox_offset_y": 12,
+               "hitbox_width": 24, "hitbox_height": 30}
+        self.assertEqual(hitbox_rect(obj), (18, 32, 42, 62))
+
+    def test_custom_hitbox_landing_platform(self):
+        player = {"x": 10, "y": 0, "size": 64, "hitbox_enabled": True,
+                  "hitbox_offset_x": 12, "hitbox_offset_y": 10,
+                  "hitbox_width": 24, "hitbox_height": 30}
+        platform = {"x": 0, "y": 90, "size": 120, "physics": False}
+        objects = [player, platform]
+        velocities = {0: [0.0, 300.0]}
+        grounded = set()
+        for _ in range(30):
+            contacts = step_physics(objects, velocities, grounded, 1 / 60, ground_y=500)
+        self.assertAlmostEqual(hitbox_rect(player)[3], 90, places=3)
+        self.assertIn(0, grounded)
+        self.assertIn((0, 1), contacts)
+
+    def test_custom_hitbox_horizontal_wall(self):
+        player = {"x": 0, "y": 0, "size": 64, "hitbox_enabled": True,
+                  "hitbox_offset_x": 10, "hitbox_offset_y": 8,
+                  "hitbox_width": 20, "hitbox_height": 32}
+        wall = {"x": 40, "y": 0, "size": 50, "physics": False}
+        objects = [player, wall]
+        velocities = {0: [500.0, 0.0]}
+        for _ in range(12):
+            step_physics(objects, velocities, set(), 1 / 60, ground_y=500)
+        self.assertAlmostEqual(hitbox_rect(player)[2], 40, places=3)
+        self.assertEqual(velocities[0][0], 0)
+
+    def test_custom_hitbox_world_floor(self):
+        obj = {"x": 5, "y": 0, "size": 64, "hitbox_enabled": True,
+               "hitbox_offset_y": 10, "hitbox_height": 20}
+        velocities = {0: [0.0, 0.0]}
+        grounded = set()
+        for _ in range(60):
+            step_physics([obj], velocities, grounded, 1 / 60, ground_y=100)
+        self.assertAlmostEqual(hitbox_rect(obj)[3], 100, places=3)
+        self.assertIn(0, grounded)
 
     def test_invalid_values_are_safely_normalized(self):
         objects = [{"x": float("nan"), "y": 0, "size": -2}]
