@@ -184,6 +184,39 @@ class Studio(tk.Tk):
         name=name.strip()
         if name in self.sprite_animations:messagebox.showinfo("Animación","Ya existe.");return
         self.sprite_animations[name]=[self.blank_frame()];self.animation_var.set(name);self.change_animation()
+    def sprite_presets(self):
+        name=simpledialog.askstring("Sprites prediseñados","Personaje, Slime, Moneda, Corazón, Cubo o Poción")
+        if not name:return
+        name=name.strip().lower();f=self.blank_frame();col=self.pixel_color
+        if name in ("personaje","jugador","player"):
+            for y in range(10,25):
+                for x in range(10,22):f[y][x]=col
+            for y in range(4,11):
+                for x in range(11,21):f[y][x]="#ffe0bd"
+            f[7][13]=f[7][18]="#222222";f[23][10]=f[23][21]="#222222"
+        elif name=="slime":
+            for y in range(10,27):
+                for x in range(5,27):
+                    if (x-16)**2+(y-19)**2<125:f[y][x]=col
+            f[18][12]=f[18][20]="#ffffff";f[19][12]=f[19][20]="#222222"
+        elif name in ("moneda","coin"):
+            for y in range(5,27):
+                for x in range(8,24):
+                    if (x-16)**2+(y-16)**2<100:f[y][x]=col
+        elif name in ("corazón","corazon"):
+            for y in range(7,24):
+                for x in range(5,27):
+                    if ((x-10)**2+(y-11)**2<45 and x<16) or ((x-22)**2+(y-11)**2<45 and x>=16) or (y>=12 and y<23 and 8<=x<=23):f[y][x]=col
+        elif name=="cubo":
+            for y in range(7,25):
+                for x in range(7,25):f[y][x]=col
+        elif name in ("poción","pocion"):
+            for y in range(12,26):
+                for x in range(10,22):f[y][x]=col
+            for y in range(6,13):
+                for x in range(13,19):f[y][x]="#bbbbbb"
+        else:messagebox.showinfo("Preset","No reconocí ese nombre.");return
+        self.frames=[f];self.frame_index=0;self.refresh_frames();self.draw_sprite();self.set_status("Preset listo para editar")
     def toggle_animation(self):
         if self.playing:self.playing=False;self.set_status("Animación detenida");return
         self.playing=True;self.animate()
