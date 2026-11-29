@@ -37,6 +37,15 @@ class RuntimeTests(unittest.TestCase):
   rt.run('Crear jugador Heroe\nMover Heroe a 12, 34')
   self.assertEqual(rt.objects["Heroe"]["x"],12)
   self.assertEqual(rt.objects["Heroe"]["y"],34)
+ def test_scene_duplicate_names_are_rejected(self):
+  scene=[{"name":"Heroe","x":0,"y":0},{"name":"Heroe","x":10,"y":10}]
+  with self.assertRaises(GrafisriptError):Runtime(scene_objects=scene).run("")
+ def test_move_rejects_non_numeric_coordinates(self):
+  rt=Runtime()
+  with self.assertRaises(GrafisriptError):rt.run('Crear jugador Heroe\nMover Heroe a "izquierda", 20')
+ def test_move_rejects_infinite_coordinates(self):
+  rt=Runtime()
+  with self.assertRaises(GrafisriptError):rt.run('Crear jugador Heroe\nMover Heroe a 1e309, 20')
  def test_unknown_command(self):
   with self.assertRaises(GrafisriptError):Runtime().run('OrdenInventada')
 if __name__=='__main__':unittest.main()
