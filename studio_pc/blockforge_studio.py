@@ -1027,7 +1027,7 @@ class Studio(tk.Tk):
         self.terminal_frame=tk.Frame(self.code_tab,bg=PANEL)
         terminal_head=tk.Frame(self.terminal_frame,bg=PANEL);terminal_head.pack(fill="x")
         tk.Label(terminal_head,text="TERMINAL / RESULTADO / DIAGNÓSTICOS",bg=PANEL,fg=ACCENT).pack(side="left",padx=5)
-        tk.Button(terminal_head,text="Limpiar",command=lambda:self.output.delete("1.0","end"),bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=4)
+        tk.Button(terminal_head,text="Limpiar",command=self.clear_script_output,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=4)
         tk.Button(terminal_head,text="▶ Ejecutar script",command=self.run_code,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=4)
         output_box=tk.Frame(self.terminal_frame,bg=PANEL);output_box.pack(fill="x",padx=5,pady=(0,4))
         self.output=tk.Text(output_box,height=7,bg="#0c1016",fg=GREEN,font=("Consolas",10),wrap="word",state="disabled")
@@ -1039,7 +1039,7 @@ class Studio(tk.Tk):
         left=tk.Frame(pane,bg=PANEL,width=165);right=tk.Frame(pane,bg="#10141c")
         pane.add(left,minsize=145);pane.add(right)
         tk.Label(left,text="COMANDOS",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10)
-        snippets={"Mostrar":"Mostrar \\"Texto\\"","Variable":"Crear variable Nombre = 10","Condición":"Si Nombre > 0 entonces\\n    Mostrar \\"Correcto\\"\\nFin_si","Bucle":"Repetir 5 veces\\n    Mostrar \\"Hola\\"\\nFin_repetir","Lista":"Crear lista Elementos = [\\\"A\\\", \\\"B\\\"]"}
+        snippets={"Mostrar":'Mostrar "Texto"',"Variable":"Crear variable Nombre = 10","Condición":'Si Nombre > 0 entonces\\n    Mostrar "Correcto"\\nFin_si',"Bucle":'Repetir 5 veces\\n    Mostrar "Hola"\\nFin_repetir',"Lista":'Crear lista Elementos = ["A", "B"]'}
         for title,code in snippets.items():tk.Button(left,text=title,command=lambda c=code:self.insert_code(c),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5,pady=2)
         self.code=tk.Text(right,bg="#10141c",fg="#d8e4f2",insertbackground="white",font=("Consolas",12),wrap="none",undo=True)
         self.code.pack(fill="both",expand=True);self.code.insert("1.0",START_CODE)
