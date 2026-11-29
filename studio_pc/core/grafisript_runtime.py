@@ -53,7 +53,7 @@ class Runtime:
             if line.startswith("Restar ") and " a " in line:
                 n,name=line[6:].split(" a ",1);self.variables[name.strip()]=self.variables.get(name.strip(),0)-eval_expr(n,self.variables);i+=1;continue
             if line.startswith("Si ") and line.endswith(" entonces"):
-                stop=self._find(lines,i+1,end,("Fin_si",));elsepos=next((j for j in range(i+1,stop) if lines[j].strip()=="Si_no"),stop)
+                stop=self._find(lines,i+1,end,("Fin_si",));elsepos=self._find_else(lines,i+1,stop)
                 cond=eval_expr(line[3:-8].strip(),self.variables)
                 if cond:self._block(lines,i+1,elsepos,depth+1)
                 elif elsepos<stop:self._block(lines,elsepos+1,stop,depth+1)
