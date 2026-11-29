@@ -162,6 +162,7 @@ class Studio(tk.Tk):
         originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];player_index=self.selected_object if self.selected_object is not None else 0
         player_index=max(0,min(player_index,len(objects)-1));speed=260;vel=[0.0,0.0];last=time.time();fps_epoch=last;keys=set();collision_pairs=set();issues=[];frame_count=0;fps_value=0
         camera_cfg=dict(self._camera_settings());camera_x=objects[player_index].get("x",0);camera_y=objects[player_index].get("y",0);camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
+        transition_overlay=False
         def rect(o):return (o.get("x",0),o.get("y",0),o.get("x",0)+o.get("size",48),o.get("y",0)+o.get("size",48))
         def overlaps(a,b):return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
         def reset():
@@ -182,12 +183,37 @@ class Studio(tk.Tk):
                 canvas.create_rectangle(sx,sy,origin_x+x2*camera_zoom,origin_y+y2*camera_zoom,fill=obj.get("color","#4777b6"),outline="#ff6b6b" if is_touch else ("#ffe66d" if i==player_index else "#8aa0bb"),width=3 if i==player_index or is_touch else 1)
                 canvas.create_text((sx+origin_x+x2*camera_zoom)/2,sy-10,text=obj.get("name","Objeto"),fill=TEXT,font=("Segoe UI",9))
             canvas.create_text(10,10,text=f"FPS: {fps_value}  |  Colisiones detectadas: {len(collision_pairs)}",anchor="nw",fill="#b7f36b",font=("Segoe UI",10,"bold"))
+            if transition_overlay:
+                canvas.create_rectangle(0,0,w,h,fill="black",outline="")
         def report_status():
             lines=["Estado: EJECUTANDO",f"Objetos: {len(objects)}",f"Colisiones activas: {len(collision_pairs)}",f"FPS aprox.: {fps_value}","", "Avisos:"]
             lines+=issues if issues else ["Sin avisos estructurales detectados."]
             lines+=["","Contactos:"]+[f"• {objects[a].get(chr(110)+chr(97)+chr(109)+chr(101),chr(79)+chr(98)+chr(106)+chr(101)+chr(116)+chr(111))} ↔ {objects[b].get(chr(110)+chr(97)+chr(109)+chr(101),chr(79)+chr(98)+chr(106)+chr(101)+chr(116)+chr(111))}" for a,b in sorted(collision_pairs)]
             report.delete("1.0","end");report.insert("1.0","\n".join(lines))
-        def key_down(e):keys.add(e.keysym.lower())
+        def key_down(e):
+            nonlocal transition_overlay,objects,originals,player_index,vel,camera_cfg,camera_zoom,camera_x,camera_y
+            key=e.keysym.lower()
+            if key=="n" and len(self.scenes)>1 and not transition_overlay:
+                target=(self.current_scene+1)%len(self.scenes)
+                next_objects=[dict(o) for o in self.scenes[target].get("objects",[])]
+                if next_objects:
+                    transition_overlay=True;draw()
+                    def switch_scene():
+                        nonlocal objects,originals,player_index,vel,camera_cfg,camera_zoom,camera_x,camera_y,transition_overlay
+                        if not win.winfo_exists():return
+                        objects=next_objects;originals=[dict(o) for o in next_objects];player_index=0;vel=[0.0,0.0]
+                        camera_cfg=dict(self.scenes[target].get("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True}))
+                        camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
+                        camera_x=objects[0].get("x",0);camera_y=objects[0].get("y",0)
+                        self.current_scene=target;self.scene_objects=self.scenes[target].setdefault("objects",[]);self.selected_object=None;self.refresh_scene_selector()
+                        draw()
+                        def reveal():
+                            nonlocal transition_overlay
+                            transition_overlay=False;draw();self.set_status("Transición completada: "+self.scenes[target].get("name","Escena"))
+                        canvas.after(160,reveal)
+                    canvas.after(160,switch_scene)
+                return
+            keys.add(key)
         def key_up(e):keys.discard(e.keysym.lower())
         def zoom_camera(e):
             nonlocal camera_zoom
