@@ -150,19 +150,22 @@ class Studio(tk.Tk):
         top=tk.Frame(self,bg="#10141c",height=44);top.pack(fill="x")
         tk.Label(top,text="◆ BLOCKFORGE",font=("Segoe UI",15,"bold"),bg="#10141c",fg=ACCENT).pack(side="left",padx=12)
         tk.Label(top,text="STUDIO PC",font=("Segoe UI",9,"bold"),bg="#10141c",fg=TEXT).pack(side="left",padx=2)
-        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Jugar código",self.run_code),("▶ Probar escena",self.start_scene_preview),("Importar",self.import_asset),("Fondo",self.import_background),("Código: mostrar/ocultar",self.toggle_code_dock)]:
+        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Jugar código",self.run_code),("▶ Probar escena",self.start_scene_preview),("Importar",self.import_asset),("Fondo",self.import_background),("Código: mostrar/ocultar",self.toggle_code_dock),("Pantalla completa",self.toggle_fullscreen)]:
             tk.Button(top,text=label,command=cmd,bg=PANEL2,fg=TEXT,activebackground=ACCENT,relief="flat",
                      font=("Segoe UI",9),padx=10,pady=5).pack(side="left",padx=4,pady=4)
         self.modebar=tk.Frame(top,bg="#10141c");self.modebar.pack(side="right",padx=10)
         self.tabs=ttk.Notebook(self);self.tabs.pack(fill="both",expand=True,padx=7,pady=5)
         self.scene_tab=tk.Frame(self.tabs,bg=BG);self.assets_tab=tk.Frame(self.tabs,bg=BG)
         self.tabs.add(self.scene_tab,text="Diseño");self.tabs.add(self.assets_tab,text="Recursos")
+        self.scene_split=tk.PanedWindow(self.scene_tab,orient="vertical",bg=BG,sashwidth=6,relief="flat")
+        self.scene_split.pack(fill="both",expand=True,padx=4,pady=3)
         self.bottom_dock=ttk.Notebook(self.scene_tab,height=155)
-        self.bottom_dock.pack(side="bottom",fill="x",expand=False,padx=4,pady=3)
         self.code_dock_visible=True
         self.code_tab=tk.Frame(self.bottom_dock,bg=BG);self.nodes_tab=tk.Frame(self.bottom_dock,bg=BG);self.sprite_tab=tk.Frame(self.bottom_dock,bg=BG)
         self.bottom_dock.add(self.code_tab,text="Grafisript");self.bottom_dock.add(self.nodes_tab,text="Nodos");self.bottom_dock.add(self.sprite_tab,text="Sprites")
         self.build_scene();self.build_sprite();self.build_code();self.build_nodes();self.build_assets()
+        self.scene_split.add(self.bottom_dock,minsize=125)
+        self.after(180,lambda:self.scene_split.sash_place(0,0,max(360,self.winfo_height()-230)))
         bottom=tk.Frame(self,bg="#10141c",height=26);bottom.pack(fill="x",side="bottom")
         self.status=tk.Label(bottom,text=getattr(self,"_pending_status",""),bg="#10141c",fg=MUTED,anchor="w",font=("Segoe UI",9));self.status.pack(fill="x",padx=10,pady=3)
     def set_status(self,msg):
@@ -172,7 +175,7 @@ class Studio(tk.Tk):
         else:
             self._pending_status=msg
     def build_scene(self):
-        pane=tk.PanedWindow(self.scene_tab,orient="horizontal",bg=BG,sashwidth=5,relief="flat");pane.pack(fill="both",expand=True)
+        pane=tk.PanedWindow(self.scene_tab,orient="horizontal",bg=BG,sashwidth=5,relief="flat");self.scene_split.add(pane,minsize=360)
         left=tk.Frame(pane,bg=PANEL,width=265);center=tk.Frame(pane,bg="#111722");right=tk.Frame(pane,bg=PANEL,width=290)
         pane.add(left,minsize=220);pane.add(center,minsize=250);pane.add(right,minsize=270)
         tk.Label(left,text="RECURSOS",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10,pady=7)
@@ -320,9 +323,10 @@ class Studio(tk.Tk):
     def start_scene_preview(self):
         if not self.scene_objects:
             messagebox.showinfo("Prueba de escena","Crea al menos un objeto para probar la escena.");return
-        win=tk.Toplevel(self);win.title("BlockForge · Prueba y diagnóstico");win.geometry("1100x720");win.configure(bg=BG)
+        win=tk.Toplevel(self);win.title("BlockForge · Prueba y diagnóstico");win.geometry("1100x720");win.minsize(640,420);win.configure(bg=BG)
         bar=tk.Frame(win,bg="#10141c");bar.pack(fill="x")
         tk.Label(bar,text="MODO PRUEBA · WASD/flechas · ESPACIO saltar · ESC cerrar",bg="#10141c",fg=TEXT).pack(side="left",padx=8)
+        tk.Button(bar,text="Pantalla completa",command=lambda:win.attributes("-fullscreen",not bool(win.attributes("-fullscreen"))),bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=5)
         tk.Button(bar,text="↻ Reiniciar",command=lambda:reset(),bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=5)
         tk.Button(bar,text="■ Detener",command=win.destroy,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=5)
         body=tk.Frame(win,bg=BG);body.pack(fill="both",expand=True)
@@ -399,7 +403,7 @@ class Studio(tk.Tk):
             nonlocal camera_zoom
             camera_zoom=max(.5,min(2.5,camera_zoom*(1.1 if e.delta>0 else 1/1.1)));draw()
         canvas.bind("<MouseWheel>",zoom_camera)
-        win.bind("<KeyPress>",key_down);win.bind("<KeyRelease>",key_up);win.bind("<Escape>",lambda e:win.destroy());win.focus_force()
+        win.bind("<KeyPress>",key_down);win.bind("<KeyRelease>",key_up);win.bind("<Escape>",lambda e:win.attributes("-fullscreen",False) if bool(win.attributes("-fullscreen")) else win.destroy());win.focus_force()
         def tick():
             nonlocal velocities,last,collision_pairs,issues,frame_count,fps_value,fps_epoch,camera_x,camera_y
             if not win.winfo_exists():return
@@ -641,7 +645,8 @@ class Studio(tk.Tk):
         tab_draw=tk.Frame(toolbox,bg=PANEL);tab_frames=tk.Frame(toolbox,bg=PANEL);tab_anim=tk.Frame(toolbox,bg=PANEL);tab_files=tk.Frame(toolbox,bg=PANEL)
         toolbox.add(tab_draw,text="Dibujo");toolbox.add(tab_frames,text="Fotogramas");toolbox.add(tab_anim,text="Animación");toolbox.add(tab_files,text="Archivos")
         self.sprite_canvas=tk.Canvas(outer,bg="#18202c",width=640,height=640,highlightthickness=1,highlightbackground="#394456");self.sprite_canvas.pack(side="left",fill="both",expand=True,padx=8,pady=8)
-        self.sprite_canvas.bind("<Configure>",lambda e:self.draw_sprite());self.sprite_canvas.bind("<Button-1>",self.paint);self.sprite_canvas.bind("<B1-Motion>",self.paint)
+        self.shape_start=None;self.shape_current=None
+        self.sprite_canvas.bind("<Configure>",lambda e:self.draw_sprite());self.sprite_canvas.bind("<Button-1>",self.paint);self.sprite_canvas.bind("<B1-Motion>",self.paint);self.sprite_canvas.bind("<ButtonRelease-1>",self.paint_release)
         tk.Label(tab_draw,text="Paleta",bg=PANEL,fg=TEXT).pack(pady=(6,2))
         colors=["#ffffff","#000000","#ff4d4d","#ff9f43","#ffe66d","#70e000","#00d4aa","#4dabf7","#4361ee","#b5179e","#9b5de5","#8d6e63","#888888"]
         pal=tk.Frame(tab_draw,bg=PANEL);pal.pack(padx=6,pady=4)
@@ -751,6 +756,9 @@ class Studio(tk.Tk):
                 x1=x0+x*cell;y1=y0+y*cell
                 c.create_rectangle(x1,y1,x1+cell,y1+cell,fill="#303847" if (x+y)%2 else "#252d3a",outline="#394456",width=.3)
                 if col!="#00000000":c.create_rectangle(x1+1,y1+1,x1+cell-1,y1+cell-1,fill=col,outline="")
+        if self.shape_start is not None and self.shape_current is not None and self.paint_mode in ("linea","rectangulo"):
+            for px,py in self._shape_points(self.shape_start,self.shape_current,self.paint_mode):
+                c.create_rectangle(x0+px*cell,y0+py*cell,x0+(px+1)*cell,y0+(py+1)*cell,outline=self.pixel_color,width=2)
         c.create_text(w/2,14,text=f"Fotograma {self.frame_index+1} · 32×32",fill=MUTED)
     def paint(self,e):
         if not self.cells:return
@@ -759,7 +767,28 @@ class Studio(tk.Tk):
         frame=self.frames[self.frame_index]
         if self.paint_mode=="cuentagotas":self.pixel_color=frame[y][x];self.paint_mode="pintar";return
         if self.paint_mode=="rellenar":self.bucket_fill(x,y,frame[y][x],self.pixel_color);self.draw_sprite();return
+        if self.paint_mode in ("linea","rectangulo"):
+            if self.shape_start is None:self.shape_start=(x,y)
+            self.shape_current=(x,y);self.draw_sprite();return
         self.put_brush(x,y);self.draw_sprite()
+    def _shape_points(self,start,end,mode):
+        x0,y0=start;x1,y1=end
+        if mode=="rectangulo":
+            return [(x,y) for x in range(min(x0,x1),max(x0,x1)+1) for y in (min(y0,y1),max(y0,y1))]+[(x,y) for y in range(min(y0,y1)+1,max(y0,y1)) for x in (min(x0,x1),max(x0,x1))]
+        points=[];dx=abs(x1-x0);dy=abs(y1-y0);sx=1 if x0<x1 else -1;sy=1 if y0<y1 else -1;err=dx-dy
+        while True:
+            points.append((x0,y0))
+            if x0==x1 and y0==y1:break
+            e2=2*err
+            if e2>-dy:err-=dy;x0+=sx
+            if e2<dx:err+=dx;y0+=sy
+        return points
+    def paint_release(self,e=None):
+        if self.paint_mode in ("linea","rectangulo") and self.shape_start is not None:
+            end=self.shape_current or self.shape_start
+            for x,y in self._shape_points(self.shape_start,end,self.paint_mode):
+                self.frames[self.frame_index][y][x]=self.pixel_color
+        self.shape_start=None;self.shape_current=None;self.draw_sprite()
     def put_brush(self,x,y):
         col="#00000000" if self.paint_mode=="borrar" else self.pixel_color;radius=max(0,self.brush_size_var.get()-1)
         for yy in range(max(0,y-radius),min(32,y+radius+1)):
@@ -1142,13 +1171,18 @@ class Studio(tk.Tk):
 
     def toggle_code_dock(self):
         if self.code_dock_visible:
-            self.bottom_dock.pack_forget()
+            self.scene_split.forget(self.bottom_dock)
             self.code_dock_visible=False
             self.set_status("Panel Grafisript oculto · más espacio para diseñar")
         else:
-            self.bottom_dock.pack(side="bottom",fill="x",expand=False,padx=4,pady=3)
+            self.scene_split.add(self.bottom_dock,minsize=125)
             self.code_dock_visible=True
-            self.set_status("Panel Grafisript visible")
+            self.set_status("Panel Grafisript visible · arrastra la separación para cambiar su altura")
+    def toggle_fullscreen(self):
+        current=bool(self.attributes("-fullscreen"))
+        self.attributes("-fullscreen",not current)
+        self.set_status("Pantalla completa activada" if not current else "Pantalla completa desactivada")
+        self.bind("<Escape>",lambda e:self.attributes("-fullscreen",False))
     def import_audio(self):
         p=filedialog.askopenfilename(title="Seleccionar sonido",filetypes=[("Audio","*.wav *.mp3 *.ogg *.flac")])
         if p:
