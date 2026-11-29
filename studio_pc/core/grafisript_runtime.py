@@ -75,6 +75,17 @@ class Runtime:
             raise GrafisriptError(f"Línea {ln}: instrucción desconocida: {line}")
         return i
     @staticmethod
+    def _find_else(lines,start,end):
+        stack=[]
+        for j in range(start,end):
+            t=lines[j].strip()
+            if t.startswith("Si ") and t.endswith(" entonces"): stack.append("Si")
+            elif t.startswith("Repetir ") and t.endswith(" veces"): stack.append("Repetir")
+            elif t.startswith("Mientras ") and t.endswith(" hacer"): stack.append("Mientras")
+            elif t in ("Fin_si","Fin_repetir","Fin_mientras") and stack: stack.pop()
+            elif t=="Si_no" and not stack: return j
+        return end
+    @staticmethod
     def _find(lines,start,end,markers):
         close={"Fin_si":"Si","Fin_repetir":"Repetir","Fin_mientras":"Mientras"}
         stack=[]
