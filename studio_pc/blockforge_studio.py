@@ -185,7 +185,7 @@ class Studio(tk.Tk):
             for item in items:self.resource_tree.insert(parent,"end",text="  "+item)
         tk.Button(left,text="+ Importar recurso",command=self.import_asset,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=7,pady=7)
         self.scene_canvas=tk.Canvas(center,bg="#18202c",width=345,height=345,highlightthickness=0);self.scene_canvas.pack(fill="both",expand=True)
-        self.scene_canvas.bind("<Configure>",lambda e:self.draw_scene());self.scene_canvas.bind("<Button-1>",self.scene_select);self.scene_canvas.bind("<B1-Motion>",self.scene_move)
+        self.scene_canvas.bind("<Configure>",lambda e:self.draw_scene());self.scene_canvas.bind("<Button-1>",self.scene_select);self.scene_canvas.bind("<B1-Motion>",self.scene_move);self.scene_canvas.bind("<ButtonRelease-1>",self.scene_release)
         scene_bar=tk.Frame(center,bg=PANEL);scene_bar.pack(fill="x",side="bottom")
         tk.Label(scene_bar,text="ESCENAS",bg=PANEL,fg=ACCENT,font=("Segoe UI",9,"bold")).pack(side="left",padx=7)
         tk.Button(scene_bar,text="Color de fondo",command=self.choose_scene_background,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=4)
@@ -228,6 +228,9 @@ class Studio(tk.Tk):
             row=tk.Frame(col,bg=PANEL);row.pack(fill="x",padx=3)
             tk.Label(row,text=label,bg=PANEL,fg=MUTED).pack(side="left")
             tk.Entry(row,textvariable=var,width=7,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right")
+        self.hitbox_mouse_edit=tk.BooleanVar(value=False)
+        tk.Checkbutton(col,text="Dibujar hitbox con ratón",variable=self.hitbox_mouse_edit,command=self.toggle_hitbox_mouse_edit,bg=PANEL,fg=TEXT,selectcolor=PANEL2).pack(anchor="w",padx=3)
+        tk.Label(col,text="Actívalo y arrastra en la escena para dibujarla.",bg=PANEL,fg=MUTED,font=("Segoe UI",8)).pack(anchor="w",padx=4)
         tk.Label(col,text="Offsets y dimensiones en píxeles.",bg=PANEL,fg=MUTED,font=("Segoe UI",8)).pack(anchor="w",padx=4)
         cam=group("Cámara 2D")
         self.camera_follow=tk.BooleanVar(value=True);self.camera_smooth=tk.StringVar(value="8");self.camera_zoom=tk.StringVar(value="1.0");self.camera_bounds=tk.BooleanVar(value=True)
@@ -308,6 +311,9 @@ class Studio(tk.Tk):
             if selected and obj.get("hitbox_enabled",False):
                 hx,hy,hr,hb=hitbox_rect(obj)
                 c.create_rectangle(hx,hy,hr,hb,outline="#ff9f43",width=2,dash=(5,3))
+            if selected and getattr(self,"hitbox_draw_start",None) is not None and isinstance(self.drag_node,tuple) and self.drag_node[0]=="hitbox_draw":
+                sx,sy=self.hitbox_draw_start;cx,cy=getattr(self,"hitbox_draw_current",(sx,sy))
+                c.create_rectangle(sx,sy,cx,cy,outline="#ffe66d",width=2,dash=(3,2))
             c.create_text(x+size/2,y-10,text=obj.get("name","Objeto"),fill=TEXT if selected else MUTED,font=("Segoe UI",9))
         c.create_text(16,12,text="VISTA DE ESCENA · clic/arrastrar",anchor="nw",fill=MUTED,font=("Segoe UI",9))
         c.create_text(16,h-18,text="Cuadrícula 32 px · objetos editables",anchor="w",fill=MUTED,font=("Segoe UI",9))
@@ -538,7 +544,33 @@ class Studio(tk.Tk):
         self.hitbox_enabled.set(bool(obj.get("hitbox_enabled",False)))
         self.hitbox_ox.set(str(obj.get("hitbox_offset_x",0)));self.hitbox_oy.set(str(obj.get("hitbox_offset_y",0)))
         self.hitbox_width.set(str(obj.get("hitbox_width",size)));self.hitbox_height.set(str(obj.get("hitbox_height",size)))
+    def toggle_hitbox_mouse_edit(self):
+        if self.hitbox_mouse_edit.get():
+            obj=self.get_selected_object()
+            if not obj:
+                self.hitbox_mouse_edit.set(False)
+                messagebox.showinfo("Editar hitbox","Selecciona primero un objeto en la escena.")
+                return
+            self.hitbox_enabled.set(True)
+            self.set_status("Edición de hitbox con ratón · arrastra sobre la escena para dibujar")
+        else:
+            self.hitbox_draw_start=None
+            self.set_status("Edición de hitbox con ratón desactivada")
+        self.draw_scene()
+
     def scene_select(self,e):
+        if self.hitbox_mouse_edit.get():
+            obj=self.get_selected_object()
+            if not obj:
+                self.hitbox_mouse_edit.set(False)
+                messagebox.showinfo("Editar hitbox","Selecciona primero un objeto en la escena.")
+                return
+            self.hitbox_enabled.set(True)
+            self.hitbox_draw_start=(float(e.x),float(e.y))
+            self.hitbox_draw_current=(float(e.x),float(e.y))
+            self.drag_node=("hitbox_draw",self.selected_object)
+            self.draw_scene()
+            return
         # Seleccionar desde el objeto superior para permitir elementos superpuestos.
         for i in range(len(self.scene_objects)-1,-1,-1):
             obj=self.scene_objects[i]
@@ -550,6 +582,10 @@ class Studio(tk.Tk):
         self.selected_object=None;self.drag_node=None;self.draw_scene()
 
     def scene_move(self,e):
+        if isinstance(self.drag_node,tuple) and self.drag_node[0]=="hitbox_draw":
+            self.hitbox_draw_current=(float(e.x),float(e.y))
+            self.draw_scene()
+            return
         if not isinstance(self.drag_node,tuple) or self.drag_node[0]!="scene":return
         _,i,ox,oy=self.drag_node
         if i<len(self.scene_objects):
@@ -557,6 +593,27 @@ class Studio(tk.Tk):
             obj["x"]=max(0.0,float(e.x-ox));obj["y"]=max(0.0,float(e.y-oy))
             self.inspector_x.set(str(round(obj["x"],2)));self.inspector_y.set(str(round(obj["y"],2)))
             self.draw_scene()
+
+    def scene_release(self,e):
+        if not isinstance(self.drag_node,tuple) or self.drag_node[0]!="hitbox_draw":return
+        i=self.drag_node[1]
+        start=getattr(self,"hitbox_draw_start",None)
+        if start is None or i>=len(self.scene_objects):
+            self.drag_node=None;return
+        obj=self.scene_objects[i]
+        x0,y0=start;x1,y1=float(e.x),float(e.y)
+        left,right=sorted((x0,x1));top,bottom=sorted((y0,y1))
+        ox=float(obj.get("x",0));oy=float(obj.get("y",0))
+        width=max(1.0,right-left);height=max(1.0,bottom-top)
+        obj["hitbox_enabled"]=True
+        obj["hitbox_offset_x"]=left-ox;obj["hitbox_offset_y"]=top-oy
+        obj["hitbox_width"]=width;obj["hitbox_height"]=height
+        self.hitbox_enabled.set(True)
+        self.hitbox_ox.set(str(round(left-ox,2)));self.hitbox_oy.set(str(round(top-oy,2)))
+        self.hitbox_width.set(str(round(width,2)));self.hitbox_height.set(str(round(height,2)))
+        self.hitbox_draw_start=None;self.hitbox_draw_current=None;self.drag_node=None
+        self.draw_scene();self.set_status("Hitbox dibujada con ratón · ajustes aplicados al objeto")
+
     def apply_object_properties(self):
         obj=self.get_selected_object()
         if not obj:return
