@@ -9,7 +9,7 @@ def eval_expr(text,variables):
     if text.startswith('"') and text.endswith('"'):
         return re.sub(r'\{([A-Za-z_][\w]*)\}',lambda m:str(variables.get(m.group(1),m.group(0))),text[1:-1])
     text=re.sub(r'\b y \b',' and ',text);text=re.sub(r'\b o \b',' or ',text);text=re.sub(r'\b no \b',' not ',text)
-    text=re.sub(r"\\bverdadero\\b","True",text,flags=re.I);text=re.sub(r"\\bfalso\\b","False",text,flags=re.I);text=re.sub(r"\\bnada\\b","None",text,flags=re.I)
+    text=re.sub(r"\bverdadero\b","True",text,flags=re.I);text=re.sub(r"\bfalso\b","False",text,flags=re.I);text=re.sub(r"\bnada\b","None",text,flags=re.I)
     text=re.sub(r'\{([A-Za-z_][\w]*)\}',r'\1',text)
     try:node=ast.parse(text,mode="eval").body
     except SyntaxError:return text.strip().strip('"').strip("'")
