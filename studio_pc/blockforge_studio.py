@@ -2,7 +2,7 @@
 """BlockForge Studio PC — editor de prototipo en español. Requiere Python 3.11 y Pillow."""
 import json, os, sys, subprocess, threading, time, tkinter as tk
 from tkinter import ttk, filedialog, messagebox, colorchooser, simpledialog
-from pathlib import Path
+from pathlib import Path\nfrom studio_pc.core.grafisript_runtime import Runtime, GrafisriptError\nfrom studio_pc.core.audio_assets import validar_audio
 try:
     from PIL import Image, ImageDraw, ImageTk
 except ImportError:
@@ -233,7 +233,7 @@ class Studio(tk.Tk):
         self.assets.append({"path":path,"type":kind});self.asset_tree.insert("","end",values=(kind,path))
     def import_asset(self):
         paths=filedialog.askopenfilenames(title="Importar recursos",filetypes=[("Recursos","*.png *.jpg *.jpeg *.gif *.bmp *.wav *.mp3 *.ogg *.flac"),("Todos","*.*")])
-        for p in paths:self.add_asset(p,"recurso")
+        for p in paths:self.add_asset(p,"audio" if validar_audio(p) else "imagen/recurso")
     def import_background(self):
         p=filedialog.askopenfilename(title="Seleccionar fondo",filetypes=[("Imagen","*.png *.jpg *.jpeg *.bmp")])
         if p:self.add_asset(p,"fondo")
