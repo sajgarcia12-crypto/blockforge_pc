@@ -45,3 +45,30 @@ La especificación debe actualizarse junto al runtime y tests. No introducir com
 ## Studio PC: intérprete experimental de Python (no sustituye el runtime C++)
 
 La interfaz PC incluye un intérprete independiente de pruebas que reconoce un subconjunto: variables, asignación, sumar/restar, Mostrar, Si/Si_no, Repetir, Mientras y expresiones. Tiene límites de repetición y profundidad. Este intérprete no debe confundirse con el runtime C++ compartido ni considerarse compatibilidad oficial del lenguaje. La sintaxis y las pruebas deben converger antes de fusionar runtimes.
+
+## Incremento actual: fundamentos y juego 2D mínimo
+
+La rama experimental de Studio PC implementa en su intérprete Python:
+- constantes, declaraciones con tipo básico (numero/texto/booleano/lista/diccionario), variables, asignación y operaciones;
+- funciones con parámetros y `Retornar`, entrada con proveedor de entrada, comentarios de línea;
+- expresiones, listas/diccionarios, condiciones, bucles con límites;
+- estado de juego de prueba: crear objeto/jugador, mover a coordenadas, asignar sprite por nombre, consultar posición y cambiar escena.
+
+Ejemplo de esta versión experimental:
+```grafiscript
+Crear constante Velocidad = 4
+Crear numero Vida = 100
+Crear jugador Heroe
+Mover Heroe a 20, 40
+Cambiar sprite de Heroe a "hero.png"
+
+Funcion Doble(valor)
+    Retornar valor * 2
+Fin_funcion
+
+Crear variable Puntos = Doble(5)
+Mostrar "Puntos: {Puntos}"
+Mostrar posición de Heroe
+```
+
+No es aún un juego ejecutable/renderizado: estos comandos de juego modifican estado de simulación del intérprete, no mueven un sprite visible en el motor C++/SDL. No hay callbacks/eventos de teclado, colisiones físicas ni audio conectados. Esta implementación es experimental y no es el runtime C++ oficial.
