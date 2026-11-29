@@ -37,6 +37,9 @@ jobs:
           python -m compileall -q studio_pc
           python -m unittest discover -s tests -v
 
+      - name: Comprobar que la ventana del editor inicia correctamente
+        run: python tools/comprobar_interfaz.py
+
       - name: Crear icono de BlockForge
         run: python tools/crear_icono.py
 
