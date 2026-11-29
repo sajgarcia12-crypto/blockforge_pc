@@ -1023,19 +1023,27 @@ class Studio(tk.Tk):
         self.script_combo.pack(side="left",padx=4);self.script_combo.bind("<<ComboboxSelected>>",self.change_script)
         for label,cmd in [("+ Nuevo",self.new_script),("Abrir archivo",self.open_script_file),("Renombrar",self.rename_script),("Eliminar",self.delete_script),("Guardar",self.save_script),("Pantalla grande",self.open_large_script_editor),("Terminal: mostrar/ocultar",self.toggle_terminal)]:
             tk.Button(head,text=label,command=cmd,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=3,pady=3)
+        # Terminal pack first so the expandable editor cannot push its output off-screen.
+        self.terminal_frame=tk.Frame(self.code_tab,bg=PANEL)
+        terminal_head=tk.Frame(self.terminal_frame,bg=PANEL);terminal_head.pack(fill="x")
+        tk.Label(terminal_head,text="TERMINAL / RESULTADO / DIAGNÓSTICOS",bg=PANEL,fg=ACCENT).pack(side="left",padx=5)
+        tk.Button(terminal_head,text="Limpiar",command=lambda:self.output.delete("1.0","end"),bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=4)
+        tk.Button(terminal_head,text="▶ Ejecutar script",command=self.run_code,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=4)
+        output_box=tk.Frame(self.terminal_frame,bg=PANEL);output_box.pack(fill="x",padx=5,pady=(0,4))
+        self.output=tk.Text(output_box,height=7,bg="#0c1016",fg=GREEN,font=("Consolas",10),wrap="word",state="disabled")
+        output_scroll=ttk.Scrollbar(output_box,orient="vertical",command=self.output.yview)
+        self.output.configure(yscrollcommand=output_scroll.set)
+        self.output.pack(side="left",fill="both",expand=True);output_scroll.pack(side="right",fill="y")
+        self.terminal_frame.pack(fill="x",side="bottom")
         pane=tk.PanedWindow(self.code_tab,orient="horizontal",bg=BG,sashwidth=5);pane.pack(fill="both",expand=True)
         left=tk.Frame(pane,bg=PANEL,width=165);right=tk.Frame(pane,bg="#10141c")
         pane.add(left,minsize=145);pane.add(right)
         tk.Label(left,text="COMANDOS",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10)
-        snippets={"Mostrar":"Mostrar \"Texto\"","Variable":"Crear variable Nombre = 10","Condición":"Si Nombre > 0 entonces\n    Mostrar \"Correcto\"\nFin_si","Bucle":"Repetir 5 veces\n    Mostrar \"Hola\"\nFin_repetir","Lista":"Crear lista Elementos = [\"A\", \"B\"]"}
+        snippets={"Mostrar":"Mostrar \\"Texto\\"","Variable":"Crear variable Nombre = 10","Condición":"Si Nombre > 0 entonces\\n    Mostrar \\"Correcto\\"\\nFin_si","Bucle":"Repetir 5 veces\\n    Mostrar \\"Hola\\"\\nFin_repetir","Lista":"Crear lista Elementos = [\\\"A\\\", \\\"B\\\"]"}
         for title,code in snippets.items():tk.Button(left,text=title,command=lambda c=code:self.insert_code(c),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5,pady=2)
         self.code=tk.Text(right,bg="#10141c",fg="#d8e4f2",insertbackground="white",font=("Consolas",12),wrap="none",undo=True)
         self.code.pack(fill="both",expand=True);self.code.insert("1.0",START_CODE)
         self.scripts={"Principal":START_CODE};self.current_script="Principal"
-        self.terminal_frame=tk.Frame(self.code_tab,bg=PANEL);self.terminal_frame.pack(fill="x")
-        tk.Label(self.terminal_frame,text="TERMINAL / DIAGNÓSTICOS",bg=PANEL,fg=ACCENT).pack(anchor="w",padx=5)
-        self.output=tk.Text(self.terminal_frame,height=4,bg="#0c1016",fg=GREEN,font=("Consolas",10));self.output.pack(fill="x",padx=5)
-        tk.Button(self.terminal_frame,text="Ejecutar script",command=self.run_code,bg=PANEL2,fg=TEXT,relief="flat").pack(anchor="e",padx=6)
         self.refresh_script_selector()
 
     def open_large_script_editor(self):
@@ -1127,6 +1135,8 @@ class Studio(tk.Tk):
     def run_code(self):
         self._sync_current_script()
         code=self.scripts.get(self.current_script,"")
+        self.output.configure(state="normal");self.output.delete("1.0","end")
+        self.output.insert("end",f"> Ejecutando: {self.current_script}\\n")
         try:
             runtime=Runtime(scene_objects=self.scene_objects);result=runtime.run(code)
             scene_by_name={str(obj.get("name","")):obj for obj in self.scene_objects}
@@ -1135,14 +1145,20 @@ class Studio(tk.Tk):
                 if obj is None:
                     obj={"name":name,"x":state.get("x",0),"y":state.get("y",0),"size":48,"color":"#4777b6","physics":True,"collisions":True}
                     self.scene_objects.append(obj);scene_by_name[name]=obj
-                for key in ("x","y","sprite","visible","vx","vy"):
+                for key in ("x","y","sprite","visible","vx","vy","size","color","physics","collisions","gravity","friction"):
                     if key in state:obj[key]=state[key]
-            self.draw_scene();self.output.delete("1.0","end")
-            self.output.insert("1.0",result or "Script ejecutado correctamente (sin salida).")
-            self.set_status("Grafisript ejecutado · objetos sincronizados con la escena")
+            self.draw_scene()
+            if result.strip():self.output.insert("end",result+"\\n")
+            else:self.output.insert("end","Script ejecutado correctamente. (No utilizó Mostrar para imprimir texto.)\\n")
+            self.output.insert("end","\\n✓ Ejecución finalizada; cambios de objetos sincronizados con la escena.")
+            self.set_status("Grafisript ejecutado · resultado mostrado en terminal")
         except Exception as ex:
-            self.output.delete("1.0","end");self.output.insert("1.0",f"Error de Grafisript: {ex}")
+            self.output.insert("end",f"\\n✗ Error de Grafisript: {ex}")
             self.set_status("Grafisript · error de ejecución")
+        finally:
+            self.output.configure(state="disabled")
+            self.output.see("end")
+
     def build_nodes(self):
         head=tk.Frame(self.nodes_tab,bg=PANEL);head.pack(fill="x")
         tk.Label(head,text="GRAFI-NODOS · editor visual inicial",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(side="left",padx=10)
