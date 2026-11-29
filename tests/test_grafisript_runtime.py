@@ -53,4 +53,17 @@ class RuntimeTests(unittest.TestCase):
   self.assertEqual(rt.variables["Global"],1)
  def test_unknown_command(self):
   with self.assertRaises(GrafisriptError):Runtime().run('OrdenInventada')
-if __name__=='__main__':unittest.main()
+
+ def test_play_sound_calls_audio_backend(self):
+  played=[]
+  rt=Runtime(audio_player=lambda path:played.append(path))
+  rt.run('Reproducir sonido "coin.wav"')
+  self.assertEqual(played,["coin.wav"])
+ def test_stop_sound_calls_audio_backend_with_none(self):
+  played=[]
+  rt=Runtime(audio_player=lambda path:played.append(path))
+  rt.run('Detener sonido')
+  self.assertEqual(played,[None])
+ def test_audio_command_without_backend_reports_error(self):
+  with self.assertRaises(GrafisriptError):Runtime().run('Reproducir sonido "coin.wav"')
+\nif __name__=='__main__':unittest.main()
