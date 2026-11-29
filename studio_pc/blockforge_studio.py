@@ -545,6 +545,7 @@ class Studio(tk.Tk):
         self.animation_combo.pack(side="left",padx=3)
         self.animation_combo.bind("<<ComboboxSelected>>",self.change_animation)
         tk.Button(timeline,text="+ Animación",command=self.create_animation,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=3)
+        tk.Button(timeline,text="Renombrar",command=self.rename_animation,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=3)
         self.frame_list=tk.Listbox(timeline,height=3,bg=PANEL2,fg=TEXT,width=20);self.frame_list.pack(side="left",padx=5)
         self.frame_list.bind("<<ListboxSelect>>",self.select_frame)
         tk.Button(timeline,text="+ Fotograma",command=self.add_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=5)
@@ -1040,6 +1041,10 @@ class Studio(tk.Tk):
         data={"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"scripts":self.scripts,"current_script":self.current_script,"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"version":"prototipo-0.3"}
         (self.project/"Proyecto.blockforge.json").write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
         (self.project/"main.grafi").write_text(data["grafisript"],encoding="utf-8")
+        scripts_folder=self.project/"Scripts";scripts_folder.mkdir(parents=True,exist_ok=True)
+        for script_name,script_content in self.scripts.items():
+            if script_name and not any(c in script_name for c in '/\\:*?"<>|'):
+                (scripts_folder/(script_name+".grafi")).write_text(script_content,encoding="utf-8")
         self.registrar_proyecto_reciente(self.project)
         self.set_status("Proyecto guardado · "+str(self.project))
 if __name__=="__main__":
