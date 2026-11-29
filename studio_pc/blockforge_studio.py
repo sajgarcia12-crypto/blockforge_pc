@@ -145,7 +145,7 @@ class Studio(tk.Tk):
         for category,items in [("Fondos",["mundo.png","cielo.png"]),("Sprites",["jugador.png","enemigo.png","moneda.png"]),("Sonidos",["salto.wav","coin.wav","musica.ogg"]),("Scripts",["nivel1.grafi"]),("Escenas",["nivel1.tscn"])]:
             parent=self.resource_tree.insert("", "end",text="📁 "+category,open=True)
             for item in items:self.resource_tree.insert(parent,"end",text="  "+item)
-        tk.Button(left,text="+ Importar recurso",command=self.import_asset,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=7)
+        tk.Button(left,text="+ Importar recurso",command=self.import_asset,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=7,pady=7)
         self.scene_canvas=tk.Canvas(center,bg="#18202c",highlightthickness=0);self.scene_canvas.pack(fill="both",expand=True)
         self.scene_canvas.bind("<Configure>",lambda e:self.draw_scene());self.scene_canvas.bind("<Button-1>",self.scene_select);self.scene_canvas.bind("<B1-Motion>",self.scene_move)
         scene_bar=tk.Frame(center,bg=PANEL);scene_bar.pack(fill="x",side="bottom")
