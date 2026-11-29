@@ -88,7 +88,16 @@ class Runtime:
             if not line or line.startswith("#") or line.startswith("//"):i+=1;continue
             if line.startswith("Funcion ") and line.endswith(")"):
                 stop=self._find(lines,i+1,end,("Fin_funcion",));i=stop+1;continue
-            if line.startswith("Reproducir sonido "):\n                if not self.audio_player:raise GrafisriptError(f"Línea {ln}: reproductor de audio no disponible.")\n                path=self._eval(line[len("Reproducir sonido "):],depth)\n                try:self.audio_player(str(path))\n                except Exception as exc:raise GrafisriptError(f"Línea {ln}: no se pudo reproducir: {exc}")\n                i+=1;continue\n            if line=="Detener sonido":\n                if self.audio_player:self.audio_player(None)\n                i+=1;continue\n            if line.startswith("Mostrar ") and not line.startswith("Mostrar posición de "):
+            if line.startswith("Reproducir sonido "):
+                if not self.audio_player:raise GrafisriptError(f"Línea {ln}: reproductor de audio no disponible.")
+                path=self._eval(line[len("Reproducir sonido "):],depth)
+                try:self.audio_player(str(path))
+                except Exception as exc:raise GrafisriptError(f"Línea {ln}: no se pudo reproducir: {exc}")
+                i+=1;continue
+            if line=="Detener sonido":
+                if self.audio_player:self.audio_player(None)
+                i+=1;continue
+            if line.startswith("Mostrar ") and not line.startswith("Mostrar posición de "):
                 self.output.append(self._eval(line[8:],depth));i+=1;continue
             if line.startswith("Crear constante ") and "=" in line:
                 name,expr=line[15:].split("=",1);name=name.strip()
