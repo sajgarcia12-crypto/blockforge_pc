@@ -800,10 +800,21 @@ class Studio(tk.Tk):
         p=filedialog.askopenfilename(title="Seleccionar sonido",filetypes=[("Audio","*.wav *.mp3 *.ogg *.flac")])
         if p:self.add_asset(p,"audio")
     def open_assets_folder(self):
-        if not self.project:self.new_project()
-        folder=self.project/"Recursos";folder.mkdir(exist_ok=True)
-        try:os.startfile(folder)
-        except Exception:subprocess.Popen(["xdg-open",str(folder)])
+        if not self.project:
+            self.new_project()
+            if not self.project:
+                return
+        folder=self.project/"Recursos"
+        folder.mkdir(parents=True,exist_ok=True)
+        try:
+            if os.name=="nt":
+                os.startfile(str(folder))
+            elif sys.platform=="darwin":
+                subprocess.Popen(["open",str(folder)])
+            else:
+                subprocess.Popen(["xdg-open",str(folder)])
+        except (OSError, AttributeError) as exc:
+            messagebox.showerror("Carpeta de recursos",f"No se pudo abrir la carpeta:\n{exc}")
     def new_project(self):
         folder=filedialog.askdirectory(title="Selecciona la carpeta para tu proyecto")
         if not folder:return
