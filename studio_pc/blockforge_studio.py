@@ -31,7 +31,7 @@ class Studio(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(APP_TITLE); self.geometry("1420x900"); self.minsize(1050,700); self.configure(bg=BG)
-        self.project=None; self.assets=[]; self.scene_objects=[]; self.selected_object=None; self.sprite_size=32; self.frames=[self.blank_frame()]; self.frame_index=0
+        self.project=None; self.assets=[]; self.scenes=[{"name":"Escena 1","objects":[]}]; self.current_scene=0; self.scene_objects=self.scenes[0]["objects"]; self.selected_object=None; self.sprite_size=32; self.frames=[self.blank_frame()]; self.frame_index=0
         self.pixel_color="#ffffff"; self.paint_mode="pintar"; self.cells={}; self.image_cache=[]; self.node_items=[]; self.drag_node=None; self.node_pick=None; self.node_links=[]; self.playing=False; self.liquid_type=tk.StringVar(value="Agua"); self.liquid_color="#39a9ff"
         self.build_ui(); self.set_status("Listo · Proyecto nuevo · Guardado local")
     def blank_frame(self):
@@ -75,6 +75,14 @@ class Studio(tk.Tk):
         tk.Button(left,text="+ Importar recurso",command=self.import_asset,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=7)
         self.scene_canvas=tk.Canvas(center,bg="#18202c",highlightthickness=0);self.scene_canvas.pack(fill="both",expand=True)
         self.scene_canvas.bind("<Configure>",lambda e:self.draw_scene());self.scene_canvas.bind("<Button-1>",self.scene_select);self.scene_canvas.bind("<B1-Motion>",self.scene_move)
+        scene_bar=tk.Frame(center,bg=PANEL);scene_bar.pack(fill="x",side="bottom")
+        tk.Label(scene_bar,text="ESCENAS",bg=PANEL,fg=ACCENT,font=("Segoe UI",9,"bold")).pack(side="left",padx=7)
+        self.scene_choice=tk.StringVar(value="Escena 1")
+        self.scene_combo=ttk.Combobox(scene_bar,textvariable=self.scene_choice,state="readonly",width=22)
+        self.scene_combo.pack(side="left",padx=4,pady=4);self.scene_combo.bind("<<ComboboxSelected>>",self.change_scene)
+        for label,cmd in [("+ Nueva",self.create_scene),("Duplicar",self.duplicate_scene),("Renombrar",self.rename_scene),("Eliminar",self.delete_scene)]:
+            tk.Button(scene_bar,text=label,command=cmd,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=3,pady=3)
+        self.refresh_scene_selector()
         tk.Label(center,text="Escena · clic en objeto para seleccionarlo · arrastra para mover",bg=PANEL,fg=MUTED).pack(anchor="w",pad=4)
         tk.Button(center,text="+ Crear objeto",command=self.add_scene_object,bg=PANEL2,fg=TEXT,relief="flat").pack(anchor="w",pad=4)
         tk.Label(right,text="INSPECTOR",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10,pady=7)
@@ -200,6 +208,69 @@ class Studio(tk.Tk):
             draw();report_status();win.after(16,tick)
         tick()
         self.set_status("Modo prueba activo · gravedad, suelo, colisiones AABB y diagnóstico en vivo")
+    def refresh_scene_selector(self):
+        if not hasattr(self,"scene_combo"):return
+        names=[s.get("name",f"Escena {i+1}") for i,s in enumerate(self.scenes)]
+        self.scene_combo["values"]=names
+        self.scene_choice.set(names[self.current_scene] if names and self.current_scene<len(names) else "")
+
+    def _store_current_scene(self):
+        if self.scenes and 0<=self.current_scene<len(self.scenes):
+            self.scenes[self.current_scene]["objects"]=self.scene_objects
+
+    def change_scene(self,event=None):
+        target=self.scene_combo.current()
+        if target<0 or target>=len(self.scenes) or target==self.current_scene:return
+        self._store_current_scene()
+        self.current_scene=target
+        self.scene_objects=self.scenes[target].setdefault("objects",[])
+        self.selected_object=None
+        self.draw_scene()
+        self.set_status("Escena abierta: "+self.scenes[target].get("name","Escena"))
+
+    def create_scene(self):
+        name=simpledialog.askstring("Nueva escena","Nombre de la escena:")
+        if not name:return
+        name=name.strip()
+        if not name:messagebox.showwarning("Escenas","El nombre no puede estar vacío.");return
+        if any(s.get("name","").casefold()==name.casefold() for s in self.scenes):
+            messagebox.showwarning("Escenas","Ya existe una escena con ese nombre.");return
+        self._store_current_scene()
+        self.scenes.append({"name":name,"objects":[]})
+        self.current_scene=len(self.scenes)-1;self.scene_objects=self.scenes[self.current_scene]["objects"];self.selected_object=None
+        self.refresh_scene_selector();self.draw_scene();self.set_status("Nueva escena creada: "+name)
+
+    def duplicate_scene(self):
+        self._store_current_scene()
+        source=self.scenes[self.current_scene]
+        base=source.get("name","Escena")+" copia";name=base;n=2
+        existing={s.get("name","").casefold() for s in self.scenes}
+        while name.casefold() in existing:name=f"{base} {n}";n+=1
+        import copy
+        duplicate={"name":name,"objects":copy.deepcopy(source.get("objects",[]))}
+        self.scenes.append(duplicate);self.current_scene=len(self.scenes)-1;self.scene_objects=duplicate["objects"];self.selected_object=None
+        self.refresh_scene_selector();self.draw_scene();self.set_status("Escena duplicada: "+name)
+
+    def rename_scene(self):
+        current=self.scenes[self.current_scene]
+        name=simpledialog.askstring("Renombrar escena","Nuevo nombre:",initialvalue=current.get("name","Escena"))
+        if not name:return
+        name=name.strip()
+        if not name:messagebox.showwarning("Escenas","El nombre no puede estar vacío.");return
+        if any(i!=self.current_scene and s.get("name","").casefold()==name.casefold() for i,s in enumerate(self.scenes)):
+            messagebox.showwarning("Escenas","Ya existe una escena con ese nombre.");return
+        current["name"]=name;self.refresh_scene_selector();self.set_status("Escena renombrada: "+name)
+
+    def delete_scene(self):
+        if len(self.scenes)<=1:
+            messagebox.showinfo("Escenas","El proyecto debe conservar al menos una escena.");return
+        name=self.scenes[self.current_scene].get("name","Escena")
+        if not messagebox.askyesno("Eliminar escena",f"¿Eliminar «{name}» y sus objetos?"):return
+        del self.scenes[self.current_scene]
+        self.current_scene=max(0,min(self.current_scene,len(self.scenes)-1))
+        self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.selected_object=None
+        self.refresh_scene_selector();self.draw_scene();self.set_status("Escena eliminada: "+name)
+
     def add_liquid(self):
         self.set_status("Capa líquida creada como marcador · simulación no implementada");self.draw_scene()
     def get_selected_object(self):
@@ -519,7 +590,7 @@ class Studio(tk.Tk):
         if p.exists():
             try:
                 data=json.loads(p.read_text(encoding="utf-8"));self.code.delete("1.0","end");self.code.insert("1.0",data.get("grafisript",START_CODE))
-                self.scene_objects=data.get("scene_objects",[]);self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_var.set(self.current_animation);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(data.get("fps","8")));self.refresh_frames();self.draw_sprite();self.draw_scene()
+                self.scenes=data.get("scenes",[{"name":"Escena 1","objects":data.get("scene_objects",[])}]);self.scenes=self.scenes or [{"name":"Escena 1","objects":[]}];self.current_scene=max(0,min(int(data.get("current_scene",0)),len(self.scenes)-1));self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.refresh_scene_selector();self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_var.set(self.current_animation);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(data.get("fps","8")));self.refresh_frames();self.draw_sprite();self.draw_scene()
                 for a in data.get("assets",[]):self.add_asset(a["path"],a["type"])
                 self.filter_resource_tree()
             except Exception as e:messagebox.showwarning("Proyecto",f"No se pudo leer el archivo de proyecto: {e}")
@@ -530,7 +601,8 @@ class Studio(tk.Tk):
             self.project=Path(folder)
         (self.project/"Recursos").mkdir(exist_ok=True)
         self.sprite_animations[self.current_animation]=self.frames
-        data={"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"assets":self.assets,"scene_objects":self.scene_objects,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"version":"prototipo-0.3"}
+        self._store_current_scene()
+        data={"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"version":"prototipo-0.3"}
         (self.project/"Proyecto.blockforge.json").write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
         (self.project/"main.grafi").write_text(data["grafisript"],encoding="utf-8")
         self.set_status("Proyecto guardado · "+str(self.project))
