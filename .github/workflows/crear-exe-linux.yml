@@ -2,14 +2,6 @@ name: Construir BlockForge Studio para Linux
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/editor-ui-reference
-    paths:
-      - "studio_pc/**"
-      - "requirements.txt"
-      - "tools/**"
-      - ".github/workflows/crear-exe-linux.yml"
 
 permissions:
   contents: read
