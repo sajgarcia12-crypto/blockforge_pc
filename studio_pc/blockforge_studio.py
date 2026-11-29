@@ -234,6 +234,10 @@ class Studio(tk.Tk):
     def draw_sprite(self):
         c=self.sprite_canvas;c.delete("all");w=max(c.winfo_width(),300);h=max(c.winfo_height(),300);size=min(w,h)-36;cell=size/32;x0=(w-size)/2;y0=(h-size)/2
         self.cells={"cell":cell,"x":x0,"y":y0}
+        if self.onion_var.get() and self.frame_index>0:
+            for oy,row in enumerate(self.frames[self.frame_index-1]):
+                for ox,col in enumerate(row):
+                    if col!="#00000000":c.create_rectangle(x0+ox*cell,y0+oy*cell,x0+(ox+1)*cell,y0+(oy+1)*cell,fill=col,outline="",stipple="gray50")
         for y,row in enumerate(self.frames[self.frame_index]):
             for x,col in enumerate(row):
                 x1=x0+x*cell;y1=y0+y*cell
@@ -243,7 +247,26 @@ class Studio(tk.Tk):
     def paint(self,e):
         if not self.cells:return
         cell=self.cells["cell"];x=int((e.x-self.cells["x"])/cell);y=int((e.y-self.cells["y"])/cell)
-        if 0<=x<32 and 0<=y<32:self.frames[self.frame_index][y][x]="#00000000" if self.paint_mode=="borrar" else self.pixel_color;self.draw_sprite()
+        if not (0<=x<32 and 0<=y<32):return
+        frame=self.frames[self.frame_index]
+        if self.paint_mode=="cuentagotas":self.pixel_color=frame[y][x];self.paint_mode="pintar";return
+        if self.paint_mode=="rellenar":self.bucket_fill(x,y,frame[y][x],self.pixel_color);self.draw_sprite();return
+        self.put_brush(x,y);self.draw_sprite()
+    def put_brush(self,x,y):
+        col="#00000000" if self.paint_mode=="borrar" else self.pixel_color;radius=max(0,self.brush_size_var.get()-1)
+        for yy in range(max(0,y-radius),min(32,y+radius+1)):
+            for xx in range(max(0,x-radius),min(32,x+radius+1)):self.frames[self.frame_index][yy][xx]=col
+    def bucket_fill(self,x,y,old,new):
+        if old==new:return
+        stack=[(x,y)];seen=set()
+        while stack:
+            px,py=stack.pop()
+            if (px,py) in seen or not (0<=px<32 and 0<=py<32):continue
+            seen.add((px,py))
+            if self.frames[self.frame_index][py][px]!=old:continue
+            self.frames[self.frame_index][py][px]=new
+            stack.extend([(px+1,py),(px-1,py),(px,py+1),(px,py-1)])
+    def paint_release(self,e=None):self.shape_start=None
     def clear_frame(self):self.frames[self.frame_index]=self.blank_frame();self.draw_sprite()
     def refresh_frames(self):
         self.frame_list.delete(0,"end")
