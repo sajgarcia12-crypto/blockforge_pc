@@ -1,0 +1,25 @@
+name: Validar particulas y Studio PC
+
+on:
+  push:
+    branches:
+      - feature/editor-ui-reference
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Comprobar sintaxis
+        run: python -m compileall -q studio_pc tests
+      - name: Ejecutar pruebas Python
+        run: python -m unittest discover -s tests -p "test_*.py"
