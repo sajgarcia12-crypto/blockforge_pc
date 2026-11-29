@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """BlockForge Studio PC — editor de prototipo en español. Requiere Python 3.11 y Pillow."""
-import json, os, sys, subprocess, threading, time, tkinter as tk
+import json, os, sys, subprocess, threading, time, math, tkinter as tk
 from tkinter import ttk, filedialog, messagebox, colorchooser, simpledialog
 from pathlib import Path
 try:
@@ -108,23 +108,27 @@ class Studio(tk.Tk):
         col=group("Colisiones");self.collisions_enabled=tk.BooleanVar(value=True);tk.Checkbutton(col,text="Colisiones habilitadas",variable=self.collisions_enabled,bg=PANEL,fg=TEXT,selectcolor=PANEL2).pack(anchor="w",pad=3)
         cam=group("Cámara 2D")
         self.camera_follow=tk.BooleanVar(value=True);self.camera_smooth=tk.StringVar(value="8");self.camera_zoom=tk.StringVar(value="1.0");self.camera_bounds=tk.BooleanVar(value=True)
+        self.camera_world_width=tk.StringVar(value="2000");self.camera_world_height=tk.StringVar(value="600")
         tk.Checkbutton(cam,text="Seguir jugador",variable=self.camera_follow,bg=PANEL,fg=TEXT,selectcolor=PANEL2).pack(anchor="w",pad=2)
         tk.Checkbutton(cam,text="Limitar a los bordes del mundo",variable=self.camera_bounds,bg=PANEL,fg=TEXT,selectcolor=PANEL2).pack(anchor="w",pad=2)
-        for label,var in [("Suavizado (1-20)",self.camera_smooth),("Zoom (0.5-2.5)",self.camera_zoom)]:
+        for label,var in [("Suavizado (1-20)",self.camera_smooth),("Zoom (0.5-2.5)",self.camera_zoom),("Ancho del mundo",self.camera_world_width),("Alto del mundo",self.camera_world_height)]:
             row=tk.Frame(cam,bg=PANEL);row.pack(fill="x",pad=3);tk.Label(row,text=label,bg=PANEL,fg=MUTED).pack(side="left");tk.Entry(row,textvariable=var,width=7,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right")
         tk.Button(cam,text="Aplicar cámara a escena",command=self.apply_camera_settings,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=4)
         self.draw_scene()
     def _camera_settings(self):
         if not self.scenes:return {}
-        return self.scenes[self.current_scene].setdefault("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True})
+        return self.scenes[self.current_scene].setdefault("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True,"world_width":2000.0,"world_height":600.0})
 
     def apply_camera_settings(self):
         try:
             smooth=max(1.0,min(20.0,float(self.camera_smooth.get())))
             zoom=max(0.5,min(2.5,float(self.camera_zoom.get())))
+            world_width=float(self.camera_world_width.get());world_height=float(self.camera_world_height.get())
+            if not math.isfinite(world_width) or not math.isfinite(world_height) or world_width<=0 or world_height<=0:raise ValueError
+            world_width=min(100000.0,world_width);world_height=min(100000.0,world_height)
         except ValueError:
-            messagebox.showerror("Cámara 2D","Suavizado y zoom deben ser números.");return
-        self.scenes[self.current_scene]["camera"]={"follow":bool(self.camera_follow.get()),"smooth":smooth,"zoom":zoom,"bounds":bool(self.camera_bounds.get())}
+            messagebox.showerror("Cámara 2D","Usa números válidos; el tamaño del mundo debe ser mayor que cero.");return
+        self.scenes[self.current_scene]["camera"]={"follow":bool(self.camera_follow.get()),"smooth":smooth,"zoom":zoom,"bounds":bool(self.camera_bounds.get()),"world_width":world_width,"world_height":world_height}
         self.set_status("Cámara 2D guardada para esta escena")
 
     def apply_inspector_position(self):
@@ -164,6 +168,7 @@ class Studio(tk.Tk):
         originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];player_index=self.selected_object if self.selected_object is not None else 0
         player_index=max(0,min(player_index,len(objects)-1));speed=260;velocities={i:[0.0,0.0] for i in range(len(objects))};grounded=set();world_ground=600.0;last=time.time();fps_epoch=last;keys=set();jump_pressed=[False];collision_pairs=set();issues=[];frame_count=0;fps_value=0
         camera_cfg=dict(self._camera_settings());camera_x=objects[player_index].get("x",0);camera_y=objects[player_index].get("y",0);camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
+        world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
         transition_overlay=False;runtime_scene_index=[self.current_scene]
         def rect(o):return (o.get("x",0),o.get("y",0),o.get("x",0)+o.get("size",48),o.get("y",0)+o.get("size",48))
         def overlaps(a,b):return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
@@ -201,11 +206,12 @@ class Studio(tk.Tk):
                 if next_objects:
                     transition_overlay=True;draw()
                     def switch_scene():
-                        nonlocal objects,originals,player_index,velocities,camera_cfg,camera_zoom,camera_x,camera_y,transition_overlay
+                        nonlocal objects,originals,player_index,velocities,camera_cfg,camera_zoom,camera_x,camera_y,world_width,world_height,world_ground,transition_overlay
                         if not win.winfo_exists():return
                         objects=next_objects;originals=[dict(o) for o in next_objects];player_index=0;velocities={i:[0.0,0.0] for i in range(len(objects))};grounded.clear()
-                        camera_cfg=dict(self.scenes[target].get("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True}))
+                        camera_cfg=dict(self.scenes[target].get("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True,"world_width":2000.0,"world_height":600.0}))
                         camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
+                        world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
                         camera_x=objects[0].get("x",0);camera_y=objects[0].get("y",0)
                         runtime_scene_index[0]=target
                         draw()
@@ -255,10 +261,10 @@ class Studio(tk.Tk):
                 smoothing=max(1.0,min(20.0,float(camera_cfg.get("smooth",8.0))))
                 blend=min(1.0,smoothing*dt)
                 camera_x+=(target_x-camera_x)*blend;camera_y+=(target_y-camera_y)*blend
-            if camera_cfg.get("bounds",True) and objects:
-                min_x=min(o.get("x",0) for o in objects)-160;max_x=max(o.get("x",0)+o.get("size",48) for o in objects)+160
-                min_y=min(o.get("y",0) for o in objects)-120;max_y=max(o.get("y",0)+o.get("size",48) for o in objects)+120
-                camera_x=max(min_x,min(camera_x,max_x));camera_y=max(min_y,min(camera_y,max_y))
+            if camera_cfg.get("bounds",True):
+                half_w=max(1.0,canvas.winfo_width())/(2.0*camera_zoom);half_h=max(1.0,canvas.winfo_height())/(2.0*camera_zoom)
+                camera_x=world_width/2.0 if world_width<=2*half_w else max(half_w,min(camera_x,world_width-half_w))
+                camera_y=world_height/2.0 if world_height<=2*half_h else max(half_h,min(camera_y,world_height-half_h))
             frame_count+=1
             if now-int(now)==0:fps_value=frame_count;frame_count=0
             draw();report_status();win.after(16,tick)
