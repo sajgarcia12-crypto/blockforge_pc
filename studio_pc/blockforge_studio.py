@@ -388,8 +388,9 @@ class Studio(tk.Tk):
                     if automatic in self.sprite_animations:animation_name=automatic
                 animation_frames=self.sprite_animations.get(animation_name,[])
                 if animation_frames and Image is not None and ImageTk is not None:
-                    frame_rate=self.animation_fps.get(animation_name,8)
-                    frame_index=int(time.time()*max(1,int(frame_rate)))%len(animation_frames)
+                    try:frame_rate=max(1,min(60,int(float(self.animation_fps.get(animation_name,8)))))
+                    except (ValueError,TypeError):frame_rate=8
+                    frame_index=int(time.time()*frame_rate)%len(animation_frames)
                     matrix=animation_frames[frame_index]
                     try:
                         pixels=Image.new("RGBA",(32,32),(0,0,0,0))
@@ -903,6 +904,7 @@ class Studio(tk.Tk):
         if hasattr(self,"loop_var"):self.animation_loop=bool(self.loop_var.get())
 
     def change_animation(self,e=None):
+        if self.playing:self.playing=False
         self.store_animation_fps()
         name=self.animation_var.get();self.sprite_animations.setdefault(name,[self.blank_frame()]);self.animation_fps.setdefault(name,8);self.current_animation=name;self.frames=self.sprite_animations[name];self.frame_index=0
         self.fps.set(str(self.animation_fps[name]));self.refresh_frames();self.draw_sprite()
@@ -1508,7 +1510,7 @@ class Studio(tk.Tk):
                 if self.current_script not in self.scripts:self.current_script=next(iter(self.scripts))
                 self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[self.current_script])
                 if hasattr(self,"script_combo"):self.refresh_script_selector()
-                self.scenes=data.get("scenes",[{"name":"Escena 1","objects":data.get("scene_objects",[])}]);self.scenes=self.scenes or [{"name":"Escena 1","objects":[]}];self.current_scene=max(0,min(int(data.get("current_scene",0)),len(self.scenes)-1));self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.refresh_scene_selector();self.load_camera_settings();self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_fps={name:8 for name in self.sprite_animations};self.animation_fps.update(data.get("animation_fps",{}));self.animation_loop=bool(data.get("animation_loop",True));self.loop_var.set(self.animation_loop);self.animation_var.set(self.current_animation);self.animation_combo["values"]=list(self.sprite_animations);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(self.animation_fps.get(self.current_animation,data.get("fps","8"))));self.refresh_frames();self.draw_sprite();self.draw_scene()
+                self.scenes=data.get("scenes",[{"name":"Escena 1","objects":data.get("scene_objects",[])}]);self.scenes=self.scenes or [{"name":"Escena 1","objects":[]}];self.current_scene=max(0,min(int(data.get("current_scene",0)),len(self.scenes)-1));self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.refresh_scene_selector();self.load_camera_settings();self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_fps={name:8 for name in self.sprite_animations};saved_fps=data.get("animation_fps",{});self.animation_fps.update(saved_fps if isinstance(saved_fps,dict) else {});self.animation_loop=bool(data.get("animation_loop",True));self.loop_var.set(self.animation_loop);self.animation_var.set(self.current_animation);self.animation_combo["values"]=list(self.sprite_animations);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(self.animation_fps.get(self.current_animation,data.get("fps","8"))));self.refresh_frames();self.draw_sprite();self.draw_scene()
                 for a in data.get("assets",[]):self.add_asset(a["path"],a["type"])
                 self.filter_resource_tree()
             except Exception as e:messagebox.showwarning("Proyecto",f"No se pudo leer el archivo de proyecto: {e}")
