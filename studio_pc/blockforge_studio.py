@@ -482,6 +482,8 @@ class Studio(tk.Tk):
         tk.Button(timeline,text="Duplicar",command=self.duplicate_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=5)
         tk.Button(timeline,text="Eliminar",command=self.delete_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=5);tk.Button(timeline,text="↑",command=self.move_frame_up,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=2);tk.Button(timeline,text="↓",command=self.move_frame_down,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=2)
         tk.Label(timeline,text="FPS",bg=PANEL,fg=TEXT).pack(side="left",padx=(14,2));self.fps=tk.StringVar(value="8");tk.Entry(timeline,textvariable=self.fps,width=4).pack(side="left")
+        self.onion_var=tk.BooleanVar(value=False)
+        tk.Checkbutton(timeline,text="Piel de cebolla",variable=self.onion_var,command=self.draw_sprite,bg=PANEL,fg=TEXT,selectcolor=PANEL2,activebackground=PANEL).pack(side="left",padx=8)
         self.refresh_frames();self.draw_sprite()
     def change_animation(self,e=None):
         name=self.animation_var.get();self.sprite_animations.setdefault(name,[self.blank_frame()]);self.current_animation=name;self.frames=self.sprite_animations[name];self.frame_index=0;self.refresh_frames();self.draw_sprite()
