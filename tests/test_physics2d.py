@@ -85,6 +85,32 @@ class Physics2DTests(unittest.TestCase):
         self.assertAlmostEqual(hitbox_rect(obj)[3], 100, places=3)
         self.assertIn(0, grounded)
 
+    def test_high_speed_body_does_not_pass_through_thin_platform(self):
+        objects = [
+            {"x": 20, "y": 0, "size": 16},
+            {"x": 0, "y": 90, "size": 200, "physics": False},
+        ]
+        velocities = {0: [0.0, 1800.0]}
+        grounded = set()
+        for _ in range(12):
+            contacts = step_physics(objects, velocities, grounded, 1 / 60, ground_y=500)
+        self.assertAlmostEqual(objects[0]["y"] + 16, 90, places=2)
+        self.assertIn(0, grounded)
+        self.assertIn((0, 1), contacts)
+
+    def test_custom_hitbox_ceiling_collision(self):
+        player = {"x": 20, "y": 60, "size": 64, "hitbox_enabled": True,
+                  "hitbox_offset_x": 10, "hitbox_offset_y": 6,
+                  "hitbox_width": 20, "hitbox_height": 28}
+        ceiling = {"x": 0, "y": 0, "size": 120, "physics": False}
+        objects = [player, ceiling]
+        velocities = {0: [0.0, -500.0]}
+        for _ in range(12):
+            contacts = step_physics(objects, velocities, set(), 1 / 60, ground_y=500)
+        self.assertGreaterEqual(hitbox_rect(player)[1], hitbox_rect(ceiling)[3] - 0.001)
+        self.assertEqual(velocities[0][1], 0.0)
+        self.assertIn((0, 1), contacts)
+
     def test_invalid_values_are_safely_normalized(self):
         objects = [{"x": float("nan"), "y": 0, "size": -2}]
         step_physics(objects, {0: [float("inf"), 0]}, set(), 0.02)
