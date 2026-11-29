@@ -62,11 +62,12 @@ Posicion Piso = -100, 20
 Tamaño Piso = 200, 10
 Gravedad = 100
 Fisica Jugador = Verdadero
-Actualizar fisica = 0.2
-Mover Jugador = Derecha
-Saltar Jugador
+Actualizar fisica = 0.5
 )");
  const auto*pj=controles.mundo_2d().buscar("Jugador");
+ assert(pj->suelo);
+ controles.ejecutar("Mover Jugador = Derecha\\nSaltar Jugador");
+ pj=controles.mundo_2d().buscar("Jugador");
  assert(pj->suelo==false);
  assert(pj->velocidad.x==250);
  assert(pj->velocidad.y<0);
