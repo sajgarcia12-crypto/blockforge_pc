@@ -49,7 +49,7 @@ class Runtime:
         except _Return:raise GrafisriptError("Retornar solo se permite dentro de una función.")
         return "\n".join(map(str,self.output))
     def _eval(self,text,depth):
-        call=re.fullmatch(r"([A-Za-z_][\\w]*)\\((.*)\\)",text.strip())
+        call=re.fullmatch(r"([A-Za-z_]\\w*)\\((.*)\\)",text.strip())
         if call and call.group(1) in self.functions:
             args=[self._eval(x,depth) for x in self._split_args(call.group(2))]
             return self._call(call.group(1),args,depth)
