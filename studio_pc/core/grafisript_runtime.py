@@ -90,15 +90,15 @@ class Runtime:
             if line.startswith("Cambiar ") and "=" in line:
                 name,expr=line[8:].split("=",1);name=name.strip()
                 if name in self.constants:raise GrafisriptError(f"Línea {ln}: no se puede cambiar la constante {name}.")
-                self.variables[name]=eval_expr(expr,self.variables);i+=1;continue
+                self.variables[name]=self._eval(expr,depth);i+=1;continue
             if line.startswith("Sumar ") and " a " in line:
                 n,name=line[6:].split(" a ",1);name=name.strip()
                 if name in self.constants:raise GrafisriptError(f"Línea {ln}: constante inmutable.")
-                self.variables[name]=self.variables.get(name,0)+eval_expr(n,self.variables);i+=1;continue
+                self.variables[name]=self.variables.get(name,0)+self._eval(n,depth);i+=1;continue
             if line.startswith("Restar ") and " a " in line:
                 n,name=line[6:].split(" a ",1);name=name.strip()
                 if name in self.constants:raise GrafisriptError(f"Línea {ln}: constante inmutable.")
-                self.variables[name]=self.variables.get(name,0)-eval_expr(n,self.variables);i+=1;continue
+                self.variables[name]=self.variables.get(name,0)-self._eval(n,depth);i+=1;continue
             if line.startswith("Preguntar ") and " y guardar en " in line:
                 prompt,name=line[10:].split(" y guardar en ",1);self.variables[name.strip()]=self.input_provider(str(self._eval(prompt,depth)));i+=1;continue
             if line.startswith("Crear objeto ") or line.startswith("Crear jugador "):
@@ -120,17 +120,17 @@ class Runtime:
             if line.startswith("Cambiar escena a "):self.scene=str(self._eval(line.split("Cambiar escena a ",1)[1],depth));i+=1;continue
             if line.startswith("Si ") and line.endswith(" entonces"):
                 stop=self._find(lines,i+1,end,("Fin_si",));elsepos=self._find_else(lines,i+1,stop)
-                if eval_expr(line[3:-8],self.variables):self._block(lines,i+1,elsepos,depth+1)
+                if self._eval(line[3:-8],depth):self._block(lines,i+1,elsepos,depth+1)
                 elif elsepos<stop:self._block(lines,elsepos+1,stop,depth+1)
                 i=stop+1;continue
             if line.startswith("Repetir ") and line.endswith(" veces"):
-                stop=self._find(lines,i+1,end,("Fin_repetir",));count=int(eval_expr(line[8:-6],self.variables))
+                stop=self._find(lines,i+1,end,("Fin_repetir",));count=int(self._eval(line[8:-6],depth))
                 if count>10000:raise GrafisriptError(f"Línea {ln}: máximo 10000 repeticiones.")
                 for _ in range(max(0,count)):self._block(lines,i+1,stop,depth+1)
                 i=stop+1;continue
             if line.startswith("Mientras ") and line.endswith(" hacer"):
                 stop=self._find(lines,i+1,end,("Fin_mientras",));guard=0
-                while eval_expr(line[9:-6],self.variables):
+                while self._eval(line[9:-6],depth):
                     guard+=1
                     if guard>10000:raise GrafisriptError(f"Línea {ln}: límite de seguridad de bucle.")
                     self._block(lines,i+1,stop,depth+1)
