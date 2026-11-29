@@ -1,4 +1,5 @@
 name: Construir BlockForge Studio para Windows
+# La compilación incluye icono generado y carpeta de recursos internos.
 
 on:
   workflow_dispatch:
