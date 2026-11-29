@@ -79,11 +79,11 @@ class Runtime:
             if line.startswith("Crear constante ") and "=" in line:
                 name,expr=line[15:].split("=",1);name=name.strip()
                 if name in self.variables:raise GrafisriptError(f"Línea {ln}: nombre ya definido: {name}")
-                self.variables[name]=eval_expr(expr,self.variables);self.constants.add(name);i+=1;continue
+                self.variables[name]=self._eval(expr,depth);self.constants.add(name);i+=1;continue
             if line.startswith("Crear variable ") and "=" in line:
                 name,expr=line[14:].split("=",1);name=name.strip();self.variables[name]=self._eval(expr,depth);i+=1;continue
             if line.startswith(("Crear numero ","Crear texto ","Crear booleano ","Crear lista ","Crear diccionario ")) and "=" in line:
-                typ,rest=line.split(" ",2)[1:];name,expr=rest.split("=",1);name=name.strip();value=eval_expr(expr,self.variables)
+                typ,rest=line.split(" ",2)[1:];name,expr=rest.split("=",1);name=name.strip();value=self._eval(expr,depth)
                 expected={"numero":(int,float),"texto":(str,),"booleano":(bool,),"lista":(list,),"diccionario":(dict,)}[typ]
                 if not isinstance(value,expected) or (typ=="numero" and isinstance(value,bool)):raise GrafisriptError(f"Línea {ln}: valor incompatible para tipo {typ}.")
                 self.variables[name]=value;i+=1;continue
@@ -110,7 +110,7 @@ class Runtime:
                 if len(parts)!=2 or name.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Mover requiere objeto existente y X, Y.")
                 self.objects[name.strip()]["x"]=self._eval(parts[0],depth);self.objects[name.strip()]["y"]=self._eval(parts[1],depth);i+=1;continue
             if line.startswith("Cambiar sprite de ") and " a " in line:
-                name,sprite=line[18:].split(" a ",1)
+                name,sprite=line.split("Cambiar sprite de ",1)[1].split(" a ",1)
                 if name.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: objeto inexistente.")
                 self.objects[name.strip()]["sprite"]=self._eval(sprite,depth);i+=1;continue
             if line.startswith("Mostrar posición de "):
@@ -139,7 +139,7 @@ class Runtime:
             if call:
                 name=call.group(1);args=[self._eval(x,depth) for x in self._split_args(call.group(2))]
                 self._call(name,args,depth);i+=1;continue
-            if line.startswith("Retornar"):raise _Return(eval_expr(line[8:].strip(),self.variables) if line[8:].strip() else None)
+            if line.startswith("Retornar"):raise _Return(self._eval(line[8:].strip(),depth) if line[8:].strip() else None)
             raise GrafisriptError(f"Línea {ln}: comando no reconocido: {line}")
         return i
     @staticmethod
