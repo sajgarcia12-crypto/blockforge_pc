@@ -99,8 +99,7 @@ class Studio(tk.Tk):
         if not carpeta:
             return
         self.project = Path(carpeta)
-        (self.project / "Recursos").mkdir(parents=True, exist_ok=True)
-        (self.project / "Escenas").mkdir(exist_ok=True)
+        self.preparar_estructura_proyecto(self.project)
         self.registrar_proyecto_reciente(self.project)
         self.set_status("Proyecto creado · " + str(self.project))
         self._entrar_al_editor()
@@ -115,6 +114,33 @@ class Studio(tk.Tk):
         self._entrar_al_editor()
     def blank_frame(self):
         return [["#00000000" for _ in range(32)] for __ in range(32)]
+
+    def preparar_estructura_proyecto(self, raiz=None):
+        raiz=Path(raiz or self.project)
+        carpetas=("Recursos/Sprites","Recursos/Fondos","Recursos/Texturas","Recursos/Audio","Recursos/Fuentes","Recursos/Otros","Scripts","Escenas")
+        for relativa in carpetas:
+            (raiz/relativa).mkdir(parents=True,exist_ok=True)
+        return raiz
+
+    def copiar_recurso_al_proyecto(self, origen, tipo="recurso"):
+        if not self.project:return str(origen)
+        import shutil
+        origen=Path(origen)
+        mapa={"sprite":"Sprites","imagen/recurso":"Otros","fondo":"Fondos","audio":"Audio","textura":"Texturas","fuente":"Fuentes"}
+        carpeta=mapa.get(str(tipo).lower(),"Otros")
+        destino_dir=self.project/"Recursos"/carpeta
+        destino_dir.mkdir(parents=True,exist_ok=True)
+        destino=destino_dir/origen.name
+        if origen.resolve()==destino.resolve():return str(destino)
+        if destino.exists():
+            try:
+                if destino.read_bytes()==origen.read_bytes():return str(destino)
+            except OSError:pass
+            base=origen.stem;ext=origen.suffix;contador=2
+            while (destino_dir/f"{base}_{contador}{ext}").exists():contador+=1
+            destino=destino_dir/f"{base}_{contador}{ext}"
+        shutil.copy2(origen,destino)
+        return str(destino)
     def build_ui(self):
         # Layout de estudio acoplado inspirado en la referencia.
         menu=tk.Frame(self,bg="#10141c",height=30);menu.pack(fill="x")
@@ -468,10 +494,7 @@ class Studio(tk.Tk):
         try:
             if self.project:
                 import shutil
-                folder=self.project/"Recursos"/"Sprites";folder.mkdir(parents=True,exist_ok=True)
-                destination=folder/Path(path).name
-                if Path(path).resolve()!=destination.resolve():shutil.copy2(path,destination)
-                path=str(destination)
+                path=self.copiar_recurso_al_proyecto(path,"sprite")
             base=Path(path).stem;name=base
             used={str(o.get("name","")).casefold() for o in self.scene_objects};n=2
             while name.casefold() in used:name=f"{base}_{n}";n+=1
@@ -777,6 +800,7 @@ class Studio(tk.Tk):
         path=filedialog.askopenfilename(title="Importar sprite",filetypes=[("Imágenes","*.png *.gif *.bmp *.jpg *.jpeg"),("Todos","*.*")])
         if not path:return
         try:
+            path=self.copiar_recurso_al_proyecto(path,"sprite")
             source=Image.open(path);loaded=[]
             for fi in range(getattr(source,"n_frames",1)):
                 source.seek(fi);im=source.convert("RGBA").resize((32,32),Image.Resampling.NEAREST);frame=self.blank_frame()
@@ -1000,7 +1024,12 @@ class Studio(tk.Tk):
         if sel:self.set_status("Recurso: "+self.resource_tree.item(sel[0],"text"))
     def import_asset(self):
         paths=filedialog.askopenfilenames(title="Importar recursos",filetypes=[("Recursos","*.png *.jpg *.jpeg *.gif *.bmp *.wav *.mp3 *.ogg *.flac"),("Todos","*.*")])
-        for p in paths:self.add_asset(p,"audio" if validar_audio(p) else "imagen/recurso")
+        for p in paths:
+            kind="audio" if validar_audio(p) else "imagen/recurso"
+            try:p=self.copiar_recurso_al_proyecto(p,kind)
+            except OSError as exc:
+                messagebox.showerror("Importar recurso",f"No se pudo copiar {Path(p).name}: {exc}");continue
+            self.add_asset(p,kind)
     def choose_scene_background(self):
         color=colorchooser.askcolor(title="Color de fondo de la escena",parent=self)
         if not color or not color[1]:return
@@ -1020,12 +1049,7 @@ class Studio(tk.Tk):
         if not p:return
         if self.project:
             import shutil
-            folder=self.project/"Recursos"/"Fondos"
-            folder.mkdir(parents=True,exist_ok=True)
-            destino=folder/Path(p).name
-            if Path(p).resolve()!=destino.resolve():
-                shutil.copy2(p,destino)
-            p=str(destino)
+            p=self.copiar_recurso_al_proyecto(p,"fondo")
         self.scenes[self.current_scene]["background_image"]=p
         self.add_asset(p,"fondo")
         self.draw_scene()
@@ -1042,7 +1066,10 @@ class Studio(tk.Tk):
             self.set_status("Panel Grafisript visible")
     def import_audio(self):
         p=filedialog.askopenfilename(title="Seleccionar sonido",filetypes=[("Audio","*.wav *.mp3 *.ogg *.flac")])
-        if p:self.add_asset(p,"audio")
+        if p:
+            try:p=self.copiar_recurso_al_proyecto(p,"audio")
+            except OSError as exc:messagebox.showerror("Importar audio",str(exc));return
+            self.add_asset(p,"audio")
     def open_assets_folder(self):
         if not self.project:
             self.new_project()
@@ -1062,7 +1089,7 @@ class Studio(tk.Tk):
     def new_project(self):
         folder=filedialog.askdirectory(title="Selecciona la carpeta para tu proyecto")
         if not folder:return
-        self.project=Path(folder);(self.project/"Recursos").mkdir(parents=True,exist_ok=True);(self.project/"Escenas").mkdir(exist_ok=True)
+        self.project=Path(folder);self.preparar_estructura_proyecto(self.project)
         self.registrar_proyecto_reciente(self.project)
         self.set_status("Proyecto creado en "+folder)
     def open_project(self):
@@ -1150,8 +1177,7 @@ class Studio(tk.Tk):
             if not folder:return
             self.project=Path(folder)
         try:
-            self.project.mkdir(parents=True,exist_ok=True)
-            (self.project/"Recursos").mkdir(exist_ok=True)
+            self.preparar_estructura_proyecto(self.project)
             data=self._project_snapshot()
             payload=json.dumps(data,ensure_ascii=False,indent=2)
             project_file=self.project/"Proyecto.blockforge.json"
@@ -1161,6 +1187,11 @@ class Studio(tk.Tk):
             self._atomic_write(project_file,payload)
             self._atomic_write(self.project/"main.grafi",data["grafisript"])
             scripts_folder=self.project/"Scripts";scripts_folder.mkdir(parents=True,exist_ok=True)
+            scenes_folder=self.project/"Escenas";scenes_folder.mkdir(parents=True,exist_ok=True)
+            for scene in self.scenes:
+                scene_name=str(scene.get("name","Escena")).strip() or "Escena"
+                safe_name="".join(ch if ch.isalnum() or ch in " _-." else "_" for ch in scene_name)
+                self._atomic_write(scenes_folder/(safe_name+".json"),json.dumps(scene,ensure_ascii=False,indent=2))
             for script_name,script_content in self.scripts.items():
                 if script_name and not any(c in script_name for c in '/\\:*?"<>|'):
                     self._atomic_write(scripts_folder/(script_name+".grafi"),script_content)
