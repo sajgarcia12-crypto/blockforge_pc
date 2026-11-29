@@ -24,7 +24,7 @@ class Studio(tk.Tk):
         super().__init__()
         self.title(APP_TITLE); self.geometry("1420x900"); self.minsize(1050,700); self.configure(bg=BG)
         self.project=None; self.assets=[]; self.sprite_size=32; self.frames=[self.blank_frame()]; self.frame_index=0
-        self.pixel_color="#ffffff"; self.paint_mode="pintar"; self.cells={}; self.image_cache=[]; self.node_items=[]; self.drag_node=None
+        self.pixel_color="#ffffff"; self.paint_mode="pintar"; self.cells={}; self.image_cache=[]; self.node_items=[]; self.drag_node=None; self.playing=False; self.liquid_type=tk.StringVar(value="Agua"); self.liquid_color="#39a9ff"
         self.build_ui(); self.set_status("Listo · Proyecto nuevo · Guardado local")
     def blank_frame(self):
         return [["#00000000" for _ in range(32)] for __ in range(32)]
@@ -81,7 +81,7 @@ class Studio(tk.Tk):
         tk.Button(tools,text="Elegir color",command=self.pick_color,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="🖌 Pintar",command=lambda:self.set_mode("pintar"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="⌫ Borrador",command=lambda:self.set_mode("borrar"),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
-        tk.Button(tools,text="Importar imagen",command=self.import_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
+        tk.Button(tools,text="Importar imagen",command=self.import_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)\n        tk.Button(tools,text="▶ Reproducir animación",command=self.toggle_animation,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="Exportar PNG",command=self.export_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Button(tools,text="Limpiar fotograma",command=self.clear_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",pad=5)
         tk.Label(tools,text="Tamaño: 32×32\nDibuja pixel a pixel\n",bg=PANEL,fg=MUTED,justify="left").pack(padx=10,pady=8)
@@ -94,7 +94,7 @@ class Studio(tk.Tk):
         tk.Button(timeline,text="Eliminar",command=self.delete_frame,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=5)
         tk.Label(timeline,text="FPS",bg=PANEL,fg=TEXT).pack(side="left",pad=(14,2));self.fps=tk.StringVar(value="8");tk.Entry(timeline,textvariable=self.fps,width=4).pack(side="left")
         self.refresh_frames();self.draw_sprite()
-    def set_mode(self,m):self.paint_mode=m
+    def toggle_animation(self):\n        if self.playing:self.playing=False;self.set_status("Animación detenida");return\n        self.playing=True;self.animate()\n    def animate(self):\n        if not self.playing:return\n        self.frame_index=(self.frame_index+1)%len(self.frames);self.refresh_frames();self.draw_sprite()\n        try:delay=max(20,int(1000/float(self.fps.get())))\n        except Exception:delay=125\n        self.after(delay,self.animate)\n    def set_mode(self,m):self.paint_mode=m
     def choose_color(self,c):self.pixel_color=c
     def pick_color(self):
         c=colorchooser.askcolor(color=self.pixel_color,title="Color del pincel")[1]
