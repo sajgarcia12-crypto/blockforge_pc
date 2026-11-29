@@ -143,8 +143,8 @@ class Studio(tk.Tk):
             self._pending_status=msg
     def build_scene(self):
         pane=tk.PanedWindow(self.scene_tab,orient="horizontal",bg=BG,sashwidth=5,relief="flat");pane.pack(fill="both",expand=True)
-        left=tk.Frame(pane,bg=PANEL,width=265);center=tk.Frame(pane,bg="#111722");right=tk.Frame(pane,bg=PANEL,width=225)
-        pane.add(left,minsize=235);pane.add(center);pane.add(right,minsize=205)
+        left=tk.Frame(pane,bg=PANEL,width=265);center=tk.Frame(pane,bg="#111722");right=tk.Frame(pane,bg=PANEL,width=290)
+        pane.add(left,minsize=220);pane.add(center,minsize=250);pane.add(right,minsize=270)
         tk.Label(left,text="RECURSOS",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10,pady=7)
         self.resource_search=tk.StringVar()
         search=tk.Entry(left,textvariable=self.resource_search,bg=PANEL2,fg=TEXT,insertbackground=TEXT,relief="flat")
@@ -168,7 +168,9 @@ class Studio(tk.Tk):
             tk.Button(scene_bar,text=label,command=cmd,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=3,pady=3)
         self.refresh_scene_selector()
         tk.Label(center,text="Escena · clic en objeto para seleccionarlo · arrastra para mover",bg=PANEL,fg=MUTED).pack(anchor="w",padx=4)
-        tk.Button(center,text="+ Crear objeto",command=self.add_scene_object,bg=PANEL2,fg=TEXT,relief="flat").pack(anchor="w",padx=4)
+        scene_actions=tk.Frame(center,bg=PANEL);scene_actions.pack(fill="x",side="top")
+        tk.Button(scene_actions,text="+ Crear objeto",command=self.add_scene_object,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
+        tk.Button(scene_actions,text="+ Añadir sprite",command=self.add_sprite_to_scene,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Label(right,text="INSPECTOR",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10,pady=7)
         self.inspector_name=tk.StringVar(value="Jugador")
         tk.Entry(right,textvariable=self.inspector_name,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=7)
@@ -453,16 +455,24 @@ class Studio(tk.Tk):
         self.inspector_name.set(obj["name"]);self.inspector_x.set(str(obj["x"]));self.inspector_y.set(str(obj["y"]))
         self.physics_enabled.set(obj.get("physics",True));self.gravity_var.set(str(obj.get("gravity",980)));self.friction_var.set(str(obj.get("friction",5)));self.collisions_enabled.set(obj.get("collisions",True))
     def scene_select(self,e):
-        for i,obj in enumerate(self.scene_objects):
-            x,y,size=obj["x"],obj["y"],obj.get("size",48)
+        # Seleccionar desde el objeto superior para permitir elementos superpuestos.
+        for i in range(len(self.scene_objects)-1,-1,-1):
+            obj=self.scene_objects[i]
+            x=float(obj.get("x",0));y=float(obj.get("y",0));size=float(obj.get("size",48))
             if x<=e.x<=x+size and y<=e.y<=y+size:
-                self.selected_object=i;self.drag_node=("scene",i,e.x-x,e.y-y);self.load_object_inspector(obj);self.draw_scene();return
-        self.drag_node=None
+                self.selected_object=i
+                self.drag_node=("scene",i,e.x-x,e.y-y)
+                self.load_object_inspector(obj);self.draw_scene();return
+        self.selected_object=None;self.drag_node=None;self.draw_scene()
+
     def scene_move(self,e):
         if not isinstance(self.drag_node,tuple) or self.drag_node[0]!="scene":return
         _,i,ox,oy=self.drag_node
         if i<len(self.scene_objects):
-            obj=self.scene_objects[i];obj["x"]=max(0,e.x-ox);obj["y"]=max(0,e.y-oy);self.load_object_inspector(obj);self.draw_scene()
+            obj=self.scene_objects[i]
+            obj["x"]=max(0.0,float(e.x-ox));obj["y"]=max(0.0,float(e.y-oy))
+            self.inspector_x.set(str(round(obj["x"],2)));self.inspector_y.set(str(round(obj["y"],2)))
+            self.draw_scene()
     def apply_object_properties(self):
         obj=self.get_selected_object()
         if not obj:return
