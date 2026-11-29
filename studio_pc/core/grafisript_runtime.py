@@ -19,7 +19,7 @@ def eval_expr(text,variables):
                 if type(op) not in OPS or not OPS[type(op)](left,ev(right)): return False
                 left=ev(right)
             return True
-        if isinstance(n,ast.BoolOp) and type(n.op) in OPS: return OPS[type(n.op)](*(ev(x) for x in n.values))
+        if isinstance(n,ast.BoolOp):\n            vals=[ev(x) for x in n.values]\n            return all(vals) if isinstance(n.op,ast.And) else any(vals) if isinstance(n.op,ast.Or) else False
         if isinstance(n,ast.List): return [ev(x) for x in n.elts]
         raise GrafisriptError("Expresión no permitida: "+ast.dump(n))
     return ev(node)
