@@ -6,9 +6,11 @@ from pathlib import Path
 try:
     from studio_pc.core.grafisript_runtime import Runtime, GrafisriptError
     from studio_pc.core.audio_assets import validar_audio
+    from studio_pc.core.physics2d import step_physics
 except ModuleNotFoundError:
     from core.grafisript_runtime import Runtime, GrafisriptError
     from core.audio_assets import validar_audio
+    from core.physics2d import step_physics
 try:
     from PIL import Image, ImageDraw, ImageTk
 except ImportError:
@@ -160,17 +162,17 @@ class Studio(tk.Tk):
         tk.Label(diag,text="DIAGNÓSTICO EN TIEMPO REAL",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",pad=8)
         report=tk.Text(diag,bg="#111722",fg=TEXT,wrap="word",height=20,relief="flat");report.pack(fill="both",expand=True,padx=6,pady=5)
         originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];player_index=self.selected_object if self.selected_object is not None else 0
-        player_index=max(0,min(player_index,len(objects)-1));speed=260;vel=[0.0,0.0];grounded=[False];last=time.time();fps_epoch=last;keys=set();jump_pressed=[False];collision_pairs=set();issues=[];frame_count=0;fps_value=0
+        player_index=max(0,min(player_index,len(objects)-1));speed=260;velocities={i:[0.0,0.0] for i in range(len(objects))};grounded=set();world_ground=600.0;last=time.time();fps_epoch=last;keys=set();jump_pressed=[False];collision_pairs=set();issues=[];frame_count=0;fps_value=0
         camera_cfg=dict(self._camera_settings());camera_x=objects[player_index].get("x",0);camera_y=objects[player_index].get("y",0);camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
         transition_overlay=False
         def rect(o):return (o.get("x",0),o.get("y",0),o.get("x",0)+o.get("size",48),o.get("y",0)+o.get("size",48))
         def overlaps(a,b):return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
         def reset():
-            nonlocal objects,vel,collision_pairs,issues
-            objects=[dict(o) for o in originals];vel=[0.0,0.0];grounded[0]=False;collision_pairs=set();issues=[];keys.clear();draw()
+            nonlocal objects,velocities,collision_pairs,issues
+            objects=[dict(o) for o in originals];velocities={i:[0.0,0.0] for i in range(len(objects))};grounded.clear();collision_pairs=set();issues=[];keys.clear();draw()
         def draw():
             if not win.winfo_exists():return
-            canvas.delete("all");w=max(canvas.winfo_width(),400);h=max(canvas.winfo_height(),300);ground_y=h*.68
+            canvas.delete("all");w=max(canvas.winfo_width(),400);h=max(canvas.winfo_height(),300);ground_y=world_ground
             canvas.create_rectangle(0,0,w,h,fill="#18202c",outline="")
             origin_x=w/2-camera_x*camera_zoom;origin_y=h*.45-camera_y*camera_zoom
             step=max(8,int(32*camera_zoom))
@@ -191,7 +193,7 @@ class Studio(tk.Tk):
             lines+=["","Contactos:"]+[f"• {objects[a].get(chr(110)+chr(97)+chr(109)+chr(101),chr(79)+chr(98)+chr(106)+chr(101)+chr(116)+chr(111))} ↔ {objects[b].get(chr(110)+chr(97)+chr(109)+chr(101),chr(79)+chr(98)+chr(106)+chr(101)+chr(116)+chr(111))}" for a,b in sorted(collision_pairs)]
             report.delete("1.0","end");report.insert("1.0","\n".join(lines))
         def key_down(e):
-            nonlocal transition_overlay,objects,originals,player_index,vel,camera_cfg,camera_zoom,camera_x,camera_y
+            nonlocal transition_overlay,objects,originals,player_index,velocities,camera_cfg,camera_zoom,camera_x,camera_y
             key=e.keysym.lower()
             if key=="n" and len(self.scenes)>1 and not transition_overlay:
                 target=(self.current_scene+1)%len(self.scenes)
@@ -199,9 +201,9 @@ class Studio(tk.Tk):
                 if next_objects:
                     transition_overlay=True;draw()
                     def switch_scene():
-                        nonlocal objects,originals,player_index,vel,camera_cfg,camera_zoom,camera_x,camera_y,transition_overlay
+                        nonlocal objects,originals,player_index,velocities,camera_cfg,camera_zoom,camera_x,camera_y,transition_overlay
                         if not win.winfo_exists():return
-                        objects=next_objects;originals=[dict(o) for o in next_objects];player_index=0;vel=[0.0,0.0];grounded[0]=False
+                        objects=next_objects;originals=[dict(o) for o in next_objects];player_index=0;velocities={i:[0.0,0.0] for i in range(len(objects))};grounded.clear()
                         camera_cfg=dict(self.scenes[target].get("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True}))
                         camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
                         camera_x=objects[0].get("x",0);camera_y=objects[0].get("y",0)
@@ -224,49 +226,26 @@ class Studio(tk.Tk):
         canvas.bind("<MouseWheel>",zoom_camera)
         win.bind("<KeyPress>",key_down);win.bind("<KeyRelease>",key_up);win.bind("<Escape>",lambda e:win.destroy());win.focus_force()
         def tick():
-            nonlocal vel,last,collision_pairs,issues,frame_count,fps_value,fps_epoch,camera_x,camera_y
+            nonlocal velocities,last,collision_pairs,issues,frame_count,fps_value,fps_epoch,camera_x,camera_y
             if not win.winfo_exists():return
-            now=time.time();dt=min(now-last,.04);last=now;h=max(canvas.winfo_height(),300);ground=h*.68
-            collision_pairs=set();issues=[];p=objects[player_index];ps=p.get("size",48)
+            now=time.time();dt=min(now-last,.04);last=now
+            collision_pairs=set();issues=[];p=objects[player_index]
+            player_velocity=velocities.setdefault(player_index,[0.0,0.0])
             direction=(1 if ("d" in keys or "right" in keys) else 0)-(1 if ("a" in keys or "left" in keys) else 0)
-            if direction:vel[0]=direction*speed
-            else:
-                friction=max(0.0,float(p.get("friction",5.0)))
-                vel[0]*=max(0.0,1.0-friction*dt)
-                if abs(vel[0])<2:vel[0]=0.0
-            p["x"]+=vel[0]*dt
-            p["x"]=max(0,min(p["x"],max(0,canvas.winfo_width()-ps)))
             if p.get("physics",True):
+                if direction:player_velocity[0]=direction*speed
+                else:
+                    friction=max(0.0,float(p.get("friction",5.0)))
+                    player_velocity[0]*=max(0.0,1.0-friction*dt)
+                    if abs(player_velocity[0])<2:player_velocity[0]=0.0
                 if jump_pressed[0]:
-                    if grounded[0]:vel[1]=-430;grounded[0]=False
+                    if player_index in grounded:
+                        player_velocity[1]=-430.0;grounded.discard(player_index)
                     jump_pressed[0]=False
-                vel[1]+=float(p.get("gravity",980))*dt;p["y"]+=vel[1]*dt
-            p["y"]=min(p["y"],ground-ps)
-            if p["y"]>=ground-ps:vel[1]=0;grounded[0]=True
-            for i,o in enumerate(objects):
-                if i==player_index or not o.get("physics",True):continue
-                size=o.get("size",48);o["y"]+=float(o.get("gravity",980))*dt
-                if o["y"]>ground-size:o["y"]=ground-size
-            for i in range(len(objects)):
-                for j in range(i+1,len(objects)):
-                    a,b=objects[i],objects[j]
-                    if not a.get("collisions",True) or not b.get("collisions",True):continue
-                    if overlaps(rect(a),rect(b)):
-                        collision_pairs.add((i,j));ax,ay,ax2,ay2=rect(a);bx,by,bx2,by2=rect(b)
-                        ox=min(ax2-bx,bx2-ax);oy=min(ay2-by,by2-ay)
-                        if i==player_index or j==player_index:
-                            moving=a if i==player_index else b;other=b if i==player_index else a
-                            if ox<oy:
-                                if moving["x"]<other["x"]:moving["x"]-=ox
-                                else:moving["x"]+=ox
-                                if moving is p:vel[0]=0
-                            else:
-                                if moving["y"]<other["y"]:
-                                    moving["y"]-=oy
-                                    if moving is p and vel[1]>=0:vel[1]=0;grounded[0]=True
-                                else:
-                                    moving["y"]+=oy
-                                    if moving is p and vel[1]<0:vel[1]=0
+            else:
+                player_velocity[:]=[0.0,0.0]
+                jump_pressed[0]=False
+            collision_pairs=step_physics(objects,velocities,grounded,dt,world_ground)
             if len(objects)>0:
                 for idx,o in enumerate(objects):
                     if not isinstance(o.get("x"),(int,float)) or not isinstance(o.get("y"),(int,float)):issues.append(f"Objeto {idx+1}: posición inválida")
