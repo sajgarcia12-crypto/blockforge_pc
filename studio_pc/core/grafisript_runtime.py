@@ -31,8 +31,8 @@ def eval_expr(text,variables):
         raise GrafisriptError("Expresión no permitida: "+ast.dump(n))
     return ev(node)
 class Runtime:
-    def __init__(self,input_provider=None,scene_objects=None):
-        self.input_provider=input_provider or (lambda prompt:"")
+    def __init__(self,input_provider=None,scene_objects=None,audio_player=None):
+        self.input_provider=input_provider or (lambda prompt:"")\n        self.audio_player=audio_player
         self.scene_objects=[dict(obj) for obj in (scene_objects or [])]
         self.variables={};self.constants=set();self.output=[];self.objects={};self.functions={};self.scene="Principal"
     def run(self,source):
