@@ -555,6 +555,8 @@ class Studio(tk.Tk):
             self.set_status("Edición de hitbox con ratón · arrastra sobre la escena para dibujar")
         else:
             self.hitbox_draw_start=None
+            self.hitbox_draw_current=None
+            self.drag_node=None
             self.set_status("Edición de hitbox con ratón desactivada")
         self.draw_scene()
 
