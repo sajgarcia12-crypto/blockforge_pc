@@ -119,6 +119,15 @@ class Studio(tk.Tk):
         if not self.scenes:return {}
         return self.scenes[self.current_scene].setdefault("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True,"world_width":2000.0,"world_height":600.0})
 
+    def load_camera_settings(self):
+        cfg=self._camera_settings()
+        self.camera_follow.set(bool(cfg.get("follow",True)))
+        self.camera_smooth.set(str(cfg.get("smooth",8.0)))
+        self.camera_zoom.set(str(cfg.get("zoom",1.0)))
+        self.camera_bounds.set(bool(cfg.get("bounds",True)))
+        self.camera_world_width.set(str(cfg.get("world_width",2000.0)))
+        self.camera_world_height.set(str(cfg.get("world_height",600.0)))
+
     def apply_camera_settings(self):
         try:
             smooth=max(1.0,min(20.0,float(self.camera_smooth.get())))
@@ -167,7 +176,7 @@ class Studio(tk.Tk):
         report=tk.Text(diag,bg="#111722",fg=TEXT,wrap="word",height=20,relief="flat");report.pack(fill="both",expand=True,padx=6,pady=5)
         originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];player_index=self.selected_object if self.selected_object is not None else 0
         player_index=max(0,min(player_index,len(objects)-1));speed=260;velocities={i:[0.0,0.0] for i in range(len(objects))};grounded=set();world_ground=600.0;last=time.time();fps_epoch=last;keys=set();jump_pressed=[False];collision_pairs=set();issues=[];frame_count=0;fps_value=0
-        camera_cfg=dict(self._camera_settings());camera_x=objects[player_index].get("x",0);camera_y=objects[player_index].get("y",0);camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
+        camera_cfg=dict(self._camera_settings());camera_x=objects[player_index].get("x",0)+objects[player_index].get("size",48)/2;camera_y=objects[player_index].get("y",0)+objects[player_index].get("size",48)/2;camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
         world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
         transition_overlay=False;runtime_scene_index=[self.current_scene]
         def rect(o):return (o.get("x",0),o.get("y",0),o.get("x",0)+o.get("size",48),o.get("y",0)+o.get("size",48))
@@ -212,7 +221,7 @@ class Studio(tk.Tk):
                         camera_cfg=dict(self.scenes[target].get("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True,"world_width":2000.0,"world_height":600.0}))
                         camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
                         world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
-                        camera_x=objects[0].get("x",0);camera_y=objects[0].get("y",0)
+                        camera_x=objects[0].get("x",0)+objects[0].get("size",48)/2;camera_y=objects[0].get("y",0)+objects[0].get("size",48)/2
                         runtime_scene_index[0]=target
                         draw()
                         def reveal():
@@ -287,6 +296,7 @@ class Studio(tk.Tk):
         self.current_scene=target
         self.scene_objects=self.scenes[target].setdefault("objects",[])
         self.selected_object=None
+        self.load_camera_settings()
         self.draw_scene()
         self.set_status("Escena abierta: "+self.scenes[target].get("name","Escena"))
 
@@ -300,7 +310,7 @@ class Studio(tk.Tk):
         self._store_current_scene()
         self.scenes.append({"name":name,"objects":[]})
         self.current_scene=len(self.scenes)-1;self.scene_objects=self.scenes[self.current_scene]["objects"];self.selected_object=None
-        self.refresh_scene_selector();self.draw_scene();self.set_status("Nueva escena creada: "+name)
+        self.refresh_scene_selector();self.load_camera_settings();self.draw_scene();self.set_status("Nueva escena creada: "+name)
 
     def duplicate_scene(self):
         self._store_current_scene()
@@ -313,7 +323,7 @@ class Studio(tk.Tk):
         duplicate["name"]=name
         duplicate.setdefault("objects",[])
         self.scenes.append(duplicate);self.current_scene=len(self.scenes)-1;self.scene_objects=duplicate["objects"];self.selected_object=None
-        self.refresh_scene_selector();self.draw_scene();self.set_status("Escena duplicada: "+name)
+        self.refresh_scene_selector();self.load_camera_settings();self.draw_scene();self.set_status("Escena duplicada: "+name)
 
     def rename_scene(self):
         current=self.scenes[self.current_scene]
@@ -333,7 +343,7 @@ class Studio(tk.Tk):
         del self.scenes[self.current_scene]
         self.current_scene=max(0,min(self.current_scene,len(self.scenes)-1))
         self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.selected_object=None
-        self.refresh_scene_selector();self.draw_scene();self.set_status("Escena eliminada: "+name)
+        self.refresh_scene_selector();self.load_camera_settings();self.draw_scene();self.set_status("Escena eliminada: "+name)
 
     def add_liquid(self):
         self.set_status("Capa líquida creada como marcador · simulación no implementada");self.draw_scene()
@@ -675,7 +685,7 @@ class Studio(tk.Tk):
         if p.exists():
             try:
                 data=json.loads(p.read_text(encoding="utf-8"));self.code.delete("1.0","end");self.code.insert("1.0",data.get("grafisript",START_CODE))
-                self.scenes=data.get("scenes",[{"name":"Escena 1","objects":data.get("scene_objects",[])}]);self.scenes=self.scenes or [{"name":"Escena 1","objects":[]}];self.current_scene=max(0,min(int(data.get("current_scene",0)),len(self.scenes)-1));self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.refresh_scene_selector();self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_var.set(self.current_animation);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(data.get("fps","8")));self.refresh_frames();self.draw_sprite();self.draw_scene()
+                self.scenes=data.get("scenes",[{"name":"Escena 1","objects":data.get("scene_objects",[])}]);self.scenes=self.scenes or [{"name":"Escena 1","objects":[]}];self.current_scene=max(0,min(int(data.get("current_scene",0)),len(self.scenes)-1));self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.refresh_scene_selector();self.load_camera_settings();self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_var.set(self.current_animation);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(data.get("fps","8")));self.refresh_frames();self.draw_sprite();self.draw_scene()
                 for a in data.get("assets",[]):self.add_asset(a["path"],a["type"])
                 self.filter_resource_tree()
             except Exception as e:messagebox.showwarning("Proyecto",f"No se pudo leer el archivo de proyecto: {e}")
