@@ -222,6 +222,9 @@ class Studio(tk.Tk):
         for label,var in [("Gravedad",self.gravity_var),("Fricción",self.friction_var)]:
             row=tk.Frame(phys,bg=PANEL);row.pack(fill="x",padx=3);tk.Label(row,text=label,bg=PANEL,fg=MUTED).pack(side="left");tk.Entry(row,textvariable=var,width=7,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right")
         spr=group("Sprite");tk.Label(spr,text="Archivo · Animación",bg=PANEL,fg=MUTED).pack(anchor="w",padx=4);tk.Button(spr,text="Seleccionar sprite",command=self.import_sprite,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=4)
+        self.object_animation_var=tk.StringVar(value="Reposo")
+        self.object_animation_combo=ttk.Combobox(spr,textvariable=self.object_animation_var,state="readonly")
+        self.object_animation_combo.pack(fill="x",padx=4,pady=3);self.object_animation_combo["values"]=list(self.sprite_animations)
         col=group("Colisiones");self.collisions_enabled=tk.BooleanVar(value=True);tk.Checkbutton(col,text="Colisiones habilitadas",variable=self.collisions_enabled,bg=PANEL,fg=TEXT,selectcolor=PANEL2).pack(anchor="w",padx=3)
         self.hitbox_enabled=tk.BooleanVar(value=False)
         tk.Checkbutton(col,text="Hitbox personalizada",variable=self.hitbox_enabled,bg=PANEL,fg=TEXT,selectcolor=PANEL2).pack(anchor="w",padx=3)
@@ -357,7 +360,45 @@ class Studio(tk.Tk):
             for i,obj in enumerate(objects):
                 bx=float(obj.get("x",0));by=float(obj.get("y",0));size=max(1,float(obj.get("size",48)))
                 sx=origin_x+bx*camera_zoom;sy=origin_y+by*camera_zoom;is_touch=any(i in pair for pair in collision_pairs)
-                canvas.create_rectangle(sx,sy,origin_x+(bx+size)*camera_zoom,origin_y+(by+size)*camera_zoom,fill=obj.get("color","#4777b6"),outline="#ff6b6b" if is_touch else ("#ffe66d" if i==player_index else "#8aa0bb"),width=3 if i==player_index or is_touch else 1)
+                outline="#ff6b6b" if is_touch else ("#ffe66d" if i==player_index else "#8aa0bb")
+                image_drawn=False
+                animation_name=str(obj.get("animation","Reposo"))
+                if i==player_index:
+                    vy=velocities.get(i,[0.0,0.0])[1];vx=velocities.get(i,[0.0,0.0])[0]
+                    automatic="Saltar" if vy < -5 else ("Caer" if vy > 5 else ("Caminar" if abs(vx)>8 else "Reposo"))
+                    if automatic in self.sprite_animations:animation_name=automatic
+                animation_frames=self.sprite_animations.get(animation_name,[])
+                if animation_frames and Image is not None and ImageTk is not None:
+                    frame_index=int(time.time()*max(1,int(self.fps.get() or 8)))%len(animation_frames)
+                    matrix=animation_frames[frame_index]
+                    try:
+                        pixels=Image.new("RGBA",(32,32),(0,0,0,0))
+                        for py,row in enumerate(matrix):
+                            for px,col in enumerate(row):
+                                if col!="#00000000":
+                                    rgba=tuple(bytes.fromhex(col[1:]))+(255,) if isinstance(col,str) and col.startswith("#") and len(col)==7 else (0,0,0,0)
+                                    pixels.putpixel((px,py),rgba)
+                        if pixels.getbbox():
+                            pixels=pixels.resize((max(1,int(size*camera_zoom)),max(1,int(size*camera_zoom))),Image.Resampling.NEAREST)
+                            cache=getattr(self,"_preview_frame_cache",{})
+                            cache_key=(animation_name,frame_index,int(size*camera_zoom))
+                            photo=cache.get(cache_key)
+                            if photo is None:
+                                photo=ImageTk.PhotoImage(pixels);cache[cache_key]=photo;self._preview_frame_cache=cache
+                            canvas.create_image(sx,sy,image=photo,anchor="nw");image_drawn=True
+                    except (ValueError,TypeError,tk.TclError):image_drawn=False
+                if not image_drawn and obj.get("sprite") and Image is not None and ImageTk is not None:
+                    try:
+                        cache=getattr(self,"_preview_sprite_cache",{});key=(str(obj["sprite"]),int(size*camera_zoom))
+                        photo=cache.get(key)
+                        if photo is None:
+                            image=Image.open(obj["sprite"]).convert("RGBA").resize((max(1,int(size*camera_zoom)),max(1,int(size*camera_zoom))),Image.Resampling.NEAREST)
+                            photo=ImageTk.PhotoImage(image);cache[key]=photo;self._preview_sprite_cache=cache
+                        canvas.create_image(sx,sy,image=photo,anchor="nw");image_drawn=True
+                    except (OSError,ValueError,tk.TclError):image_drawn=False
+                if not image_drawn:
+                    canvas.create_rectangle(sx,sy,origin_x+(bx+size)*camera_zoom,origin_y+(by+size)*camera_zoom,fill=obj.get("color","#4777b6"),outline=outline,width=3 if i==player_index or is_touch else 1)
+                else:canvas.create_rectangle(sx,sy,origin_x+(bx+size)*camera_zoom,origin_y+(by+size)*camera_zoom,outline=outline,width=3 if i==player_index or is_touch else 1)
                 if obj.get("hitbox_enabled",False):
                     hx,hy,hr,hb=hitbox_rect(obj)
                     canvas.create_rectangle(origin_x+hx*camera_zoom,origin_y+hy*camera_zoom,origin_x+hr*camera_zoom,origin_y+hb*camera_zoom,outline="#ff9f43",width=2,dash=(5,3))
@@ -543,7 +584,7 @@ class Studio(tk.Tk):
         self.scene_objects.append(obj);self.selected_object=len(self.scene_objects)-1;self.load_object_inspector(obj);self.draw_scene();self.set_status("Objeto creado")
     def load_object_inspector(self,obj):
         self.inspector_name.set(obj["name"]);self.inspector_x.set(str(obj["x"]));self.inspector_y.set(str(obj["y"]))
-        self.physics_enabled.set(obj.get("physics",True));self.gravity_var.set(str(obj.get("gravity",980)));self.friction_var.set(str(obj.get("friction",5)));self.collisions_enabled.set(obj.get("collisions",True))
+        self.physics_enabled.set(obj.get("physics",True));self.gravity_var.set(str(obj.get("gravity",980)));self.friction_var.set(str(obj.get("friction",5)));self.collisions_enabled.set(obj.get("collisions",True));self.object_animation_var.set(obj.get("animation","Reposo"));self.object_animation_combo["values"]=list(self.sprite_animations)
         size=max(1,float(obj.get("size",48)))
         self.hitbox_enabled.set(bool(obj.get("hitbox_enabled",False)))
         self.hitbox_ox.set(str(obj.get("hitbox_offset_x",0)));self.hitbox_oy.set(str(obj.get("hitbox_offset_y",0)))
@@ -636,7 +677,7 @@ class Studio(tk.Tk):
             messagebox.showerror("Inspector","El objeto necesita un nombre.");return
         if any(item is not obj and str(item.get("name","")).casefold()==new_name.casefold() for item in self.scene_objects):
             messagebox.showerror("Inspector","Ya existe otro objeto con ese nombre.");return
-        obj["name"]=new_name;obj["physics"]=self.physics_enabled.get();obj["collisions"]=self.collisions_enabled.get();self.draw_scene();self.set_status("Propiedades aplicadas")
+        obj["name"]=new_name;obj["physics"]=self.physics_enabled.get();obj["collisions"]=self.collisions_enabled.get();obj["animation"]=self.object_animation_var.get();self.draw_scene();self.set_status("Propiedades aplicadas")
     def build_sprite(self):
         outer=tk.Frame(self.sprite_tab,bg=BG);outer.pack(fill="both",expand=True)
         tools=tk.Frame(outer,bg=PANEL,width=260);tools.pack(side="left",fill="y")
