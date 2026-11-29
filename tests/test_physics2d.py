@@ -99,14 +99,17 @@ class Physics2DTests(unittest.TestCase):
         self.assertIn((0, 1), contacts)
 
     def test_custom_hitbox_ceiling_collision(self):
-        player = {"x": 20, "y": 60, "size": 64, "hitbox_enabled": True,
-                  "hitbox_offset_x": 10, "hitbox_offset_y": 6,
+        player = {"x": 10, "y": 80, "size": 64, "hitbox_enabled": True,
+                  "hitbox_offset_x": 5, "hitbox_offset_y": 6,
                   "hitbox_width": 20, "hitbox_height": 28}
-        ceiling = {"x": 0, "y": 0, "size": 120, "physics": False}
+        ceiling = {"x": 0, "y": 0, "size": 30, "physics": False}
         objects = [player, ceiling]
         velocities = {0: [0.0, -500.0]}
+        contacts = set()
         for _ in range(12):
             contacts = step_physics(objects, velocities, set(), 1 / 60, ground_y=500)
+            if (0, 1) in contacts:
+                break
         self.assertGreaterEqual(hitbox_rect(player)[1], hitbox_rect(ceiling)[3] - 0.001)
         self.assertEqual(velocities[0][1], 0.0)
         self.assertIn((0, 1), contacts)
