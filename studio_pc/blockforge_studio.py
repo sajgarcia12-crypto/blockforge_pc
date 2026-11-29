@@ -715,42 +715,104 @@ class Studio(tk.Tk):
         Path(path).with_suffix(".json").write_text(json.dumps(metadata,ensure_ascii=False,indent=2),encoding="utf-8")
         self.set_status("Atlas y metadatos exportados")
     def build_code(self):
+        head=tk.Frame(self.code_tab,bg=PANEL);head.pack(fill="x")
+        tk.Label(head,text="GRAFISRIPT · BIBLIOTECA DE SCRIPTS",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(side="left",padx=8)
+        self.script_choice=tk.StringVar(value="Principal")
+        self.script_combo=ttk.Combobox(head,textvariable=self.script_choice,state="readonly",width=18)
+        self.script_combo.pack(side="left",padx=4);self.script_combo.bind("<<ComboboxSelected>>",self.change_script)
+        for label,cmd in [("+ Nuevo",self.new_script),("Renombrar",self.rename_script),("Eliminar",self.delete_script),("Guardar",self.save_script),("Terminal: mostrar/ocultar",self.toggle_terminal)]:
+            tk.Button(head,text=label,command=cmd,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=3,pady=3)
         pane=tk.PanedWindow(self.code_tab,orient="horizontal",bg=BG,sashwidth=5);pane.pack(fill="both",expand=True)
-        left=tk.Frame(pane,bg=PANEL,width=200);right=tk.Frame(pane,bg="#10141c")
-        pane.add(left,minsize=180);pane.add(right)
-        tk.Label(left,text="GRAFISRIPT",bg=PANEL,fg=ACCENT,font=("Segoe UI",11,"bold")).pack(anchor="w",padx=10)
+        left=tk.Frame(pane,bg=PANEL,width=165);right=tk.Frame(pane,bg="#10141c")
+        pane.add(left,minsize=145);pane.add(right)
+        tk.Label(left,text="COMANDOS",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10)
         snippets={"Mostrar":"Mostrar \"Texto\"","Variable":"Crear variable Nombre = 10","Condición":"Si Nombre > 0 entonces\n    Mostrar \"Correcto\"\nFin_si","Bucle":"Repetir 5 veces\n    Mostrar \"Hola\"\nFin_repetir","Lista":"Crear lista Elementos = [\"A\", \"B\"]"}
-        for title,code in snippets.items():tk.Button(left,text=title,command=lambda c=code:self.insert_code(c),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5)
-        self.code=tk.Text(right,bg="#10141c",fg="#d8e4f2",insertbackground="white",font=("Consolas",12),wrap="none",undo=True);self.code.pack(fill="both",expand=True)
-        self.code.insert("1.0",START_CODE)
-        outputbox=tk.Frame(self.code_tab,bg=PANEL);outputbox.pack(fill="x")
-        tk.Label(outputbox,text="SALIDA / DIAGNÓSTICOS",bg=PANEL,fg=ACCENT).pack(anchor="w",padx=5)
-        self.output=tk.Text(outputbox,height=6,bg="#0c1016",fg=GREEN,font=("Consolas",10));self.output.pack(fill="x",padx=5)
-        tk.Button(outputbox,text="Ejecutar script (modo prototipo)",command=self.run_code,bg=PANEL2,fg=TEXT,relief="flat").pack(anchor="e",padx=6)
+        for title,code in snippets.items():tk.Button(left,text=title,command=lambda c=code:self.insert_code(c),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5,pady=2)
+        self.code=tk.Text(right,bg="#10141c",fg="#d8e4f2",insertbackground="white",font=("Consolas",12),wrap="none",undo=True)
+        self.code.pack(fill="both",expand=True);self.code.insert("1.0",START_CODE)
+        self.scripts={"Principal":START_CODE};self.current_script="Principal"
+        self.terminal_frame=tk.Frame(self.code_tab,bg=PANEL);self.terminal_frame.pack(fill="x")
+        tk.Label(self.terminal_frame,text="TERMINAL / DIAGNÓSTICOS",bg=PANEL,fg=ACCENT).pack(anchor="w",padx=5)
+        self.output=tk.Text(self.terminal_frame,height=4,bg="#0c1016",fg=GREEN,font=("Consolas",10));self.output.pack(fill="x",padx=5)
+        tk.Button(self.terminal_frame,text="Ejecutar script",command=self.run_code,bg=PANEL2,fg=TEXT,relief="flat").pack(anchor="e",padx=6)
+        self.refresh_script_selector()
+
+    def refresh_script_selector(self):
+        if not hasattr(self,"script_combo"):return
+        self.script_combo["values"]=list(self.scripts)
+        self.script_choice.set(self.current_script)
+
+    def _sync_current_script(self):
+        if hasattr(self,"code") and self.current_script:
+            self.scripts[self.current_script]=self.code.get("1.0","end-1c")
+
+    def change_script(self,event=None):
+        target=self.script_choice.get()
+        if target not in self.scripts or target==self.current_script:return
+        self._sync_current_script();self.current_script=target
+        self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[target])
+
+    def new_script(self):
+        self._sync_current_script()
+        name=simpledialog.askstring("Nuevo script","Nombre del script (sin extensión):",parent=self)
+        if not name:return
+        name=name.strip()
+        if not name or any(c in name for c in '/\\:*?"<>|') or name in self.scripts:
+            messagebox.showwarning("Scripts","Nombre vacío, no válido o repetido.");return
+        self.scripts[name]="";self.current_script=name
+        self.code.delete("1.0","end");self.refresh_script_selector()
+        self.set_status("Script creado: "+name)
+
+    def rename_script(self):
+        self._sync_current_script()
+        name=simpledialog.askstring("Renombrar script","Nuevo nombre:",initialvalue=self.current_script,parent=self)
+        if not name:return
+        name=name.strip()
+        if not name or any(c in name for c in '/\\:*?"<>|') or (name in self.scripts and name!=self.current_script):
+            messagebox.showwarning("Scripts","Nombre no válido o repetido.");return
+        content=self.scripts.pop(self.current_script);self.scripts[name]=content;self.current_script=name
+        self.refresh_script_selector();self.set_status("Script renombrado: "+name)
+
+    def delete_script(self):
+        if len(self.scripts)<=1:
+            messagebox.showinfo("Scripts","Debe quedar al menos un script.");return
+        if not messagebox.askyesno("Eliminar script","¿Eliminar "+self.current_script+"?"):return
+        del self.scripts[self.current_script];self.current_script=next(iter(self.scripts))
+        self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[self.current_script]);self.refresh_script_selector()
+
+    def save_script(self):
+        self._sync_current_script()
+        if not self.project:
+            messagebox.showinfo("Guardar script","Primero crea o abre un proyecto.");return
+        folder=self.project/"Scripts";folder.mkdir(parents=True,exist_ok=True)
+        path=folder/(self.current_script+".grafi")
+        path.write_text(self.scripts[self.current_script],encoding="utf-8")
+        self.set_status("Script guardado: "+str(path))
+
+    def toggle_terminal(self):
+        if self.terminal_frame.winfo_manager():self.terminal_frame.pack_forget()
+        else:self.terminal_frame.pack(fill="x")
+        self.set_status("Terminal "+("oculta" if not self.terminal_frame.winfo_manager() else "visible"))
+
     def insert_code(self,s):self.code.insert("insert",s+"\n")
     def run_code(self):
-        code=self.code.get("1.0","end-1c")
+        self._sync_current_script()
+        code=self.scripts.get(self.current_script,"")
         try:
-            runtime=Runtime(scene_objects=self.scene_objects)
-            result=runtime.run(code)
-            # Sincroniza los objetos de Grafisript con la escena del editor.
+            runtime=Runtime(scene_objects=self.scene_objects);result=runtime.run(code)
             scene_by_name={str(obj.get("name","")):obj for obj in self.scene_objects}
             for name,state in runtime.objects.items():
                 obj=scene_by_name.get(name)
                 if obj is None:
-                    obj={"name":name,"x":state.get("x",0),"y":state.get("y",0),
-                         "size":48,"color":"#4777b6","physics":True,"collisions":True}
-                    self.scene_objects.append(obj)
-                    scene_by_name[name]=obj
+                    obj={"name":name,"x":state.get("x",0),"y":state.get("y",0),"size":48,"color":"#4777b6","physics":True,"collisions":True}
+                    self.scene_objects.append(obj);scene_by_name[name]=obj
                 for key in ("x","y","sprite","visible","vx","vy"):
                     if key in state:obj[key]=state[key]
-            self.draw_scene()
-            self.output.delete("1.0","end")
+            self.draw_scene();self.output.delete("1.0","end")
             self.output.insert("1.0",result or "Script ejecutado correctamente (sin salida).")
             self.set_status("Grafisript ejecutado · objetos sincronizados con la escena")
         except Exception as ex:
-            self.output.delete("1.0","end")
-            self.output.insert("1.0",f"Error de Grafisript: {ex}")
+            self.output.delete("1.0","end");self.output.insert("1.0",f"Error de Grafisript: {ex}")
             self.set_status("Grafisript · error de ejecución")
     def build_nodes(self):
         head=tk.Frame(self.nodes_tab,bg=PANEL);head.pack(fill="x")
