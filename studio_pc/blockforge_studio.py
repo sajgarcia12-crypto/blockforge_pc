@@ -177,30 +177,16 @@ class Studio(tk.Tk):
         tk.Button(outputbox,text="Ejecutar script (modo prototipo)",command=self.run_code,bg=PANEL2,fg=TEXT,relief="flat").pack(anchor="e",pad=6)
     def insert_code(self,s):self.code.insert("insert",s+"\n")
     def run_code(self):
-        code=self.code.get("1.0","end-1c");out=[]
-        vars={}
+        code=self.code.get("1.0","end-1c")
         try:
-            for lineno,line in enumerate(code.splitlines(),1):
-                line=line.strip()
-                if not line or line.startswith("#"):continue
-                if line.startswith("Mostrar "):
-                    expr=line[8:].strip()
-                    if expr.startswith('"') and expr.endswith('"'):out.append(expr[1:-1])
-                    elif expr in vars:out.append(str(vars[expr]))
-                    else:out.append(expr)
-                elif line.startswith("Crear variable ") and "=" in line:
-                    k,v=line[14:].split("=",1);k=k.strip();v=v.strip()
-                    if v.startswith('"') and v.endswith('"'):vars[k]=v[1:-1]
-                    else:
-                        try:vars[k]=float(v)
-                        except:vars[k]=v
-                elif line.startswith("Si ") or line in ("Fin_si","Si_no"):continue
-                elif line.startswith("Repetir ") or line=="Fin_repetir":continue
-                elif line.startswith("Poner_texto:"):out.append(line[12:].strip())
-                else:out.append(f"[Línea {lineno}] Comando aún no soportado en el ejecutor de interfaz: {line}")
-            self.output.delete("1.0","end");self.output.insert("1.0","\n".join(out) or "Script ejecutado (sin salida).\n\nNota: ejecutor visual de prototipo; el runtime C++ completo todavía no está conectado a esta interfaz.")
-        except Exception as ex:self.output.insert("end",f"\nError: {ex}")
-        self.set_status("Ejecución de prueba · el runtime completo C++ todavía debe integrarse")
+            result=Runtime().run(code)
+            self.output.delete("1.0","end")
+            self.output.insert("1.0",result or "Script ejecutado correctamente (sin salida).")
+            self.set_status("Grafisript ejecutado · intérprete inicial")
+        except Exception as ex:
+            self.output.delete("1.0","end")
+            self.output.insert("1.0",f"Error de Grafisript: {ex}")
+            self.set_status("Grafisript · error de ejecución")
     def build_nodes(self):
         head=tk.Frame(self.nodes_tab,bg=PANEL);head.pack(fill="x")
         tk.Label(head,text="GRAFI-NODOS · editor visual inicial",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(side="left",pad=10)
@@ -219,12 +205,24 @@ class Studio(tk.Tk):
     def node_click(self,e):
         found=self.node_canvas.find_closest(e.x,e.y)
         for i,items in enumerate(self.node_items):
-            if found[0] in items[:3]:self.drag_node=i;self.node_drag(e);return
+            if found[0] in items[:3]:
+                if self.node_pick is None:
+                    self.node_pick=i;self.set_status("Nodo seleccionado · pulsa otro para enlazar")
+                elif self.node_pick!=i:
+                    self.node_links.append((self.node_pick,i));self.node_pick=None;self.draw_node_links()
+                    self.set_status("Conexión visual añadida · todavía no genera lógica")
+                self.drag_node=i;return
+    def draw_node_links(self):
+        self.node_canvas.delete("link")
+        for a,b in self.node_links:
+            A=self.node_items[a];B=self.node_items[b]
+            self.node_canvas.create_line(A[3]+170,A[4]+33,B[3],B[4]+33,fill=GREEN,width=2,arrow="last",tags="link")
     def node_drag(self,e):
         if self.drag_node is None:return
         item,text,port,x,y,name=self.node_items[self.drag_node];dx=e.x-x;dy=e.y-y
         self.node_canvas.coords(item,x+dx,y+dy,x+dx+170,y+dy+65);self.node_canvas.coords(text,x+dx+85,y+dy+20);self.node_canvas.coords(port,x+dx+160,y+dy+26,x+dx+174,y+dy+40)
-        self.node_items[self.drag_node]=(item,text,port,x+dx,y+dy,name)\n        self.node_canvas.delete("link");self.draw_node_links()
+        self.node_items[self.drag_node]=(item,text,port,x+dx,y+dy,name)
+        self.draw_node_links()\n        self.node_canvas.delete("link");self.draw_node_links()
     def build_assets(self):
         self.asset_tree=ttk.Treeview(self.assets_tab,columns=("tipo","ruta"),show="headings");self.asset_tree.heading("tipo",text="Tipo");self.asset_tree.heading("ruta",text="Archivo / ruta");self.asset_tree.column("tipo",width=140);self.asset_tree.pack(fill="both",expand=True,padx=12,pady=12)
         controls=tk.Frame(self.assets_tab,bg=PANEL);controls.pack(fill="x")
