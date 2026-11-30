@@ -1635,12 +1635,20 @@ class Studio(tk.Tk):
                 current=outgoing[current][0]
             order.extend(i for i in range(len(self.node_data)) if i not in seen)
         else:order=list(range(len(self.node_data)))
-        errors=[];executed=0
+        errors=[];executed=0;skip_next=False
         for idx in order:
             d=self.node_data[idx];obj=next((o for o in self.scene_objects if str(o.get("name"))==d.get("target")),None)
             if d["type"]=="Evento" or not d.get("action"):continue
-            if obj is None:errors.append(f"Nodo {idx+1}: selecciona un objeto válido.");continue
             action=d["action"];v=d.get("value","");v2=d.get("value2","")
+            if d["type"]=="Condición":
+                passed=(obj is not None)
+                if action=="Si está visible":passed=bool(obj and obj.get("visible",True))
+                elif action=="Si tiene física":passed=bool(obj and obj.get("physics",True))
+                skip_next=not passed
+                executed+=1
+                continue
+            if skip_next:skip_next=False;continue
+            if obj is None:errors.append(f"Nodo {idx+1}: selecciona un objeto válido.");continue
             try:
                 if action=="Mostrar":obj["visible"]=True
                 elif action=="Ocultar":obj["visible"]=False
@@ -1659,9 +1667,6 @@ class Studio(tk.Tk):
                 elif action=="Elegir animación":obj["animation"]=v
                 elif action=="Reproducir sonido (ruta)":self._play_audio_from_script(v)
                 elif action=="Detener sonido":self.stop_audio()
-                elif action=="Si está visible" and not obj.get("visible",True):continue
-                elif action=="Si tiene física" and not obj.get("physics",True):continue
-                elif action=="Si existe objeto" and obj is None:continue
                 executed+=1
             except (ValueError,TypeError) as exc:errors.append(f"Nodo {idx+1}: valor incorrecto ({exc})")
         self.draw_scene();self.refresh_object_hierarchy()
