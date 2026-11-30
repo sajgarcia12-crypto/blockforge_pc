@@ -123,9 +123,13 @@ class Runtime:
             # parámetros y nombres locales no escapan del ámbito de función.
             for key in list(self.variables):
                 if key not in original:self.variables.pop(key,None)
+            for key in list(self.variable_types):
+                if key not in original_types:self.variable_types.pop(key,None)
             for p in params:
                 if p in original:self.variables[p]=original[p]
                 else:self.variables.pop(p,None)
+                if p in original_types:self.variable_types[p]=original_types[p]
+                else:self.variable_types.pop(p,None)
         finally:
 
         return value
