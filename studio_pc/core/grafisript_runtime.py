@@ -183,8 +183,8 @@ class Runtime:
                 if target.strip() not in self.objects or not 0<=value<=10000:raise GrafisriptError(f"Línea {ln}: fricción u objeto inválido.")
                 self.objects[target.strip()]["friction"]=value;i+=1;continue
             if line.startswith("Velocidad ") and " = " in line:
-                target,expr=line[len("Velocidad "):].split(" = ",1);parts=self._split_args(expr)
-                if len(parts)!=2 or target.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Velocidad requiere objeto y X, Y.")
+                target,expr=line[len("Velocidad "):].split(" = ",1);target=target.strip();target=target[3:].strip() if target.startswith("de ") else target;parts=self._split_args(expr)
+                if len(parts)!=2 or target not in self.objects:raise GrafisriptError(f"Línea {ln}: Velocidad requiere objeto y X, Y.")
                 self.objects[target.strip()]["vx"],self.objects[target.strip()]["vy"]=(float(self._eval(p,depth)) for p in parts);i+=1;continue
             if line.startswith("Actualizar fisica ="):
                 dt=float(self._eval(line.split("=",1)[1],depth))
