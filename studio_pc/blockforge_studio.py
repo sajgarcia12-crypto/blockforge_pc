@@ -1077,7 +1077,15 @@ class Studio(tk.Tk):
                 size_x=max(1.0,float(raw_size[0]));size_y=max(1.0,float(raw_size[1]))
             else:size_x=size_y=max(1.0,float(raw_size))
             if not obj.get("visible",True):continue
-            if x<=e.x<=x+size_x and y<=e.y<=y+size_y:
+            if obj.get("hitbox_enabled",False):
+                hx,hy,hr,hb=hitbox_rect(obj)
+                inside=hx<=e.x<=hr and hy<=e.y<=hb
+            else:
+                angle=float(obj.get("rotation",0.0));dx=e.x-(x+size_x/2);dy=e.y-(y+size_y/2)
+                local_x=dx*math.cos(angle)+dy*math.sin(angle)
+                local_y=-dx*math.sin(angle)+dy*math.cos(angle)
+                inside=abs(local_x)<=size_x/2 and abs(local_y)<=size_y/2
+            if inside:
                 self.selected_object=i
                 self.drag_node=None if obj.get("locked",False) else ("scene",i,e.x-x,e.y-y)
                 self.load_object_inspector(obj);self.refresh_object_hierarchy();self.draw_scene();return
