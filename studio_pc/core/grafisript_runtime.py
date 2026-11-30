@@ -46,7 +46,6 @@ class Runtime:
             state=dict(obj);state["name"]=name
             state.setdefault("x",0.0);state.setdefault("y",0.0);state.setdefault("vx",0.0);state.setdefault("vy",0.0)
             state.setdefault("ax",0.0);state.setdefault("ay",0.0);state.setdefault("size",[32.0,32.0]);state.setdefault("color","#50A0F0")
-            if isinstance(state["size"],(int,float)):state["size"]=[float(state["size"]),float(state["size"])]
             state.setdefault("visible",True);state.setdefault("physics",False);state.setdefault("collisions",True);state.setdefault("friction",0.0)
             self.objects[name]=state
         self.functions={};self.scene="Principal"
@@ -201,11 +200,11 @@ class Runtime:
                         if drop:obj["vx"]=0.0 if abs(obj["vx"])<=drop else obj["vx"]-math.copysign(drop,obj["vx"])
                         old_x,old_y=obj["x"],obj["y"]
                         obj["x"]+=obj["vx"]*step
-                        ow,oh=obj.get("size",[32.0,32.0])
+                        size=obj.get("size",[32.0,32.0]);ow,oh=(size,size) if isinstance(size,(int,float)) else size
                         if obj.get("collisions",True):
                             for other in self.objects.values():
                                 if other is obj or not other.get("visible",True) or not other.get("collisions",True):continue
-                                ox,oy=other.get("x",0),other.get("y",0);sw,sh=other.get("size",[32.0,32.0])
+                                ox,oy=other.get("x",0),other.get("y",0);size=other.get("size",[32.0,32.0]);sw,sh=(size,size) if isinstance(size,(int,float)) else size
                                 overlap_y=obj["y"]<oy+sh and obj["y"]+oh>oy
                                 if overlap_y and obj["vx"]>0 and old_x+ow<=ox and obj["x"]+ow>ox:obj["x"]=ox-ow;obj["vx"]=0
                                 elif overlap_y and obj["vx"]<0 and old_x>=ox+sw and obj["x"]<ox+sw:obj["x"]=ox+sw;obj["vx"]=0
