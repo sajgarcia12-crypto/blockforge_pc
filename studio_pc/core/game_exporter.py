@@ -54,7 +54,7 @@ def prepare_bundle(project_root, snapshot, output_dir, target=None):
             if candidate.exists():p=candidate
         try:
             relative=p.resolve().relative_to(root)
-            if (out/relative).exists():return str(relative).replace("\\\\","/")
+            if (out/relative).exists():return relative.as_posix()
         except (ValueError,OSError):pass
         if p.is_file():
             source=p.resolve()
@@ -71,7 +71,7 @@ def prepare_bundle(project_root, snapshot, output_dir, target=None):
                         dest=candidate;break
                     counter+=1
             if not dest.exists():shutil.copy2(p,dest)
-            portable_path=str(dest.relative_to(out)).replace("\\\\","/")
+            portable_path=dest.relative_to(out).as_posix()
             copied_external[source]=portable_path
             return portable_path
         missing.append(raw);return raw
