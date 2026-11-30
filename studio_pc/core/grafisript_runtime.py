@@ -150,6 +150,27 @@ class Runtime:
                 else:self.variable_types.pop(p,None)
         return value
 
+    def _coerce_input(self,name,raw,line):
+        typ=self.variable_types.get(name)
+        if typ is None:return raw
+        if typ=="texto":return str(raw)
+        if typ=="numero":
+            try:value=float(str(raw).strip())
+            except (TypeError,ValueError) as exc:raise GrafisriptError(f"Línea {line}: entrada para {name} debe ser numérica.") from exc
+            if not math.isfinite(value):raise GrafisriptError(f"Línea {line}: entrada numérica no finita.")
+            return value
+        if typ=="booleano":
+            normalized=str(raw).strip().lower()
+            if normalized in ("verdadero","true","1","si","sí"):return True
+            if normalized in ("falso","false","0","no"):return False
+            raise GrafisriptError(f"Línea {line}: entrada para {name} debe ser Verdadero o Falso.")
+        if typ in ("lista","diccionario"):
+            try:value=ast.literal_eval(str(raw))
+            except (ValueError,SyntaxError) as exc:raise GrafisriptError(f"Línea {line}: entrada para {name} no es un literal válido.") from exc
+            self._validate_assignment(name,value,line)
+            return value
+        return raw
+
     def _validate_assignment(self,name,value,line):
         def finite_tree(item):
             if isinstance(item,float):return math.isfinite(item)
@@ -237,7 +258,11 @@ class Runtime:
                 if name not in self.variables:raise GrafisriptError(f"Línea {ln}: variable no definida: {name}")
                 value=self.variables[name]-self._eval(n,depth);self._validate_assignment(name,value,ln);self.variables[name]=value;i+=1;continue
             if line.startswith("Preguntar ") and " y guardar en " in line:
-                prompt,name=line[10:].split(" y guardar en ",1);self.variables[name.strip()]=self.input_provider(str(self._eval(prompt,depth)));i+=1;continue
+                prompt,name=line[10:].split(" y guardar en ",1);name=name.strip()
+                if name in self.constants:raise GrafisriptError(f"Línea {ln}: no se puede cambiar la constante {name}.")
+                raw=self.input_provider(str(self._eval(prompt,depth)))
+                self.variables[name]=self._coerce_input(name,raw,ln)
+                i+=1;continue
             # API 2D en español, alineada con el runtime C++.
             if line.startswith("Crear escena "):
                 self.scene=str(self._eval(line[len("Crear escena "):],depth));i+=1;continue
