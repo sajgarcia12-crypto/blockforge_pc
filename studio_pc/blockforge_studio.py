@@ -1859,7 +1859,7 @@ class Studio(tk.Tk):
 
     def load_object_script_context(self,obj):
         if obj is None or not hasattr(self,"script_panel_editor"):return
-        self._sync_scripts_panel()
+        self._sync_active_script_editor()
         name=obj.get("attached_script")
         if not name or name not in self.scripts:
             drafts=getattr(self,"_object_script_drafts",{})
