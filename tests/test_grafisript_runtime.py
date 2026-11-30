@@ -172,6 +172,16 @@ class RuntimeTests(unittest.TestCase):
   with self.assertRaisesRegex(GrafisriptError,"se superó el límite"):
    rt.run(source)
 
+ def test_argument_splitter_handles_nested_calls_and_commas_in_strings(self):
+  code='Funcion Eco(texto)\n Retornar texto\nFin_funcion\nMostrar Eco("uno, dos")'
+  self.assertEqual(Runtime().run(code),"uno, dos")
+
+ def test_argument_splitter_rejects_unbalanced_delimiters(self):
+  rt=Runtime()
+  rt.run('Funcion Eco(valor)\n Retornar valor\nFin_funcion')
+  with self.assertRaisesRegex(GrafisriptError,"delimitadores"):
+   rt.call_function("Eco",*[rt._split_args("([1, 2)")])
+
  def test_arithmetic_failures_are_reported_as_language_errors(self):
   with self.assertRaisesRegex(GrafisriptError,"Operación aritmética inválida"):
    Runtime().run("Mostrar 5 / 0")
