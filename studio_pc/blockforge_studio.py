@@ -1971,7 +1971,7 @@ class Studio(tk.Tk):
             except tk.TclError:
                 return
         widget.bind("<KeyRelease>", lambda _e: widget.after_idle(highlight), add="+")
-        widget.bind("<Paste>", lambda _e: widget.after_idle(highlight), add="+")
+        widget.bind("<<Paste>>", lambda _e: widget.after_idle(highlight), add="+")
         widget.bind("<FocusIn>", lambda _e: widget.after_idle(highlight), add="+")
         widget.after_idle(highlight)
 
