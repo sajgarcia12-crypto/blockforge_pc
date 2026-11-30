@@ -16,13 +16,21 @@ class ScriptSceneHost:
         "groups", "animation", "attached_script", "script_enabled", "is_player", "on_ground",
     )
 
-    def __init__(self, scene_objects, scripts, audio_player=None, project_root=None):
+    def __init__(self, scene_objects, scripts, audio_player=None, project_root=None, scene_name="Principal"):
         self.scene_objects = scene_objects
         self.scripts = scripts
+        self.scene_name = str(scene_name or "Principal")
         self.audio_player = audio_player
         self.project_root = str(Path(project_root or Path.cwd()).resolve())
         self.runtimes = {}
         self.errors = []
+
+    @property
+    def requested_scene(self):
+        for runtime in self.runtimes.values():
+            if runtime.scene != self.scene_name:
+                return runtime.scene
+        return None
 
     def _sync_scene_to_runtime(self, runtime):
         for obj in self.scene_objects:
@@ -79,6 +87,7 @@ class ScriptSceneHost:
                 runtime = Runtime(
                     scene_objects=self.scene_objects,
                     audio_player=self.audio_player,
+                    initial_scene=self.scene_name,
                 )
                 runtime.project_root = self.project_root
                 runtime.run(self.scripts[script_name])
