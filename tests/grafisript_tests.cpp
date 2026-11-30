@@ -203,7 +203,7 @@ Actualizar fisica = 0.5
 
     std::vector<std::string> salidas_funciones;
     Runtime funciones("test-project", [&](const std::string& value) { salidas_funciones.push_back(value); });
-    funciones.ejecutar("Crear variable Global = 1\\nFuncion Doble(n)\\n Retornar n * 2\\nFin_funcion\\nFuncion Incrementar()\\n Cambiar Global = Global + 1\\n Retornar Global\\nFin_funcion\\nCrear variable Resultado = Doble(5)\\nMostrar Resultado\\nMostrar Incrementar()\\nMostrar Global");
+    funciones.ejecutar("Crear variable Global = 1\nFuncion Doble(n)\n Retornar n * 2\nFin_funcion\nFuncion Incrementar()\n Cambiar Global = Global + 1\n Retornar Global\nFin_funcion\nCrear variable Resultado = Doble(5)\nMostrar Resultado\nMostrar Incrementar()\nMostrar Global");
     assert(salidas_funciones.size()==3);
     assert(salidas_funciones[0]=="10");
     assert(salidas_funciones[1]=="2");
