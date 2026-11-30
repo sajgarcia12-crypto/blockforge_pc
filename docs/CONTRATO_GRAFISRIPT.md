@@ -70,7 +70,21 @@ Fin_mientras
 ```
 Soportar comparaciones =, >, <, >=, <= y operadores lógicos y, o, no. Añadir límite configurable de iteraciones/tiempo para evitar bloqueos.
 
-## 6. Funciones
+## 6. Grupos de objetos
+Inspirado en el sistema de grupos de Godot, los objetos pueden pertenecer a grupos con nombre para organizarlos y consultarlos sin depender de nombres individuales.
+
+```grafisript
+Crear objeto Jugador
+Crear objeto Guardia
+Añadir Jugador al grupo "Personajes"
+Añadir Guardia al grupo "Personajes"
+Mostrar grupo "Personajes"
+Quitar Guardia del grupo "Personajes"
+```
+
+Añadir un objeto que ya pertenece al grupo no duplica su entrada. Quitar un miembro inexistente no produce error. Consultar un grupo vacío devuelve una salida vacía. Los grupos son etiquetas de organización; no crean todavía señales, jerarquías ni componentes.
+
+## 7. Funciones
 ```grafisript
 Funcion Duplicar Numero
     Devolver Numero * 2
@@ -78,12 +92,12 @@ Fin_funcion
 ```
 Soportar parámetros, ámbito local y Devolver. Informar de funciones inexistentes y argumentos incorrectos.
 
-## 7. Eventos
+## 8. Eventos
 Eventos documentados: `Al_iniciar`, `Al_pulsar`, `Al_cambiar`, `Al_recibir_dato`, `Al_terminar`, `Al_ocurrir_error`, `Al_matar_enemigos`.
 También conservar compatibilidad con los nombres históricos `Poner_texto_al_matar_enemigos` y `Poner_texto_al_conseguir_cosas_del_enemigo` si aparecen en proyectos.
 Los eventos se registran como manejadores y los dispara el motor; no se ejecutan inmediatamente al cargar el script.
 
-## 8. Archivos, módulos y datos
+## 9. Archivos, módulos y datos
 ```grafisript
 Guardar Nombre en "usuario.txt"
 Leer "usuario.txt" y guardar en Nombre
@@ -93,15 +107,15 @@ Sumar_todo(Ventas)
 ```
 Restringir rutas al directorio del proyecto (bloquear .., rutas absolutas no autorizadas y enlaces fuera del proyecto). Los módulos Archivos, Ventanas, Internet, Sonido, Imágenes, Datos y Juegos requieren APIs reales; declarar explícitamente cualquier módulo aún no disponible.
 
-## 9. Matemáticas y comentarios
+## 10. Matemáticas y comentarios
 Operadores: +, -, *, /. Funciones previstas: raíz cuadrada y redondear. Comentarios con #. Cierres de bloques: Fin_si, Fin_repetir, Fin_mientras, Fin_funcion, Fin_evento y Fin_para.
 
-## 10. Automatización
+## 11. Automatización
 ```grafisript
 Para cada Archivo en Carpeta "Informes"
     Mostrar Archivo
 Fin_para
 ```
 
-## 11. Errores
+## 12. Errores
 Cada error debe indicar archivo y línea, describir el problema en español y sugerir una corrección cuando sea posible. No continuar ejecutando tras un error fatal.
