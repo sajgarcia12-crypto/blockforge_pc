@@ -208,6 +208,10 @@ class RuntimeTests(unittest.TestCase):
   with self.assertRaisesRegex(GrafisriptError,"Operación aritmética inválida"):
    Runtime().run("Mostrar 5 / 0")
 
+ def test_incompatible_comparison_reports_language_error(self):
+  with self.assertRaisesRegex(GrafisriptError,"Comparación incompatible"):
+   Runtime().run('Mostrar "texto" > 2')
+
  def test_arithmetic_rejects_nonfinite_result(self):
   with self.assertRaisesRegex(GrafisriptError,"no finito"):
    Runtime().run("Mostrar 1e308 * 1e308")
