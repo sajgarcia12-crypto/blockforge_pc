@@ -142,6 +142,10 @@ class RuntimeTests(unittest.TestCase):
   with self.assertRaisesRegex(GrafisriptError,"Variable no definida"):
    Runtime().run("Mostrar Vidas")
 
+ def test_text_interpolation_rejects_missing_variable(self):
+  with self.assertRaisesRegex(GrafisriptError,"Variable no definida en texto"):
+   Runtime().run('Mostrar "Valor: {NoExiste}"')
+
  def test_typed_number_rejects_text_reassignment(self):
   with self.assertRaisesRegex(GrafisriptError,"conserva el tipo numero"):
    Runtime().run('Crear numero Vida = 3\nCambiar Vida = "mucho"')
