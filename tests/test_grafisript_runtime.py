@@ -88,6 +88,10 @@ class RuntimeTests(unittest.TestCase):
   with self.assertRaisesRegex(GrafisriptError,"Número no finito"):
    Runtime(scene_objects=[{"name":"Heroe"}]).run("Tamaño Heroe = 1e309, 20")
 
+ def test_constant_list_cannot_be_mutated(self):
+  with self.assertRaisesRegex(GrafisriptError,"constante inmutable"):
+   Runtime().run('Crear constante Items = ["a"]\nAñadir "b" a Items')
+
  def test_scene_duplicate_names_are_rejected(self):
   scene=[{"name":"Heroe","x":0,"y":0},{"name":"Heroe","x":10,"y":10}]
   with self.assertRaises(GrafisriptError):Runtime(scene_objects=scene).run("")
