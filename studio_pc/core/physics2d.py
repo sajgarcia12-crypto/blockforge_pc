@@ -58,7 +58,8 @@ def step_physics(objects,velocities,grounded,dt,ground_y=600.0):
                     restitution=max(0.0,min(1.0,_number(obj.get("restitution",0.0),0.0)))
                     vx=-vx*restitution if abs(vx)>30 and restitution>0 else 0.0
                     contacts.add(tuple(sorted((i,j))))
-            before=hitbox_rect(obj);old_y=_number(obj.get("y"),0.0);obj["y"]=old_y+vy*h;landed=False\n            omega=_number(obj.get("angular_velocity",0.0),0.0)
+            before=hitbox_rect(obj);old_y=_number(obj.get("y"),0.0);obj["y"]=old_y+vy*h;landed=False
+            omega=_number(obj.get("angular_velocity",0.0),0.0)
             for j,other in enumerate(objects):
                 if i==j or not obj.get("collisions",True) or not other.get("collisions",True):continue
                 b=hitbox_rect(other);a=hitbox_rect(obj)
