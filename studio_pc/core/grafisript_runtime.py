@@ -4,6 +4,21 @@ OPS={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:ope
 class GrafisriptError(Exception): pass
 class _Return(Exception):
     def __init__(self,value):self.value=value
+
+def _size_xy(value, default=32.0):
+    """Normaliza tamaños antiguos escalares y tamaños actuales [ancho, alto]."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        width = height = float(value)
+    elif isinstance(value, (list, tuple)) and len(value) == 2:
+        width, height = value
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in (width, height)):
+            raise GrafisriptError("El tamaño del objeto debe contener dos números.")
+        width, height = float(width), float(height)
+    else:
+        width = height = float(default)
+    if not all(math.isfinite(v) and 0 < v <= 8192 for v in (width, height)):
+        raise GrafisriptError("El tamaño del objeto está fuera de rango.")
+    return width, height
 def eval_expr(text,variables):
     text=text.strip()
     if text.startswith('"') and text.endswith('"'):
@@ -208,11 +223,11 @@ class Runtime:
                         if drop:obj["vx"]=0.0 if abs(obj["vx"])<=drop else obj["vx"]-math.copysign(drop,obj["vx"])
                         old_x,old_y=obj["x"],obj["y"]
                         obj["x"]+=obj["vx"]*step
-                        size=obj.get("size",[32.0,32.0]);ow,oh=(size,size) if isinstance(size,(int,float)) else size
+                        size=obj.get("size",[32.0,32.0]);ow,oh=_size_xy(size)
                         if obj.get("collisions",True):
                             for other in self.objects.values():
                                 if other is obj or not other.get("visible",True) or not other.get("collisions",True):continue
-                                ox,oy=other.get("x",0),other.get("y",0);size=other.get("size",[32.0,32.0]);sw,sh=(size,size) if isinstance(size,(int,float)) else size
+                                ox,oy=other.get("x",0),other.get("y",0);size=other.get("size",[32.0,32.0]);sw,sh=_size_xy(size)
                                 overlap_y=obj["y"]<oy+sh and obj["y"]+oh>oy
                                 if overlap_y and obj["vx"]>0 and old_x+ow<=ox and obj["x"]+ow>ox:obj["x"]=ox-ow;obj["vx"]=0
                                 elif overlap_y and obj["vx"]<0 and old_x>=ox+sw and obj["x"]<ox+sw:obj["x"]=ox+sw;obj["vx"]=0
@@ -220,7 +235,7 @@ class Runtime:
                         if obj.get("collisions",True):
                             for other in self.objects.values():
                                 if other is obj or not other.get("visible",True) or not other.get("collisions",True):continue
-                                ox,oy=other.get("x",0),other.get("y",0);sw,sh=other.get("size",[32.0,32.0])
+                                ox,oy=other.get("x",0),other.get("y",0);sw,sh=_size_xy(other.get("size",[32.0,32.0]))
                                 overlap_x=obj["x"]<ox+sw and obj["x"]+ow>ox
                                 if overlap_x and obj["vy"]>0 and old_y+oh<=oy and obj["y"]+oh>=oy:obj["y"]=oy-oh;obj["vy"]=0;obj["on_ground"]=True
                                 elif overlap_x and obj["vy"]<0 and old_y>=oy+sh and obj["y"]<=oy+sh:obj["y"]=oy+sh;obj["vy"]=0
@@ -362,7 +377,7 @@ class Runtime:
             t=lines[j].strip()
             if t.startswith("Si ") and t.endswith(" entonces"):stack.append("Si")
             elif t.startswith("Repetir ") and t.endswith(" veces"):stack.append("Repetir")
-            elif t.startswith("Mientras ") and t.endswith(" hacer"):stack.append("Mientras")
+            elif t.startswith("Mientras "):stack.append("Mientras")
             elif t in ("Fin_si","Fin_repetir","Fin_mientras") and stack:stack.pop()
             elif t=="Si_no" and not stack:return j
         return end
