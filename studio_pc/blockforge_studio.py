@@ -411,6 +411,7 @@ class Studio(tk.Tk):
         dialog.wait_window()
 
     def start_scene_preview(self):
+        self._sync_scripts_panel()
         if not self.scene_objects:
             messagebox.showinfo("Prueba de escena","Crea al menos un objeto para probar la escena.");return
         win=tk.Toplevel(self);win.title("BlockForge · Prueba y diagnóstico");win.geometry("1100x720");win.minsize(640,420);win.configure(bg=BG)
