@@ -1,47 +1,50 @@
-# Auditoría de Grafisript PC — 30/11/2026 (revisión y correcciones)
+# Auditoría de Grafisript PC — 30/11/2026 (revisión integral)
 
-Revisión de los runtimes Python PC y C++. La auditoría inicial registró **14 hallazgos**. Esta ronda implementó correcciones para 8 y mantiene 6 pendientes de paridad/funcionalidad nativa. Los resultados de CI se deben consultar antes de considerar la reparación cerrada.
+La auditoría inicial registró 14 hallazgos. En esta ronda, **9 se corrigieron completamente en código**, **3 se ampliaron parcialmente** y **2 quedan pendientes por diferencias de arquitectura/paridad**. Las últimas validaciones de CI deben completarse para cerrar la ronda.
 
-## Corregidos en código (8/14)
+## Corregidos (9/14)
 
-1. **Variables inexistentes ya no se convierten en texto literal:** se reporta variable no definida. También se valida interpolación `{Nombre}`.
-2. **Presupuesto de instrucciones compartido por llamadas anidadas:** funciones no reinician el contador interno; cada llamada externa de ciclo de vida recibe presupuesto nuevo.
+1. **Variables inexistentes:** ya no se interpretan como texto literal; se reporta variable no definida. Interpolación `{Nombre}` también se valida.
+2. **Presupuesto de instrucciones en funciones:** llamadas anidadas comparten el contador; ejecución externa reinicia su presupuesto.
 3. **Repeticiones decimales:** rechazadas, no truncadas.
-4. **Repeticiones negativas y fuera de rango:** rechazadas con mensaje que exige entero 0–10000.
-5. **Variables tipadas:** reasignaciones y operaciones Sumar/Restar respetan tipo y finitud.
-6. **Declaraciones tipadas duplicadas:** ahora producen diagnóstico en lugar de ignorarse.
-7. **Valores numéricos no finitos:** rechazados en expresiones, aritmética, coordenadas, tamaños, física, gravedad, aceleración, velocidad y salto; propiedades numéricas iniciales de escena también se validan.
-8. **Comentarios C++ `//` y bloques `/*...*/`:** reconocimiento corregido. Conteo de Repetir en C++ también exige entero finito en rango.
+4. **Repeticiones negativas/fuera de rango:** rechazadas; rango entero 0–10000.
+5. **Tipos de variables Python:** reasignación, Sumar/Restar e input respetan tipos y finitud.
+6. **Declaraciones tipadas duplicadas:** generan error visible.
+7. **Valores no finitos Python:** rechazados en variables iniciales, expresiones, aritmética, coordenadas, tamaños y física.
+8. **Comentarios C++ `//` y `/*...*/`:** reconocimiento corregido.
+9. **Funciones C++ y Retornar:** añadido registro de funciones, llamadas, argumentos, retorno de valores, variables globales, scope de parámetros/locales y límite de profundidad.
+
+## Parcialmente mejorados (3)
+
+10. **Constantes y variables tipadas C++:** ahora soporta constantes inmutables, numero/texto/booleano y listas tipadas, con validación de asignación; falta tipo diccionario completo.
+12. **Listas C++:** parsing de comas dentro de strings y literales numéricos/booleanos mejorado; la lista nativa todavía representa elementos como texto y no iguala la lista mixta recursiva de Python.
+13. **Entrada C++:** coerción para número, texto, booleano y lista; faltan tipos/diccionarios equivalentes al runtime Python.
+
+## Pendientes de arquitectura (2)
+
+8. **Paridad completa entre runtimes:** no existe todavía una tabla única de comandos/contratos compartida entre Python PC y C++.
+14. **Host C++ de scripts adjuntos por objeto:** el runtime nativo no tiene un host completo equivalente con `Al_iniciar`, `Actualizar(delta)`, cuarentena por objeto y sincronización de escenas. El PC Python sí tiene ese host.
 
 ## Anti-fallas / recuperación segura
 
-- **Rollback de escena** si un script falla al inicializar o durante un frame.
-- **Restauración de variables** al fallar una actualización.
-- **Aislamiento (quarantine):** se desactiva y retira el runtime defectuoso para que no se repita el crash cada frame.
-- **Scripts de otros objetos continúan** ejecutándose aunque uno falle.
-- **Referencias a scripts inexistentes se desactivan** para no generar el mismo error repetidamente.
-- **Registro de recuperación:** script, error, acción tomada y sugerencia de reparación.
-- **Mensajes de ayuda** para variables, tipos, operaciones, repeticiones y comandos desconocidos.
+- Rollback de escena al fallar inicio o actualización de un script.
+- Restauración de variables del frame fallido.
+- Desactivación y aislamiento del script fallido para evitar crash repetido.
+- Los otros scripts continúan.
+- Enlaces a scripts inexistentes se desactivan automáticamente.
+- Registro de incidente con error, acción y sugerencia.
+- Consola independiente restaura la escena ante fallos y muestra mensaje de recuperación.
+- Delta inválido del motor se cambia a 0; delta excesivo se limita a 0.25 s.
+- Inputs numéricos no finitos se descartan.
+- Runtime C++ reinicia el presupuesto de instrucciones en cada ejecución y tiene límites de profundidad.
 
-No se reescribe el código del usuario automáticamente cuando no se conoce su intención. La autocorrección consiste en revertir el estado inestable, aislar el script y dejar diagnóstico; la corrección de código debe ser explícita y segura.
+El motor no reescribe código automáticamente cuando no puede determinar la intención; la recuperación segura restaura estado, aísla y diagnostica. Esto evita “arreglos” que cambien silenciosamente el programa.
 
-## Pendiente (6/14)
+## Pruebas añadidas
 
-9. Funciones y retorno equivalentes en C++.
-10. Constantes y declaraciones tipadas completas en C++.
-11. (Corregido arriba) Comentarios de línea C++ — falta que CI confirme pruebas.
-12. Listas C++ con tipos/elementos y parsing completo comparable a Python.
-13. Coerción y tipos de entrada del usuario consistentes entre runtimes.
-14. Host de scripts C++ con ciclo `Al_iniciar/Actualizar(delta)` y scripts adjuntos por objeto.
+- Python: 105 pruebas en el último ciclo validado antes de los cambios finales.
+- Regresión de variables, tipos, duplicados, finitud, operaciones, repeticiones, argumentos y errores.
+- Host: rollback de inicio/frame, scripts fallidos aislados, scripts sanos continúan, delta/input sanitizados.
+- C++: comentarios, repeticiones, funciones/retornos, tipos, constantes, listas, input y finitud del motor 2D.
 
-## Pruebas agregadas
-
-- Variables inexistentes y texto interpolado.
-- Tipos, duplicados, finitud y operaciones aritméticas.
-- Repeticiones decimales/negativas.
-- Presupuesto de instrucciones en llamadas anidadas.
-- Argumentos con comas en strings, nesting y delimitadores inválidos.
-- Rollback de inicialización y frame, quarantine, y scripts sanos que siguen funcionando.
-- C++: comentarios y conteos de repetición.
-
-**Estado de cierre:** correcciones subidas a la rama `feature/editor-ui-reference`; CI de Python, C++, Windows y Linux todavía debe completar con éxito para darlo por verificado.
+**Estado:** correcciones en la rama `feature/editor-ui-reference`. No declarar cierre final hasta que la última ejecución de CI (validación editor PC + builds Linux/Windows) termine en verde.
