@@ -86,7 +86,7 @@ class Runtime:
                 if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(float(value)):
                     raise GrafisriptError(f"Propiedad {prop} inválida en objeto {name}: se requiere número finito.")
                 state[prop]=float(value)
-            state["size"]=_size_xy(state["size"])
+            _size_xy(state["size"])
             if not isinstance(state["visible"],bool) or not isinstance(state["physics"],bool) or not isinstance(state["collisions"],bool):
                 raise GrafisriptError(f"Propiedades visibles/física/colisiones inválidas en {name}.")
             if any(not isinstance(group,str) for group in state["groups"]):
