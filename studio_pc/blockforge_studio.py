@@ -1940,6 +1940,9 @@ class Studio(tk.Tk):
                 names = tuple(palette)
                 for tag in names:
                     widget.tag_remove("grafi_" + tag, "1.0", "end")
+                for dynamic_tag in widget.tag_names():
+                    if dynamic_tag.startswith("grafi_hex_"):
+                        widget.tag_remove(dynamic_tag, "1.0", "end")
                 # Literal text and comments have priority over command tokens.
                 for match in re.finditer(r'"(?:\\.|[^"\\])*"', text):
                     widget.tag_add("grafi_strings", "1.0+" + str(match.start()) + "c", "1.0+" + str(match.end()) + "c")
