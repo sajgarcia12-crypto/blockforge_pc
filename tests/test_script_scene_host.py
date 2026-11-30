@@ -192,8 +192,8 @@ class ScriptSceneHostTests(unittest.TestCase):
              "attached_script": "ControlMoneda", "script_enabled": True},
         ]
         scripts = {
-            "ControlHeroe": "Funcion Actualizar(delta)\\n Velocidad Heroe = 120, 0\\nFin_funcion",
-            "ControlMoneda": "Funcion Actualizar(delta)\\n Visible Moneda = Falso\\nFin_funcion",
+            "ControlHeroe": "Funcion Actualizar(delta)\n Velocidad Heroe = 120, 0\nFin_funcion",
+            "ControlMoneda": "Funcion Actualizar(delta)\n Visible Moneda = Falso\nFin_funcion",
         }
         host = ScriptSceneHost(scene, scripts)
         self.assertEqual(host.start(), [])
@@ -206,7 +206,7 @@ class ScriptSceneHostTests(unittest.TestCase):
     def test_script_effects_survive_frame_sync_and_are_applied_to_physics(self):
         scene = [{"name": "Heroe", "x": 0, "y": 0, "vx": 0, "vy": 0,
                   "physics": False, "attached_script": "Move", "script_enabled": True}]
-        source = "Funcion Actualizar(delta)\\n Velocidad Heroe = 180, 0\\nFin_funcion"
+        source = "Funcion Actualizar(delta)\n Velocidad Heroe = 180, 0\nFin_funcion"
         host = ScriptSceneHost(scene, {"Move": source})
         self.assertEqual(host.start(), [])
         velocities = {0: [0.0, 0.0]}; grounded = set()
