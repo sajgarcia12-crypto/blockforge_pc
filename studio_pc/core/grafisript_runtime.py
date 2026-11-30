@@ -43,6 +43,10 @@ class Runtime:
             name=str(obj.get("name") or f"Objeto {i+1}").strip()
             if name in self.objects:raise GrafisriptError(f"Nombre de objeto duplicado en la escena: {name}")
             state=dict(obj);state["name"]=name
+            state.setdefault("x",0.0);state.setdefault("y",0.0);state.setdefault("vx",0.0);state.setdefault("vy",0.0)
+            state.setdefault("ax",0.0);state.setdefault("ay",0.0);state.setdefault("size",[32.0,32.0]);state.setdefault("color","#50A0F0")
+            if isinstance(state["size"],(int,float)):state["size"]=[float(state["size"]),float(state["size"])]
+            state.setdefault("visible",True);state.setdefault("physics",False);state.setdefault("collisions",True);state.setdefault("friction",0.0)
             self.objects[name]=state
         self.functions={};self.scene="Principal"
         lines=source.splitlines()
