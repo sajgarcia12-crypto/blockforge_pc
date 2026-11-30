@@ -114,6 +114,20 @@ class Physics2DTests(unittest.TestCase):
         self.assertEqual(velocities[0][1], 0.0)
         self.assertIn((0, 1), contacts)
 
+    def test_gravity_can_be_disabled(self):
+        obj={"x":0,"y":10,"size":10,"gravity_enabled":False}
+        velocities={0:[0.0,0.0]}
+        step_physics([obj],velocities,set(),0.04,ground_y=500)
+        self.assertAlmostEqual(obj["y"],10)
+        self.assertEqual(velocities[0][1],0)
+
+    def test_restitution_bounces_on_world_floor(self):
+        obj={"x":0,"y":70,"size":20,"restitution":0.5}
+        velocities={0:[0.0,200.0]}
+        step_physics([obj],velocities,set(),0.04,ground_y=100)
+        self.assertAlmostEqual(obj["y"],80)
+        self.assertLess(velocities[0][1],0)
+
     def test_invalid_values_are_safely_normalized(self):
         objects = [{"x": float("nan"), "y": 0, "size": -2}]
         step_physics(objects, {0: [float("inf"), 0]}, set(), 0.02)
