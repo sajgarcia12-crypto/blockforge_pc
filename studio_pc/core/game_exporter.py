@@ -28,7 +28,8 @@ def prepare_bundle(project_root, snapshot, output_dir, target=None):
     resources=root/"Recursos"
     def copy_resources():
         if resources.exists():shutil.copytree(resources,out/"Recursos",dirs_exist_ok=True)
-    copy_resources()
+    if resources.exists():copy_resources()
+    else:(out/"Recursos").mkdir(parents=True,exist_ok=True)
     def portable(path):
         if not path:return path
         p=Path(str(path))
@@ -68,9 +69,11 @@ def build_game(project_root,snapshot,output_dir,target=None,progress=None):
     try:
         prepare_bundle(project_root,snapshot,stage,target)
         script=Path(__file__).resolve().parent/"runtime_juego.py"
-        import PyInstaller.__main__
-        args=["--noconfirm","--clean","--onefile","--windowed","--name",name,"--collect-all","PIL","--add-data",str(stage/"game.json")+os.pathsep+"game_data","--add-data",str(stage/"Recursos")+os.pathsep+"Recursos",str(script),"--distpath",str(output),"--workpath",str(stage/"build"),"--specpath",str(stage)]
         if progress:progress("Preparando runtime y recursos…")
+        try:import PyInstaller.__main__
+        except ImportError as exc:raise RuntimeError("Falta PyInstaller. Instálalo con: python -m pip install pyinstaller") from exc
+        args=["--noconfirm","--clean","--onefile","--windowed","--name",name,"--collect-all","PIL","--add-data",str(stage/"game.json")+os.pathsep+"game_data",str(script),"--distpath",str(output),"--workpath",str(stage/"build"),"--specpath",str(stage)]
+        if (stage/"Recursos").exists():args.extend(["--add-data",str(stage/"Recursos")+os.pathsep+"Recursos"])
         PyInstaller.__main__.run(args)
         artifact=output/(name+".exe" if target=="windows" else name)
         if not artifact.exists() or artifact.stat().st_size<100000:raise RuntimeError("PyInstaller terminó pero el ejecutable no apareció o parece incompleto.")
