@@ -212,6 +212,28 @@ Actualizar fisica = 0.5
     assert(salidas_funciones[1]=="2");
     assert(salidas_funciones[2]=="2");
 
+    Runtime matematica("test-project", [&](const std::string& value) { output.push_back(value); });
+    matematica.ejecutar("Mostrar 1e3 + 2\\nMostrar 2.5e-2 * 100");
+    assert(output[output.size()-2] == "1002");
+    assert(output.back() == "2.5");
+
+    Runtime comparaciones("test-project");
+    comparaciones.ejecutar("Crear variable Numero = 12\\nCrear variable Texto = \\"12\\"");
+    bool tipos_distintos=false;
+    try { comparaciones.ejecutar("Si Numero == Texto entonces\\n Mostrar \\"incorrecto\\"\\nFin_si"); }
+    catch (const Error&) { tipos_distintos=true; }
+    // Typed equality should evaluate false without coercing unlike types.
+    assert(!tipos_distintos);
+
+    bool parametros_duplicados=false;
+    try { Runtime invalid("test-project"); invalid.ejecutar("Funcion Doble(x, x)\\n Retornar x\\nFin_funcion"); }
+    catch (const Error&) { parametros_duplicados=true; }
+    assert(parametros_duplicados);
+    bool parametro_invalido=false;
+    try { Runtime invalid("test-project"); invalid.ejecutar("Funcion Doble(2x)\\n Retornar 1\\nFin_funcion"); }
+    catch (const Error&) { parametro_invalido=true; }
+    assert(parametro_invalido);
+
     Runtime overflow("test-project");
     overflow.ejecutar("Crear variable X = 1e308");
     bool suma_overflow_rechazada=false;
