@@ -155,15 +155,15 @@ class Studio(tk.Tk):
                      font=("Segoe UI",9),padx=10,pady=5).pack(side="left",padx=4,pady=4)
         self.modebar=tk.Frame(top,bg="#10141c");self.modebar.pack(side="right",padx=10)
         self.tabs=ttk.Notebook(self);self.tabs.pack(fill="both",expand=True,padx=7,pady=5)
-        self.scene_tab=tk.Frame(self.tabs,bg=BG);self.assets_tab=tk.Frame(self.tabs,bg=BG)
-        self.tabs.add(self.scene_tab,text="Diseño");self.tabs.add(self.assets_tab,text="Recursos")
+        self.scene_tab=tk.Frame(self.tabs,bg=BG);self.assets_tab=tk.Frame(self.tabs,bg=BG);self.scripts_tab=tk.Frame(self.tabs,bg=BG)
+        self.tabs.add(self.scene_tab,text="Diseño");self.tabs.add(self.assets_tab,text="Recursos");self.tabs.add(self.scripts_tab,text="Scripts")
         self.scene_split=tk.PanedWindow(self.scene_tab,orient="vertical",bg=BG,sashwidth=6,relief="flat")
         self.scene_split.pack(fill="both",expand=True,padx=4,pady=3)
         self.bottom_dock=ttk.Notebook(self.scene_split,height=155)
         self.code_dock_visible=True
         self.code_tab=tk.Frame(self.bottom_dock,bg=BG);self.nodes_tab=tk.Frame(self.bottom_dock,bg=BG);self.sprite_tab=tk.Frame(self.bottom_dock,bg=BG)
         self.bottom_dock.add(self.code_tab,text="Grafisript");self.bottom_dock.add(self.nodes_tab,text="Nodos");self.bottom_dock.add(self.sprite_tab,text="Sprites")
-        self.build_scene();self.build_sprite();self.build_code();self.build_nodes();self.build_assets()
+        self.build_scene();self.build_sprite();self.build_code();self.build_scripts_panel();self.build_nodes();self.build_assets()
         self.scene_split.add(self.bottom_dock,minsize=125)
         self.after(180,lambda:self.scene_split.sash_place(0,0,max(360,self.winfo_height()-230)))
         bottom=tk.Frame(self,bg="#10141c",height=26);bottom.pack(fill="x",side="bottom")
@@ -216,6 +216,8 @@ class Studio(tk.Tk):
         tk.Button(scene_actions,text="+ Crear objeto",command=self.add_scene_object,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Button(scene_actions,text="+ Añadir sprite",command=self.add_sprite_to_scene,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Button(scene_actions,text="+ Partículas",command=self.add_particle_emitter,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
+        tk.Button(scene_actions,text="★ Seleccionar como jugador",command=self.set_selected_player,bg="#245a40",fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
+        tk.Button(scene_actions,text="Scripts del objeto",command=self.open_object_scripts,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Label(right,text="INSPECTOR",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10,pady=7)
         self.inspector_name=tk.StringVar(value="Jugador")
         tk.Entry(right,textvariable=self.inspector_name,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=7)
@@ -422,7 +424,7 @@ class Studio(tk.Tk):
         diag=tk.Frame(body,bg=PANEL,width=250);diag.pack(side="right",fill="y");diag.pack_propagate(False)
         tk.Label(diag,text="DIAGNÓSTICO EN TIEMPO REAL",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=8)
         report=tk.Text(diag,bg="#111722",fg=TEXT,wrap="word",height=20,relief="flat");report.pack(fill="both",expand=True,padx=6,pady=5)
-        originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];particles=[];particle_emitters=[dict(e) for e in self.scenes[self.current_scene].get("particle_emitters",[])];player_index=next((i for i,o in enumerate(objects) if o.get('sprite_role')=='Jugador'), self.selected_object if self.selected_object is not None else 0)
+        originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];particles=[];particle_emitters=[dict(e) for e in self.scenes[self.current_scene].get("particle_emitters",[])];player_index=next((i for i,o in enumerate(objects) if o.get("is_player")), next((i for i,o in enumerate(objects) if o.get("sprite_role")=="Jugador"), self.selected_object if self.selected_object is not None else 0))
         player_index=max(0,min(player_index,len(objects)-1));speed=260;velocities={i:[0.0,0.0] for i in range(len(objects))};grounded=set();world_ground=600.0;last=time.time();fps_epoch=last;keys=set();jump_pressed=[False];controls=self._sanitize_controls(getattr(self,"controls_settings",None));left_keys=set(controls["left"]);right_keys=set(controls["right"]);jump_keys=set(controls["jump"]);collision_pairs=set();issues=[];frame_count=0;fps_value=0
         camera_cfg=dict(self._camera_settings());camera_x=objects[player_index].get("x",0)+objects[player_index].get("size",48)/2;camera_y=objects[player_index].get("y",0)+objects[player_index].get("size",48)/2;camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
         world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
@@ -585,7 +587,7 @@ class Studio(tk.Tk):
             if now-int(now)==0:fps_value=frame_count;frame_count=0
             draw();report_status();win.after(16,tick)
         tick()
-        self.set_status("Modo prueba activo · gravedad, suelo, colisiones AABB y diagnóstico en vivo")
+        self.refresh_scripts_panel();self.set_status("Modo prueba activo · jugador asignado, gravedad y colisiones")
     def refresh_scene_selector(self):
         if not hasattr(self,"scene_combo"):return
         names=[s.get("name",f"Escena {i+1}") for i,s in enumerate(self.scenes)]
@@ -1304,6 +1306,7 @@ class Studio(tk.Tk):
         self.code.pack(fill="both",expand=True);self.code.insert("1.0",START_CODE)
         self.scripts={"Principal":START_CODE};self.current_script="Principal"
         self.refresh_script_selector()
+        if hasattr(self,"object_script_combo"):self.refresh_scripts_panel()
 
     def open_large_script_editor(self):
         self._sync_current_script()
@@ -1424,6 +1427,96 @@ class Studio(tk.Tk):
         finally:
             self.output.configure(state="disabled")
             self.output.see("end")
+
+
+    def set_selected_player(self):
+        obj=self.get_selected_object()
+        if obj is None:
+            messagebox.showinfo("Jugador","Selecciona un objeto en la escena o la jerarquía.");return
+        for item in self.scene_objects:item["is_player"]=False
+        obj["is_player"]=True
+        self.refresh_object_hierarchy();self.draw_scene()
+        self.set_status("Jugador principal asignado: "+str(obj.get("name","Objeto")))
+
+    def build_scripts_panel(self):
+        outer=tk.Frame(self.scripts_tab,bg=BG);outer.pack(fill="both",expand=True,padx=8,pady=8)
+        header=tk.Frame(outer,bg=PANEL);header.pack(fill="x")
+        tk.Label(header,text="GRAFISRIPT · SCRIPTS DE OBJETOS",bg=PANEL,fg=ACCENT,font=("Segoe UI",11,"bold")).pack(side="left",padx=10,pady=7)
+        self.object_script_choice=tk.StringVar(value="Principal")
+        self.object_script_combo=ttk.Combobox(header,textvariable=self.object_script_choice,state="readonly",width=24)
+        self.object_script_combo.pack(side="left",padx=5);self.object_script_combo.bind("<<ComboboxSelected>>",lambda e:self.load_scripts_panel())
+        for label,command in [("+ Crear",self.new_script),("Guardar",self.save_script),("Asignar al objeto",self.assign_script_to_object),("Quitar del objeto",self.remove_script_from_object),("▶ Ejecutar",self.run_script_panel)]:
+            tk.Button(header,text=label,command=command,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=3,pady=4)
+        body=tk.PanedWindow(outer,orient="horizontal",bg=BG,sashwidth=5);body.pack(fill="both",expand=True,pady=5)
+        listframe=tk.Frame(body,bg=PANEL,width=210);editframe=tk.Frame(body,bg="#10141c")
+        body.add(listframe,minsize=190);body.add(editframe)
+        tk.Label(listframe,text="OBJETOS / SCRIPT ASIGNADO",bg=PANEL,fg=ACCENT).pack(anchor="w",padx=7,pady=5)
+        self.script_object_tree=ttk.Treeview(listframe,show="tree",selectmode="browse");self.script_object_tree.pack(fill="both",expand=True,padx=5,pady=4)
+        self.script_object_tree.bind("<<TreeviewSelect>>",self.select_script_object)
+        tk.Label(editframe,text="EDITOR GRAFISRIPT · selecciona un script y asigna al objeto",bg=PANEL,fg=MUTED).pack(anchor="w",padx=6,pady=4)
+        self.script_panel_editor=tk.Text(editframe,bg="#10141c",fg="#d8e4f2",insertbackground="white",font=("Consolas",12),wrap="none",undo=True)
+        self.script_panel_editor.pack(fill="both",expand=True,padx=5,pady=5);self.script_panel_editor.insert("1.0",START_CODE)
+        self.refresh_scripts_panel()
+
+    def refresh_scripts_panel(self):
+        if not hasattr(self,"object_script_combo"):return
+        self.object_script_combo["values"]=list(self.scripts)
+        if self.current_script not in self.scripts:self.current_script=next(iter(self.scripts),"Principal")
+        self.object_script_choice.set(self.current_script)
+        self.script_object_tree.delete(*self.script_object_tree.get_children())
+        for index,obj in enumerate(self.scene_objects):
+            attached=obj.get("attached_script","")
+            role=" ★ JUGADOR" if obj.get("is_player") else ""
+            self.script_object_tree.insert("", "end",iid=str(index),text=f"{obj.get('name','Objeto')} · {attached or 'sin script'}{role}")
+
+    def load_scripts_panel(self):
+        target=self.object_script_choice.get()
+        if target not in self.scripts:return
+        self._sync_scripts_panel();self.current_script=target
+        self.script_panel_editor.delete("1.0","end");self.script_panel_editor.insert("1.0",self.scripts[target])
+        self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[target]);self.refresh_script_selector()
+
+    def select_script_object(self,event=None):
+        selection=self.script_object_tree.selection()
+        if not selection:return
+        try:self.selected_object=int(selection[0])
+        except (ValueError,TypeError):return
+        obj=self.scene_objects[self.selected_object];self.load_object_inspector(obj);self.refresh_object_hierarchy();self.draw_scene()
+
+    def assign_script_to_object(self):
+        obj=self.get_selected_object()
+        if obj is None:
+            messagebox.showinfo("Scripts","Selecciona primero un objeto.");return
+        self._sync_scripts_panel();obj["attached_script"]=self.object_script_choice.get();obj["script_enabled"]=True
+        self.refresh_scripts_panel();self.set_status("Script "+obj["attached_script"]+" asignado a "+str(obj.get("name","objeto")))
+
+    def remove_script_from_object(self):
+        obj=self.get_selected_object()
+        if obj is None:return
+        obj.pop("attached_script",None);obj["script_enabled"]=False
+        self.refresh_scripts_panel();self.set_status("Script retirado del objeto")
+
+    def _sync_scripts_panel(self):
+        if hasattr(self,"script_panel_editor") and self.current_script in self.scripts:
+            self.scripts[self.current_script]=self.script_panel_editor.get("1.0","end-1c")
+            if hasattr(self,"code"):self._sync_current_script()
+
+    def run_script_panel(self):
+        self._sync_scripts_panel()
+        try:
+            runtime=Runtime(scene_objects=self.scene_objects,audio_player=self._play_audio_from_script)
+            result=runtime.run(self.scripts.get(self.current_script,""))
+            for obj in self.scene_objects:
+                state=runtime.objects.get(str(obj.get("name","")))
+                if state:
+                    for key in ("x","y","sprite","visible","vx","vy","size","color","physics","collisions","gravity","friction"):
+                        if key in state:obj[key]=state[key]
+            self.draw_scene()
+            messagebox.showinfo("Grafisript","Script ejecutado correctamente.\n\n"+(result or "Sin salida de Mostrar."))
+        except Exception as exc:messagebox.showerror("Grafisript",str(exc))
+
+    def open_object_scripts(self):
+        self.tabs.select(self.scripts_tab);self.refresh_scripts_panel()
 
     def build_nodes(self):
         head=tk.Frame(self.nodes_tab,bg=PANEL);head.pack(fill="x")
@@ -1610,6 +1703,8 @@ class Studio(tk.Tk):
                 self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[self.current_script])
                 if hasattr(self,"script_combo"):self.refresh_script_selector()
                 self.controls_settings=self._sanitize_controls(data.get("controls",self._default_controls()));self.scenes=data.get("scenes",[{"name":"Escena 1","objects":data.get("scene_objects",[])}]);self.scenes=self.scenes or [{"name":"Escena 1","objects":[]}];self.current_scene=max(0,min(int(data.get("current_scene",0)),len(self.scenes)-1));self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.refresh_scene_selector();self.load_camera_settings();self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_fps={name:8 for name in self.sprite_animations};saved_fps=data.get("animation_fps",{});self.animation_fps.update(saved_fps if isinstance(saved_fps,dict) else {});self.animation_loop=bool(data.get("animation_loop",True));self.loop_var.set(self.animation_loop);self.animation_var.set(self.current_animation);self.animation_combo["values"]=list(self.sprite_animations);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(self.animation_fps.get(self.current_animation,data.get("fps","8"))));self.refresh_frames();self.draw_sprite();self.draw_scene()
+                if hasattr(self,"script_panel_editor"):
+                    self.script_panel_editor.delete("1.0","end");self.script_panel_editor.insert("1.0",self.scripts.get(self.current_script,START_CODE));self.refresh_scripts_panel()
                 for a in data.get("assets",[]):self.add_asset(a["path"],a["type"])
                 self.filter_resource_tree()
             except Exception as e:messagebox.showwarning("Proyecto",f"No se pudo leer el archivo de proyecto: {e}")
@@ -1623,7 +1718,8 @@ class Studio(tk.Tk):
         self.sprite_animations[self.current_animation]=self.frames
         self._store_current_scene()
         self._sync_current_script()
-        return {"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"scripts":self.scripts,"current_script":self.current_script,"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"animation_fps":self.animation_fps,"animation_loop":bool(self.loop_var.get()) if hasattr(self,"loop_var") else True,"controls":self._sanitize_controls(getattr(self,"controls_settings",None)),"version":"prototipo-0.4"}
+        self._sync_scripts_panel()
+        return {"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"scripts":self.scripts,"current_script":self.current_script,"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"animation_fps":self.animation_fps,"animation_loop":bool(self.loop_var.get()) if hasattr(self,"loop_var") else True,"controls":self._sanitize_controls(getattr(self,"controls_settings",None)),"version":"prototipo-0.5-scripts"}
 
     @staticmethod
     def _atomic_write(path, content):
