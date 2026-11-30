@@ -1716,7 +1716,7 @@ class Studio(tk.Tk):
         self.script_console_source=source;self.script_console_script_name=script_name
         self.script_console_name.set(script_name)
         self.script_console_output.configure(state="normal");self.script_console_output.delete("1.0","end")
-        self.script_console_output.insert("end",f"> Ejecutando script: {script_name}\\n")
+        self.script_console_output.insert("end",f"> Ejecutando script: {script_name}\n")
         try:
             runtime=Runtime(scene_objects=self.scene_objects,audio_player=self._play_audio_from_script)
             runtime.project_root=str(self.project or Path.cwd())
@@ -1732,7 +1732,7 @@ class Studio(tk.Tk):
                 if len(parameters)==0:runtime.call_function("Actualizar")
                 elif len(parameters)==1:runtime.call_function("Actualizar",1/60)
                 else:raise GrafisriptError("Actualizar acepta cero parámetros o solo delta.")
-            result="\\n".join(map(str,runtime.output))
+            result="\n".join(map(str,runtime.output))
             scene_by_name={str(obj.get("name","")):obj for obj in self.scene_objects}
             for name,state in runtime.objects.items():
                 obj=scene_by_name.get(name)
@@ -1742,15 +1742,15 @@ class Studio(tk.Tk):
                 for key in ("x","y","sprite","visible","vx","vy","size","color","physics","collisions","gravity","friction"):
                     if key in state:obj[key]=state[key]
             self.draw_scene();self.refresh_object_hierarchy()
-            if result.strip():self.script_console_output.insert("end",result+"\\n")
-            else:self.script_console_output.insert("end","Script ejecutado correctamente. (No usó Mostrar para imprimir texto.)\\n")
-            self.script_console_output.insert("end","\\n✓ Ejecución finalizada; objetos sincronizados con la escena.")
+            if result.strip():self.script_console_output.insert("end",result+"\n")
+            else:self.script_console_output.insert("end","Script ejecutado correctamente. (No usó Mostrar para imprimir texto.)\n")
+            self.script_console_output.insert("end","\n✓ Ejecución finalizada; objetos sincronizados con la escena.")
             self.script_console_variables=dict(runtime.variables);self.script_console_runtime=runtime
             self.console_render_variables()
             self.script_console_output.configure(fg=GREEN)
             self.set_status("Grafisript ejecutado · consola abierta con variables")
         except Exception as ex:
-            self.script_console_output.insert("end",f"\\n✗ Error de Grafisript: {ex}")
+            self.script_console_output.insert("end",f"\n✗ Error de Grafisript: {ex}")
             self.script_console_variables=dict(initial_variables or {});self.console_render_variables()
             self.script_console_output.configure(fg="#ff7979")
             self.set_status("Grafisript · error de ejecución")
