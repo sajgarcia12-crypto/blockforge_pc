@@ -82,6 +82,22 @@ class RuntimeTests(unittest.TestCase):
   self.assertNotIn("Temporal",rt.variables)
   self.assertEqual(rt.variables["Contador"],1)
 
+ def test_invalid_expression_is_not_silently_treated_as_text(self):
+  with self.assertRaises(GrafisriptError):
+   Runtime().run("Crear variable Resultado = 1 +")
+
+ def test_global_instruction_budget_stops_unbounded_loop(self):
+  rt=Runtime(instruction_budget=100)
+  with self.assertRaises(GrafisriptError):
+   rt.run("Crear variable Cuenta = 1\nMientras Cuenta > 0\n Mostrar Cuenta\nFin_mientras")
+
+ def test_update_callback_has_fresh_instruction_budget_each_frame(self):
+  rt=Runtime(instruction_budget=100)
+  rt.run("Crear variable Cuenta = 0\nFuncion Actualizar(delta)\n Cambiar Cuenta = Cuenta + 1\nFin_funcion")
+  for _ in range(150):
+   rt.call_function("Actualizar",1/60)
+  self.assertEqual(rt.variables["Cuenta"],150)
+
  def test_unknown_command(self):
   with self.assertRaises(GrafisriptError):Runtime().run('OrdenInventada')
 
