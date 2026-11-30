@@ -126,13 +126,13 @@ class ScriptSceneHostTests(unittest.TestCase):
             "attached_script": "Animacion", "script_enabled": True,
         }]
         source = (
-            "Crear variable Contador = 0\\n"
-            "Funcion Actualizar(delta)\\n"
-            " Cambiar Contador = Contador + 1\\n"
-            " Si Contador >= 2 entonces\\n"
-            "  Visible Heroe = Falso\\n"
-            "  Fisica Heroe = Verdadero\\n"
-            " Fin_si\\n"
+            "Crear variable Contador = 0\n"
+            "Funcion Actualizar(delta)\n"
+            " Cambiar Contador = Contador + 1\n"
+            " Si Contador >= 2 entonces\n"
+            "  Visible Heroe = Falso\n"
+            "  Fisica Heroe = Verdadero\n"
+            " Fin_si\n"
             "Fin_funcion"
         )
         host = ScriptSceneHost(scene, {"Animacion": source})
