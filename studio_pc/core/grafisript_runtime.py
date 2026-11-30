@@ -81,6 +81,16 @@ class Runtime:
             state.setdefault("visible",True);state.setdefault("physics",False);state.setdefault("collisions",True);state.setdefault("friction",0.0)
             state.setdefault("groups",[])
             if not isinstance(state["groups"],list):raise GrafisriptError(f"Los grupos del objeto {name} deben ser una lista.")
+            for prop in ("x","y","vx","vy","ax","ay","friction","gravity","rotation","angular_velocity"):
+                value=state.get(prop,0.0)
+                if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(float(value)):
+                    raise GrafisriptError(f"Propiedad {prop} inválida en objeto {name}: se requiere número finito.")
+                state[prop]=float(value)
+            state["size"]=_size_xy(state["size"])
+            if not isinstance(state["visible"],bool) or not isinstance(state["physics"],bool) or not isinstance(state["collisions"],bool):
+                raise GrafisriptError(f"Propiedades visibles/física/colisiones inválidas en {name}.")
+            if any(not isinstance(group,str) for group in state["groups"]):
+                raise GrafisriptError(f"Los grupos de {name} deben ser texto.")
             self.objects[name]=state
         self.functions={};self.scene=self.initial_scene;self.gravity=980.0;self.camera_target=None
         lines=source.splitlines()
@@ -226,12 +236,14 @@ class Runtime:
             if line.startswith("Posicion "):
                 target,expr=line[len("Posicion "):].split("=",1);parts=self._split_args(expr)
                 if len(parts)!=2 or target.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Posicion requiere objeto y X, Y.")
-                self.objects[target.strip()]["x"],self.objects[target.strip()]["y"]=(float(self._eval(p,depth)) for p in parts);i+=1;continue
+                x,y=(float(self._eval(p,depth)) for p in parts)
+                if not all(math.isfinite(v) for v in (x,y)):raise GrafisriptError(f"Línea {ln}: Posicion requiere coordenadas finitas.")
+                self.objects[target.strip()]["x"],self.objects[target.strip()]["y"]=x,y;i+=1;continue
             if line.startswith("Tamaño "):
                 target,expr=line[len("Tamaño "):].split("=",1);parts=self._split_args(expr)
                 if len(parts)!=2 or target.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Tamaño requiere objeto y ancho, alto.")
                 w,h=(float(self._eval(p,depth)) for p in parts)
-                if min(w,h)<=0 or max(w,h)>8192:raise GrafisriptError(f"Línea {ln}: tamaño fuera de rango.")
+                if not all(math.isfinite(v) for v in (w,h)) or min(w,h)<=0 or max(w,h)>8192:raise GrafisriptError(f"Línea {ln}: tamaño fuera de rango.")
                 self.objects[target.strip()]["size"]=[w,h];i+=1;continue
             if line.startswith("Color "):
                 target,expr=line[len("Color "):].split("=",1);value=str(self._eval(expr,depth)).strip()
@@ -255,16 +267,18 @@ class Runtime:
                 self.objects[target.strip()]["collisions"]=value;i+=1;continue
             if line.startswith("Gravedad ="):
                 value=float(self._eval(line.split("=",1)[1],depth))
-                if not 0<=value<=5000:raise GrafisriptError(f"Línea {ln}: gravedad fuera de rango.")
+                if not math.isfinite(value) or not 0<=value<=5000:raise GrafisriptError(f"Línea {ln}: gravedad fuera de rango.")
                 self.gravity=value;i+=1;continue
             if line.startswith("Aceleracion "):
                 target,expr=line[len("Aceleracion "):].split("=",1);parts=self._split_args(expr)
                 if len(parts)!=2 or target.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Aceleracion requiere objeto y X, Y.")
-                self.objects[target.strip()]["ax"],self.objects[target.strip()]["ay"]=(float(self._eval(p,depth)) for p in parts)
+                ax,ay=(float(self._eval(p,depth)) for p in parts)
+                if not all(math.isfinite(v) for v in (ax,ay)):raise GrafisriptError(f"Línea {ln}: aceleración debe ser finita.")
+                self.objects[target.strip()]["ax"],self.objects[target.strip()]["ay"]=ax,ay
                 self.objects[target.strip()]["physics"]=True;i+=1;continue
             if line.startswith("Friccion "):
                 target,expr=line[len("Friccion "):].split("=",1);value=float(self._eval(expr,depth))
-                if target.strip() not in self.objects or not 0<=value<=10000:raise GrafisriptError(f"Línea {ln}: fricción u objeto inválido.")
+                if target.strip() not in self.objects or not math.isfinite(value) or not 0<=value<=10000:raise GrafisriptError(f"Línea {ln}: fricción u objeto inválido.")
                 self.objects[target.strip()]["friction"]=value;i+=1;continue
             if line.startswith("Velocidad ") and " = " in line:
                 target,expr=line[len("Velocidad "):].split(" = ",1);target=target.strip();target=target[3:].strip() if target.startswith("de ") else target;parts=self._split_args(expr)
@@ -275,7 +289,7 @@ class Runtime:
                 self.objects[target]["physics"]=True;i+=1;continue
             if line.startswith("Actualizar fisica ="):
                 dt=float(self._eval(line.split("=",1)[1],depth))
-                if not 0<=dt<=10:raise GrafisriptError(f"Línea {ln}: intervalo de física fuera de rango.")
+                if not math.isfinite(dt) or not 0<=dt<=10:raise GrafisriptError(f"Línea {ln}: intervalo de física fuera de rango.")
                 remaining=dt
                 while remaining>0:
                     step=min(remaining,1/60)
@@ -314,7 +328,7 @@ class Runtime:
                 target,sep,force=line[len("Saltar "):].partition("=");target=target.strip()
                 if target not in self.objects:raise GrafisriptError(f"Línea {ln}: objeto inexistente.")
                 impulse=float(self._eval(force,depth)) if sep else 420.0
-                if not 0<impulse<=5000:raise GrafisriptError(f"Línea {ln}: fuerza de salto fuera de rango.")
+                if not math.isfinite(impulse) or not 0<impulse<=5000:raise GrafisriptError(f"Línea {ln}: fuerza de salto fuera de rango.")
                 obj=self.objects[target]
                 obj["physics"]=True
                 if obj.get("on_ground",False):obj["vy"]=-impulse;obj["on_ground"]=False
