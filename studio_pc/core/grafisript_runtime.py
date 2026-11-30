@@ -149,6 +149,12 @@ class Runtime:
         return value
 
     def _validate_assignment(self,name,value,line):
+        def finite_tree(item):
+            if isinstance(item,float):return math.isfinite(item)
+            if isinstance(item,(list,tuple)):return all(finite_tree(x) for x in item)
+            if isinstance(item,dict):return all(finite_tree(k) and finite_tree(v) for k,v in item.items())
+            return True
+        if not finite_tree(value):raise GrafisriptError(f"Línea {line}: el valor contiene números no finitos.")
         typ=self.variable_types.get(name)
         if not typ:return
         expected={"numero":(int,float),"texto":(str,),"booleano":(bool,),"lista":(list,),"diccionario":(dict,)}[typ]
