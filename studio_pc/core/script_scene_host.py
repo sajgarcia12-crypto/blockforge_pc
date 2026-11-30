@@ -13,7 +13,7 @@ class ScriptSceneHost:
         "angular_velocity", "gravity_enabled", "terminal_velocity", "restitution",
         "hitbox_enabled", "hitbox_offset_x", "hitbox_offset_y", "hitbox_width",
         "hitbox_height", "move_speed", "move_acceleration", "move_braking",
-        "groups", "animation", "attached_script", "script_enabled", "is_player",
+        "groups", "animation", "attached_script", "script_enabled", "is_player", "on_ground",
     )
 
     def __init__(self, scene_objects, scripts, audio_player=None, project_root=None):
