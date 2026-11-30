@@ -119,3 +119,37 @@ Fin_para
 
 ## 12. Errores
 Cada error debe indicar archivo y línea, describir el problema en español y sugerir una corrección cuando sea posible. No continuar ejecutando tras un error fatal.
+
+
+## 13. Ciclo de vida de scripts en el juego (Studio PC)
+
+Los scripts asignados a objetos ya no se deben ejecutar desde cero en cada fotograma. En la prueba de escena de Studio PC, cada script asignado se inicializa una vez y conserva sus variables durante la partida.
+
+- El código de nivel superior se ejecuta una vez al iniciar la prueba.
+- `Al_iniciar()` es opcional y se llama una vez después de la inicialización.
+- `Actualizar(delta)` es opcional y se llama en cada fotograma. Puede recibir cero parámetros o uno (el tiempo transcurrido en segundos).
+- Las variables globales conservan sus cambios entre llamadas a `Actualizar`; los parámetros y variables locales no se filtran al ámbito global.
+- Las variables de entrada disponibles en `Actualizar` son `Delta`, `Tiempo`, `Tecla_Izquierda`, `Tecla_Derecha` y `Tecla_Saltar`.
+- Los cambios que haga el intérprete sobre los objetos se sincronizan con la escena que se está ejecutando. Los cambios de física se devuelven al intérprete antes del siguiente fotograma.
+
+Ejemplo de movimiento horizontal:
+
+```grafisript
+Funcion Al_iniciar()
+    Velocidad Jugador = 0, 0
+Fin_funcion
+
+Funcion Actualizar(delta)
+    Si Tecla_Derecha entonces
+        Velocidad Jugador = 220, 0
+    Si_no
+        Si Tecla_Izquierda entonces
+            Velocidad Jugador = -220, 0
+        Si_no
+            Velocidad Jugador = 0, 0
+        Fin_si
+    Fin_si
+Fin_funcion
+```
+
+El objeto llamado `Jugador` debe existir en la escena y tener este script asignado. La integración descrita corresponde a la prueba de escena del editor PC; no implica que el runtime C++ independiente ya tenga el mismo ciclo de vida.
