@@ -27,7 +27,8 @@ def eval_expr(text,variables):
     text=re.sub(r"\bverdadero\b","True",text,flags=re.I);text=re.sub(r"\bfalso\b","False",text,flags=re.I);text=re.sub(r"\bnada\b","None",text,flags=re.I)
     text=re.sub(r'\{([A-Za-z_][\w]*)\}',r'\1',text)
     try:node=ast.parse(text,mode="eval").body
-    except SyntaxError:return text.strip().strip('"').strip("'")
+    except SyntaxError as exc:
+        raise GrafisriptError(f"Expresión inválida: {text}") from exc
     def ev(n):
         if isinstance(n,ast.Constant):return n.value
         if isinstance(n,ast.Name):return variables.get(n.id,n.id)
@@ -46,13 +47,15 @@ def eval_expr(text,variables):
         raise GrafisriptError("Expresión no permitida: "+ast.dump(n))
     return ev(node)
 class Runtime:
-    def __init__(self,input_provider=None,scene_objects=None,audio_player=None):
+    def __init__(self,input_provider=None,scene_objects=None,audio_player=None,instruction_budget=100000):
         self.input_provider=input_provider or (lambda prompt:"")
         self.audio_player=audio_player
         self.scene_objects=[dict(obj) for obj in (scene_objects or [])]
         self.project_root=os.getcwd();self.gravity=980.0;self.camera_target=None
+        self.instruction_budget=max(100,int(instruction_budget));self._instruction_count=0
         self.variables={};self.constants=set();self.output=[];self.objects={};self.functions={};self.scene="Principal"
     def run(self,source,initial_variables=None):
+        self._instruction_count=0
         self.variables=dict(initial_variables or {});self.constants=set();self.output=[]
         self.objects={}
         for i,obj in enumerate(self.scene_objects):
@@ -91,6 +94,8 @@ class Runtime:
         params,body=self.functions[name]
         if len(args)!=len(params):raise GrafisriptError(f"{name}: se esperaban {len(params)} argumentos.")
         original=self.variables.copy()
+        previous_instruction_count=self._instruction_count
+        self._instruction_count=0
         for p,v in zip(params,args):self.variables[p]=v
         value=None
         try:
@@ -109,6 +114,8 @@ class Runtime:
             for p in params:
                 if p in original:self.variables[p]=original[p]
                 else:self.variables.pop(p,None)
+        finally:
+            self._instruction_count=previous_instruction_count
         return value
 
     def has_function(self,name):
@@ -124,6 +131,9 @@ class Runtime:
         while i<end:
             raw=lines[i];line=raw.strip();ln=i+1
             if not line or line.startswith("#") or line.startswith("//"):i+=1;continue
+            self._instruction_count+=1
+            if self._instruction_count>self.instruction_budget:
+                raise GrafisriptError(f"Línea {ln}: se superó el límite de {self.instruction_budget} instrucciones por ejecución.")
             if line.startswith("Funcion ") and line.endswith(")"):
                 stop=self._find(lines,i+1,end,("Fin_funcion",));i=stop+1;continue
             if line.startswith("Reproducir sonido "):
