@@ -70,7 +70,7 @@ class Runtime:
             state.setdefault("groups",[])
             if not isinstance(state["groups"],list):raise GrafisriptError(f"Los grupos del objeto {name} deben ser una lista.")
             self.objects[name]=state
-        self.functions={};self.scene=self.initial_scene
+        self.functions={};self.scene=self.initial_scene;self.gravity=980.0;self.camera_target=None
         lines=source.splitlines()
         # Register functions first; function bodies are skipped during top-level pass.
         i=0
