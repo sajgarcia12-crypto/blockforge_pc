@@ -1574,7 +1574,7 @@ class Studio(tk.Tk):
             self.script_panel_editor.delete("1.0","end");self.script_panel_editor.insert("1.0",self.scripts[target])
 
     def new_script(self):
-        self._sync_current_script()
+        self._sync_active_script_editor()
         name=simpledialog.askstring("Nuevo script","Nombre del script (sin extensión):",parent=self)
         if not name:return
         name=name.strip()
@@ -1604,11 +1604,14 @@ class Studio(tk.Tk):
         else:
             self.scripts[name]="# Selecciona un objeto, crea su comportamiento con Actualizar(delta) y asígnale este script.\n"
         self.current_script=name
-        self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[name]);self.refresh_script_selector()
+        self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[name])
+        if hasattr(self,"script_panel_editor"):
+            self.script_panel_editor.delete("1.0","end");self.script_panel_editor.insert("1.0",self.scripts[name])
+        self.refresh_script_selector();self.refresh_scripts_panel()
         self.set_status("Script creado · plantilla de juego lista para el objeto seleccionado")
 
     def rename_script(self):
-        self._sync_current_script()
+        self._sync_active_script_editor()
         name=simpledialog.askstring("Renombrar script","Nuevo nombre:",initialvalue=self.current_script,parent=self)
         if not name:return
         name=name.strip()
@@ -1623,6 +1626,7 @@ class Studio(tk.Tk):
         self.set_status("Script renombrado y referencias actualizadas: "+name)
 
     def delete_script(self):
+        self._sync_active_script_editor()
         if len(self.scripts)<=1:
             messagebox.showinfo("Scripts","Debe quedar al menos un script.");return
         if not messagebox.askyesno("Eliminar script","¿Eliminar "+self.current_script+"?"):return
@@ -1634,6 +1638,8 @@ class Studio(tk.Tk):
                     obj.pop("attached_script",None);obj["script_enabled"]=False
         self.current_script=next(iter(self.scripts))
         self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[self.current_script])
+        if hasattr(self,"script_panel_editor"):
+            self.script_panel_editor.delete("1.0","end");self.script_panel_editor.insert("1.0",self.scripts[self.current_script])
         self.refresh_script_selector();self.refresh_scripts_panel()
         self.set_status("Script eliminado y referencias retiradas de los objetos")
 
@@ -1643,14 +1649,17 @@ class Studio(tk.Tk):
         try:
             name=Path(path).stem;content=Path(path).read_text(encoding="utf-8")
             if name in self.scripts and not messagebox.askyesno("Abrir script","Ya existe un script con ese nombre. ¿Reemplazarlo?"):return
-            self._sync_current_script();self.scripts[name]=content;self.current_script=name
-            self.code.delete("1.0","end");self.code.insert("1.0",content);self.refresh_script_selector()
+            self._sync_active_script_editor();self.scripts[name]=content;self.current_script=name
+            self.code.delete("1.0","end");self.code.insert("1.0",content)
+            if hasattr(self,"script_panel_editor"):
+                self.script_panel_editor.delete("1.0","end");self.script_panel_editor.insert("1.0",content)
+            self.refresh_script_selector()
             self.set_status("Script abierto: "+path)
         except (OSError,UnicodeError) as exc:
             messagebox.showerror("Abrir script",str(exc))
 
     def save_script(self):
-        self._sync_current_script()
+        self._sync_active_script_editor()
         if not self.project:
             messagebox.showinfo("Guardar script","Primero crea o abre un proyecto.");return
         folder=self.project/"Scripts";folder.mkdir(parents=True,exist_ok=True)
@@ -1672,7 +1681,7 @@ class Studio(tk.Tk):
         self.output.configure(state="disabled")
 
     def run_code(self):
-        self._sync_current_script()
+        self._sync_active_script_editor()
         self.execute_script_console(self.scripts.get(self.current_script,""),self.current_script)
 
     def execute_script_console(self,source,script_name="Script",initial_variables=None):
