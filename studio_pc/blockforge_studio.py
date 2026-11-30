@@ -495,6 +495,9 @@ class Studio(tk.Tk):
         bar=tk.Frame(win,bg="#10141c");bar.pack(fill="x")
         tk.Label(bar,text="MODO PRUEBA · WASD/flechas · ESPACIO saltar · ESC cerrar",bg="#10141c",fg=TEXT).pack(side="left",padx=8)
         tk.Button(bar,text="Pantalla completa",command=lambda:toggle_preview_fullscreen(),bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=5)
+        ratio_menu=tk.Menubutton(bar,text="Formato de pantalla ▾",bg=PANEL2,fg=TEXT,relief="flat");ratio_menu.menu=tk.Menu(ratio_menu,tearoff=0);ratio_menu["menu"]=ratio_menu.menu
+        for ratio,label in [(None,"Libre"),(16/9,"16:9 Horizontal"),(4/3,"4:3 Clásico"),(1.0,"1:1 Cuadrado"),(9/16,"9:16 Vertical")]:ratio_menu.menu.add_command(label=label,command=lambda value=ratio:change_preview_ratio(value))
+        ratio_menu.pack(side="right",padx=5)
         tk.Button(bar,text="↻ Reiniciar",command=lambda:reset(),bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=5)
         tk.Button(bar,text="■ Detener",command=win.destroy,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=5)
         body=tk.Frame(win,bg=BG);body.pack(fill="both",expand=True)
@@ -635,6 +638,15 @@ class Studio(tk.Tk):
         def toggle_preview_fullscreen():
             is_full=str(win.attributes("-fullscreen")).lower() in ("1","true")
             win.attributes("-fullscreen",not is_full)
+        def change_preview_ratio(ratio):
+            if ratio is None:return
+            view_width=850
+            view_height=max(360,int(view_width/ratio))
+            total_width=view_width+250+24
+            total_height=view_height+48
+            win.attributes("-fullscreen",False)
+            win.geometry(f"{total_width}x{total_height}")
+            self.set_status(f"Formato de vista de prueba: {ratio:.3g}:1")
         def key_down(e):
             nonlocal transition_overlay,objects,originals,player_index,velocities,camera_cfg,camera_zoom,camera_x,camera_y
             key=e.keysym.lower()
