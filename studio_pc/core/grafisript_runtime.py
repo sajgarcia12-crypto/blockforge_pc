@@ -129,6 +129,12 @@ class Runtime:
                 name=line.split(" ",2)[2].strip()
                 if name in self.objects:raise GrafisriptError(f"Línea {ln}: objeto duplicado: {name}")
                 self.objects[name]={"x":0.0,"y":0.0,"vx":0.0,"vy":0.0,"sprite":None,"visible":True};i+=1;continue
+            if line.startswith("Velocidad de ") and " = " in line:
+                target,expr=line[len("Velocidad de "):].split(" = ",1);parts=self._split_args(expr)
+                if len(parts)!=2 or target.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Velocidad requiere objeto y dos valores.")
+                vx,vy=(self._eval(part,depth) for part in parts)
+                if any(isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v) for v in (vx,vy)):raise GrafisriptError(f"Línea {ln}: velocidad debe ser numérica y finita.")
+                self.objects[target.strip()]["vx"]=vx;self.objects[target.strip()]["vy"]=vy;i+=1;continue
             if line.startswith("Mover ") and " a " in line:
                 name,coords=line[6:].split(" a ",1);parts=[p.strip() for p in coords.split(",")]
                 if len(parts)!=2 or name.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Mover requiere objeto existente y X, Y.")
