@@ -177,6 +177,10 @@ class RuntimeTests(unittest.TestCase):
   rt.run('Velocidad Jugador = 100, 0\nActualizar fisica = 0.2')
   self.assertLessEqual(rt.objects['Jugador']['x'],10.001)
 
+ def test_initial_variables_reject_nonfinite_values(self):
+  with self.assertRaisesRegex(GrafisriptError,"contiene números no finitos"):
+   Runtime().run("Mostrar 1",initial_variables={"Sensor":float("nan")})
+
  def test_unknown_variable_is_reported_instead_of_becoming_text(self):
   with self.assertRaisesRegex(GrafisriptError,"Variable no definida"):
    Runtime().run("Mostrar Vidas")
