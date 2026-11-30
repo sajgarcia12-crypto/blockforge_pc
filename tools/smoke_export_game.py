@@ -1,6 +1,7 @@
 """Build and launch a tiny exported game as a CI smoke test."""
 import platform,subprocess,sys,tempfile
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from studio_pc.core.game_exporter import build_game
 def main():
  target=platform.system().lower()
