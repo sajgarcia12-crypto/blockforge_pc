@@ -30,3 +30,14 @@ BlockForge Studio PC continúa en desarrollo. La creación del ejecutable no sig
 4. Extrae el ejecutable, dale permiso de ejecución si el sistema lo solicita y ejecútalo.
 
 La compilación Linux empaqueta el programa con PyInstaller en un ejecutable independiente. El usuario no necesita instalar Python, aunque Tkinter/GUI del sistema y compatibilidad de distribución de Linux pueden variar según la versión.
+
+
+## Transiciones entre salas / escenas (experimental)
+
+El runtime exportado admite transiciones con fundido a negro y aparición en un punto de entrada.
+
+- **Editor de escena:** crea al menos dos escenas y pulsa **+ Zona transición**. Elige la escena de destino y las coordenadas X/Y donde aparecerá el jugador. La zona creada es un objeto sin físicas/colisiones; cuando el jugador la toca, el juego inicia el fundido y cambia de escena.
+- **Grafisript:** en un script asociado a un objeto, usa `Transicion a "Nombre de escena"`. El comando solicita una transición con fundido; el nombre debe coincidir con una escena existente.
+- **Grafi-Nodos:** crea un nodo **Escena**, elige el objeto que será la zona, selecciona **Crear zona transición**, escribe el nombre de destino en Valor y las coordenadas de entrada como `X,Y` en Segundo valor; ejecutar los nodos guarda la configuración de la zona.
+
+Las zonas y los comandos de transición se ejecutan en el runtime de juego exportado. El preview/editor todavía no reproduce el fundido completo como juego y esta función es experimental; validar la exportación y sus escenas antes de distribuir.
