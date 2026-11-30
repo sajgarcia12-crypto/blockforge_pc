@@ -22,6 +22,25 @@ Mostrar "OK"
     assert(std::get<double>(vm.variables().at("Vida")) == 15);
     assert(std::get<Lista>(vm.variables().at("Inventario")).size() == 2);
 
+    std::vector<std::string> salida_grupos;
+    Runtime grupos("test-project", [&](const std::string& value) { salida_grupos.push_back(value); });
+    grupos.ejecutar(R"(
+Crear objeto Jugador
+Crear objeto Guardia
+Añadir Jugador al grupo "Personajes"
+Añadir Guardia al grupo "Personajes"
+Añadir Jugador al grupo "Personajes"
+Mostrar grupo "Personajes"
+Quitar Guardia del grupo "Personajes"
+Mostrar grupo "Personajes"
+)");
+    assert(salida_grupos.size() == 2);
+    assert(salida_grupos[0] == "Jugador, Guardia");
+    assert(salida_grupos[1] == "Jugador");
+    assert(grupos.mundo_2d().pertenece_grupo("Jugador", "Personajes"));
+    assert(!grupos.mundo_2d().pertenece_grupo("Guardia", "Personajes"));
+    assert(grupos.mundo_2d().objetos_en_grupo("Personajes").size() == 1);
+
     bool bad = false;
     try {
         vm.ejecutar("Sumar 1 a NoExiste");
