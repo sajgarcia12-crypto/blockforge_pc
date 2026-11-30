@@ -1,0 +1,69 @@
+import unittest
+
+from studio_pc.core.script_scene_host import ScriptSceneHost
+
+
+class ScriptSceneHostTests(unittest.TestCase):
+    def test_attached_script_initializes_once_and_updates_live_scene(self):
+        scene = [{
+            "name": "Heroe", "x": 0, "y": 0, "size": 32,
+            "attached_script": "Jugador", "script_enabled": True,
+        }]
+        source = (
+            "Crear variable Cuenta = 0\n"
+            "Funcion Al_iniciar()\n"
+            " Mover Heroe a 5, 10\n"
+            "Fin_funcion\n"
+            "Funcion Actualizar(delta)\n"
+            " Cambiar Cuenta = Cuenta + 1\n"
+            " Mover Heroe a Cuenta * 10, 20\n"
+            "Fin_funcion"
+        )
+        host = ScriptSceneHost(scene, {"Jugador": source})
+        self.assertEqual(host.start(), [])
+        self.assertEqual((scene[0]["x"], scene[0]["y"]), (5, 10))
+        host.update(1 / 60, now=1.0)
+        host.update(1 / 60, now=1.02)
+        self.assertEqual((scene[0]["x"], scene[0]["y"]), (20, 20))
+        self.assertEqual(host.runtimes["Jugador"].variables["Cuenta"], 2)
+
+    def test_attached_script_can_read_live_input_and_delta(self):
+        scene = [{
+            "name": "Heroe", "x": 0, "y": 0,
+            "attached_script": "Control", "script_enabled": True,
+        }]
+        source = (
+            "Funcion Actualizar(delta)\n"
+            " Si Tecla_Derecha entonces\n"
+            "  Cambiar Heroe_x = Delta * 100\n"
+            " Fin_si\n"
+            "Fin_funcion"
+        )
+        host = ScriptSceneHost(scene, {"Control": source})
+        self.assertEqual(host.start(), [])
+        host.update(0.25, {"Tecla_Derecha": True})
+        self.assertEqual(host.runtimes["Control"].variables["Heroe_x"], 25)
+
+    def test_script_created_objects_are_added_to_live_scene(self):
+        scene = [{
+            "name": "Heroe", "attached_script": "Spawner",
+            "script_enabled": True,
+        }]
+        host = ScriptSceneHost(scene, {"Spawner": "Crear objeto Moneda\nMover Moneda a 40, 50"})
+        self.assertEqual(host.start(), [])
+        self.assertEqual(len(scene), 2)
+        self.assertEqual((scene[1]["name"], scene[1]["x"], scene[1]["y"]), ("Moneda", 40, 50))
+
+    def test_disabled_script_does_not_execute(self):
+        scene = [{
+            "name": "Heroe", "x": 0, "attached_script": "Off",
+            "script_enabled": False,
+        }]
+        host = ScriptSceneHost(scene, {"Off": "Mover Heroe a 100, 100"})
+        self.assertEqual(host.start(), [])
+        self.assertEqual(scene[0]["x"], 0)
+        self.assertEqual(host.runtimes, {})
+
+
+if __name__ == "__main__":
+    unittest.main()
