@@ -164,7 +164,7 @@ Actualizar fisica = 0.5
     presupuesto.ejecutar(carga);
 
     Runtime tipadas("test-project");
-    tipadas.ejecutar("Crear numero Edad = 12\\nCambiar Edad = 13\\nCrear texto Nombre = \"Ana\"\\nCrear booleano Activo = Verdadero");
+    tipadas.ejecutar("Crear numero Edad = 12\nCambiar Edad = 13\nCrear texto Nombre = \"Ana\"\nCrear booleano Activo = Verdadero");
     assert(std::get<double>(tipadas.variables().at("Edad")) == 13);
     assert(std::get<std::string>(tipadas.variables().at("Nombre")) == "Ana");
     assert(std::get<bool>(tipadas.variables().at("Activo")));
