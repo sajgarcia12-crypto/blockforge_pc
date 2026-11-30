@@ -231,6 +231,7 @@ class Studio(tk.Tk):
         tk.Button(scene_actions,text="+ Crear objeto",command=self.add_scene_object,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Button(scene_actions,text="+ Añadir sprite importado",command=self.add_sprite_to_scene,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Button(scene_actions,text="+ Añadir sprite dibujado",command=self.add_current_sprite_to_scene,bg="#245a40",fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
+        tk.Button(scene_actions,text="+ Zona transición",command=self.add_transition_zone,bg="#255c83",fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Button(scene_actions,text="+ Partículas",command=self.add_particle_emitter,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Button(scene_actions,text="▶ Probar partículas",command=self.preview_particles,bg="#245a40",fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Button(scene_actions,text="★ Seleccionar como jugador",command=self.set_selected_player,bg="#245a40",fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
@@ -1056,6 +1057,26 @@ class Studio(tk.Tk):
             messagebox.showerror("Nuevo objeto","Ya existe un objeto con ese nombre en esta escena.");return
         obj={"name":name or "Objeto","x":80+len(self.scene_objects)*36,"y":100+len(self.scene_objects)*24,"size":48,"color":"#4777b6","physics":True,"gravity":980,"friction":5,"collisions":True,"sprite":None}
         self.scene_objects.append(obj);self.selected_object=len(self.scene_objects)-1;self.load_object_inspector(obj);self.refresh_object_hierarchy();self.draw_scene();self.set_status("Objeto creado")
+    def add_transition_zone(self):
+        if len(self.scenes)<2:
+            messagebox.showinfo("Zona de transición","Crea otra escena primero para configurar un destino.");return
+        names=[str(s.get("name","Escena")) for s in self.scenes if s is not self.scenes[self.current_scene]]
+        target=simpledialog.askstring("Zona de transición","Nombre exacto de la escena destino:\\n"+", ".join(names))
+        if not target:return
+        target=target.strip()
+        if target not in names:
+            messagebox.showerror("Zona de transición","Destino inválido. Elige una escena existente diferente a la actual.");return
+        try:
+            sx=float(simpledialog.askstring("Punto de entrada","X de aparición en destino:",initialvalue="100") or "100")
+            sy=float(simpledialog.askstring("Punto de entrada","Y de aparición en destino:",initialvalue="100") or "100")
+        except ValueError:
+            messagebox.showerror("Zona de transición","El punto de entrada debe ser numérico.");return
+        name="Zona_"+target.replace(" ","_")
+        used={str(o.get("name","")).casefold() for o in self.scene_objects};base=name;num=2
+        while name.casefold() in used:name=f"{base}_{num}";num+=1
+        obj={"name":name,"x":80+len(self.scene_objects)*30,"y":80+len(self.scene_objects)*24,"size":[80,48],"color":"#29b8d8","visible":True,"physics":False,"collisions":False,"transition_zone":{"scene":target,"spawn":[sx,sy],"fade_seconds":0.35}}
+        self.scene_objects.append(obj);self.selected_object=len(self.scene_objects)-1
+        self.load_object_inspector(obj);self.refresh_object_hierarchy();self.draw_scene();self.set_status("Zona de transición creada → "+target)
     def load_object_inspector(self,obj):
         self.inspector_name.set(obj["name"]);self.inspector_x.set(str(obj["x"]));self.inspector_y.set(str(obj["y"]))
         self.physics_enabled.set(obj.get("physics",True));self.gravity_var.set(str(obj.get("gravity",980)));self.friction_var.set(str(obj.get("friction",5)));self.collisions_enabled.set(obj.get("collisions",True));self.object_animation_var.set(obj.get("animation","Reposo"));self.object_animation_combo["values"]=list(self.sprite_animations)
