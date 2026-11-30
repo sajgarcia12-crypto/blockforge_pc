@@ -99,12 +99,12 @@ class RuntimeTests(unittest.TestCase):
 
 
  def test_nested_while_without_hacer_inside_if_else(self):
-  code='Crear variable Cuenta = 2\\nSi Cuenta > 0 entonces\\n Mientras Cuenta > 0\\n  Restar 1 a Cuenta\\n Fin_mientras\\nSi_no\\n Mostrar "incorrecto"\\nFin_si\\nMostrar Cuenta'
+  code='Crear variable Cuenta = 2\nSi Cuenta > 0 entonces\n Mientras Cuenta > 0\n  Restar 1 a Cuenta\n Fin_mientras\nSi_no\n Mostrar "incorrecto"\nFin_si\nMostrar Cuenta'
   self.assertEqual(Runtime().run(code),'0')
  def test_runtime_physics_accepts_legacy_scalar_sizes(self):
   scene=[{'name':'Jugador','x':0,'y':0,'size':20,'physics':True,'collisions':True},{'name':'Pared','x':30,'y':0,'size':40,'physics':False,'collisions':True}]
   rt=Runtime(scene_objects=scene)
-  rt.run('Velocidad Jugador = 100, 0\\nActualizar fisica = 0.2')
+  rt.run('Velocidad Jugador = 100, 0\nActualizar fisica = 0.2')
   self.assertLessEqual(rt.objects['Jugador']['x'],10.001)
 
 if __name__=='__main__':unittest.main()
