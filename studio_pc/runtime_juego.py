@@ -20,8 +20,12 @@ class Game:
   self.canvas=tk.Canvas(self.win,bg="#18202c",highlightthickness=0);self.canvas.pack(fill="both",expand=True)
   self.keys=set();self.win.bind("<KeyPress>",lambda e:self.keys.add(e.keysym.lower()));self.win.bind("<KeyRelease>",lambda e:self.keys.discard(e.keysym.lower()));self.win.bind("<Escape>",lambda e:self.win.destroy())
   self.objects=[];self.velocities={};self.grounded=set();self.pairs=set();self.particles=[];self.last=time.perf_counter();self.fps_time=self.last;self.fps_count=0;self.fps=0;self.scenehost=None
+  if not self.scenes:raise ValueError('El juego exportado no contiene escenas.')
   self.load_scene(0);self.win.after(16,self.tick)
+ def scene_index_by_name(self,name):
+  return next((i for i,scene in enumerate(self.scenes) if str(scene.get('name',''))==str(name)),None)
  def load_scene(self,index):
+  if not isinstance(index,int) or index<0 or index>=len(self.scenes):raise IndexError('Índice de escena inválido.')
   self.scene_index=index;scene=self.scenes[index];self.objects=[dict(o) for o in scene.get("objects",[])];self.player=next((i for i,o in enumerate(self.objects) if o.get("is_player") or o.get("sprite_role")=="Jugador"),0)
   self.velocities={i:[float(o.get("vx",0)),float(o.get("vy",0))] for i,o in enumerate(self.objects)};self.grounded=set();self.pairs=set()
   self.cfg=scene.get("camera",{});self.zoom=max(.5,min(3,float(self.cfg.get("zoom",1))));self.world_w=max(1,float(self.cfg.get("world_width",2000)));self.world_h=max(1,float(self.cfg.get("world_height",600)));self.cx=self.cy=0
