@@ -138,4 +138,42 @@ class RuntimeTests(unittest.TestCase):
   rt.run('Velocidad Jugador = 100, 0\nActualizar fisica = 0.2')
   self.assertLessEqual(rt.objects['Jugador']['x'],10.001)
 
-if __name__=='__main__':unittest.main()
+ def test_unknown_variable_is_reported_instead_of_becoming_text(self):
+  with self.assertRaisesRegex(GrafisriptError,"Variable no definida"):
+   Runtime().run("Mostrar Vidas")
+
+ def test_typed_number_rejects_text_reassignment(self):
+  with self.assertRaisesRegex(GrafisriptError,"conserva el tipo numero"):
+   Runtime().run('Crear numero Vida = 3\nCambiar Vida = "mucho"')
+
+ def test_typed_number_rejects_nonfinite_assignment(self):
+  with self.assertRaises(GrafisriptError):
+   Runtime().run("Crear numero Valor = 1e309")
+
+ def test_typed_declaration_duplicate_is_diagnostic(self):
+  with self.assertRaisesRegex(GrafisriptError,"ya declarada"):
+   Runtime().run("Crear numero Edad = 10\nCrear numero Edad = 12")
+
+ def test_repeat_requires_integer_count(self):
+  with self.assertRaisesRegex(GrafisriptError,"entero entre 0 y 10000"):
+   Runtime().run("Repetir 2.5 veces\n Mostrar 1\nFin_repetir")
+
+ def test_repeat_rejects_negative_count(self):
+  with self.assertRaisesRegex(GrafisriptError,"entero entre 0 y 10000"):
+   Runtime().run("Repetir -1 veces\n Mostrar 1\nFin_repetir")
+
+ def test_nested_function_calls_share_instruction_budget(self):
+  rt=Runtime(instruction_budget=12)
+  source="Funcion Recurse()\n Recurse()\nFin_funcion\nRecurse()"
+  with self.assertRaisesRegex(GrafisriptError,"se superó el límite"):
+   rt.run(source)
+
+ def test_arithmetic_failures_are_reported_as_language_errors(self):
+  with self.assertRaisesRegex(GrafisriptError,"Operación aritmética inválida"):
+   Runtime().run("Mostrar 5 / 0")
+
+ def test_arithmetic_rejects_nonfinite_result(self):
+  with self.assertRaisesRegex(GrafisriptError,"no finito"):
+   Runtime().run("Mostrar 1e308 * 1e308")
+
+ if __name__=='__main__':unittest.main()
