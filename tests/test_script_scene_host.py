@@ -261,6 +261,33 @@ class ScriptSceneHostTests(unittest.TestCase):
         errors = host.start()
         self.assertTrue(errors)
         self.assertNotIn("Fallido", host.runtimes)
+    def test_invalid_frame_delta_is_recovered_as_zero(self):
+        scene=[{"name":"Heroe","attached_script":"Delta","script_enabled":True}]
+        scripts={"Delta":"Crear variable Recibido = -1\nFuncion Actualizar(delta)\n Cambiar Recibido = Delta\nFin_funcion"}
+        host=ScriptSceneHost(scene,scripts)
+        self.assertEqual(host.start(),[])
+        host.update(float("nan"))
+        self.assertEqual(host.runtimes["Delta"].variables["Recibido"],0)
+        self.assertEqual(host.recovery_events[-1]["action"],"clamp delta to zero")
+
+    def test_large_frame_delta_is_clamped(self):
+        scene=[{"name":"Heroe","attached_script":"Delta","script_enabled":True}]
+        scripts={"Delta":"Crear variable Recibido = 0\nFuncion Actualizar(delta)\n Cambiar Recibido = Delta\nFin_funcion"}
+        host=ScriptSceneHost(scene,scripts)
+        self.assertEqual(host.start(),[])
+        host.update(1.5)
+        self.assertEqual(host.runtimes["Delta"].variables["Recibido"],0.25)
+
+    def test_nonfinite_engine_input_is_discarded_without_quarantining_script(self):
+        scene=[{"name":"Heroe","attached_script":"Input","script_enabled":True}]
+        scripts={"Input":"Crear variable Sensor = 2\nFuncion Actualizar(delta)\n Cambiar Sensor = Sensor + 1\nFin_funcion"}
+        host=ScriptSceneHost(scene,scripts)
+        self.assertEqual(host.start(),[])
+        host.update(0.016,inputs={"Sensor":float("inf")})
+        self.assertIn("Input",host.runtimes)
+        self.assertEqual(host.runtimes["Input"].variables["Sensor"],3)
+        self.assertTrue(any("Entrada Sensor no finita descartada" in error for error in host.errors))
+
     def test_disabled_script_does_not_execute(self):
         scene = [{
             "name": "Heroe", "x": 0, "attached_script": "Off",
