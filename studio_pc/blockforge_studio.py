@@ -265,10 +265,10 @@ class Studio(tk.Tk):
         tk.Label(col,text="Offsets y dimensiones en píxeles.",bg=PANEL,fg=MUTED,font=("Segoe UI",8)).pack(anchor="w",padx=4)
         cam=group("Cámara 2D")
         self.camera_follow=tk.BooleanVar(value=True);self.camera_smooth=tk.StringVar(value="8");self.camera_zoom=tk.StringVar(value="1.0");self.camera_bounds=tk.BooleanVar(value=True)
-        self.camera_world_width=tk.StringVar(value="2000");self.camera_world_height=tk.StringVar(value="600")
+        self.camera_world_width=tk.StringVar(value="2000");self.camera_world_height=tk.StringVar(value="600");self.camera_offset_x=tk.StringVar(value="0");self.camera_offset_y=tk.StringVar(value="0");self.camera_deadzone_x=tk.StringVar(value="0");self.camera_deadzone_y=tk.StringVar(value="0")
         tk.Checkbutton(cam,text="Seguir jugador",variable=self.camera_follow,bg=PANEL,fg=TEXT,selectcolor=PANEL2).pack(anchor="w",padx=2)
         tk.Checkbutton(cam,text="Limitar a los bordes del mundo",variable=self.camera_bounds,bg=PANEL,fg=TEXT,selectcolor=PANEL2).pack(anchor="w",padx=2)
-        for label,var in [("Suavizado (1-20)",self.camera_smooth),("Zoom (0.5-2.5)",self.camera_zoom),("Ancho del mundo",self.camera_world_width),("Alto del mundo",self.camera_world_height)]:
+        for label,var in [("Suavizado (1-20)",self.camera_smooth),("Zoom (0.5-2.5)",self.camera_zoom),("Ancho del mundo",self.camera_world_width),("Alto del mundo",self.camera_world_height),("Desplazamiento X",self.camera_offset_x),("Desplazamiento Y",self.camera_offset_y),("Zona muerta X (px)",self.camera_deadzone_x),("Zona muerta Y (px)",self.camera_deadzone_y)]:
             row=tk.Frame(cam,bg=PANEL);row.pack(fill="x",padx=3);tk.Label(row,text=label,bg=PANEL,fg=MUTED).pack(side="left");tk.Entry(row,textvariable=var,width=7,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right")
         tk.Button(cam,text="Aplicar cámara a escena",command=self.apply_camera_settings,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=4)
         # Empaquetar el lienzo después de las barras para reservarles espacio real.
@@ -277,7 +277,7 @@ class Studio(tk.Tk):
         self.draw_scene()
     def _camera_settings(self):
         if not self.scenes:return {}
-        return self.scenes[self.current_scene].setdefault("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True,"world_width":2000.0,"world_height":600.0})
+        return self.scenes[self.current_scene].setdefault("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True,"world_width":2000.0,"world_height":600.0,"offset_x":0.0,"offset_y":0.0,"deadzone_x":0.0,"deadzone_y":0.0})
 
     def load_camera_settings(self):
         cfg=self._camera_settings()
@@ -286,18 +286,18 @@ class Studio(tk.Tk):
         self.camera_zoom.set(str(cfg.get("zoom",1.0)))
         self.camera_bounds.set(bool(cfg.get("bounds",True)))
         self.camera_world_width.set(str(cfg.get("world_width",2000.0)))
-        self.camera_world_height.set(str(cfg.get("world_height",600.0)))
+        self.camera_world_height.set(str(cfg.get("world_height",600.0)));self.camera_offset_x.set(str(cfg.get("offset_x",0.0)));self.camera_offset_y.set(str(cfg.get("offset_y",0.0)));self.camera_deadzone_x.set(str(cfg.get("deadzone_x",0.0)));self.camera_deadzone_y.set(str(cfg.get("deadzone_y",0.0)))
 
     def apply_camera_settings(self):
         try:
             smooth=max(1.0,min(20.0,float(self.camera_smooth.get())))
             zoom=max(0.5,min(2.5,float(self.camera_zoom.get())))
-            world_width=float(self.camera_world_width.get());world_height=float(self.camera_world_height.get())
-            if not math.isfinite(world_width) or not math.isfinite(world_height) or world_width<=0 or world_height<=0:raise ValueError
+            world_width=float(self.camera_world_width.get());world_height=float(self.camera_world_height.get());offset_x=float(self.camera_offset_x.get());offset_y=float(self.camera_offset_y.get());deadzone_x=float(self.camera_deadzone_x.get());deadzone_y=float(self.camera_deadzone_y.get())
+            if not all(math.isfinite(v) for v in (world_width,world_height,offset_x,offset_y,deadzone_x,deadzone_y)) or world_width<=0 or world_height<=0 or deadzone_x<0 or deadzone_y<0:raise ValueError
             world_width=min(100000.0,world_width);world_height=min(100000.0,world_height)
         except ValueError:
             messagebox.showerror("Cámara 2D","Usa números válidos; el tamaño del mundo debe ser mayor que cero.");return
-        self.scenes[self.current_scene]["camera"]={"follow":bool(self.camera_follow.get()),"smooth":smooth,"zoom":zoom,"bounds":bool(self.camera_bounds.get()),"world_width":world_width,"world_height":world_height}
+        self.scenes[self.current_scene]["camera"]={"follow":bool(self.camera_follow.get()),"smooth":smooth,"zoom":zoom,"bounds":bool(self.camera_bounds.get()),"world_width":world_width,"world_height":world_height,"offset_x":offset_x,"offset_y":offset_y,"deadzone_x":min(10000.0,deadzone_x),"deadzone_y":min(10000.0,deadzone_y)}
         self.set_status("Cámara 2D guardada para esta escena")
 
     def apply_inspector_position(self):
