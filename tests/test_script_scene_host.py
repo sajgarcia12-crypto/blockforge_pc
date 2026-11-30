@@ -45,6 +45,16 @@ class ScriptSceneHostTests(unittest.TestCase):
         host.update(0.25, {"Tecla_Derecha": True})
         self.assertEqual(host.runtimes["Control"].variables["Posicion"], 25)
 
+    def test_script_velocity_is_applied_to_live_scene(self):
+        scene = [{
+            "name": "Heroe", "vx": 0, "vy": 0,
+            "attached_script": "Movimiento", "script_enabled": True,
+        }]
+        source = "Velocidad Heroe = 180, -40"
+        host = ScriptSceneHost(scene, {"Movimiento": source})
+        self.assertEqual(host.start(), [])
+        self.assertEqual((scene[0]["vx"], scene[0]["vy"]), (180, -40))
+
     def test_script_created_objects_are_added_to_live_scene(self):
         scene = [{
             "name": "Heroe", "attached_script": "Spawner",
