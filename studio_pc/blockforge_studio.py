@@ -587,7 +587,7 @@ class Studio(tk.Tk):
                             image=Image.open(obj["sprite"]).convert("RGBA").resize((render_width,render_height),Image.Resampling.NEAREST)
                             if angle:image=image.rotate(-angle,resample=Image.Resampling.NEAREST,expand=False)
                             photo=ImageTk.PhotoImage(image);cache[key]=photo;self._preview_sprite_cache=cache
-                        canvas.create_image(sx+render_size/2,sy+render_size/2,image=photo);image_drawn=True
+                        canvas.create_image(sx+render_width/2,sy+render_height/2,image=photo);image_drawn=True
                     except (OSError,ValueError,tk.TclError):image_drawn=False
                 angle=float(obj.get("rotation",0.0));cx=sx+size_x*camera_zoom/2;cy=sy+size_y*camera_zoom/2
                 half_width=size_x*camera_zoom/2;half_height=size_y*camera_zoom/2
@@ -631,7 +631,7 @@ class Studio(tk.Tk):
                         camera_cfg=dict(self.scenes[target].get("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True,"world_width":2000.0,"world_height":600.0}))
                         camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
                         world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
-                        camera_x=objects[0].get("x",0)+objects[0].get("size",48)/2;camera_y=objects[0].get("y",0)+objects[0].get("size",48)/2
+                        camera_x,camera_y=object_center(objects[0])
                         runtime_scene_index[0]=target
                         script_host=ScriptSceneHost(
                             objects,self.scripts,audio_player=self._play_audio_from_script,
