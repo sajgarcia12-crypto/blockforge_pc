@@ -386,22 +386,26 @@ class Studio(tk.Tk):
         if not self.scene_objects:c.create_text(w/2,h/2,text="Escena vacía · usa + Crear objeto",fill=MUTED,font=("Segoe UI",12))
         for obj in self.scene_objects:
             if not obj.get("visible",True):continue
-            x=float(obj.get("x",100));y=float(obj.get("y",120));size=max(1,int(obj.get("size",48)));selected=obj is self.get_selected_object()
+            x=float(obj.get("x",100));y=float(obj.get("y",120));raw_size=obj.get("size",48)
+            if isinstance(raw_size,(list,tuple)) and len(raw_size)==2:
+                size_x=max(1,int(raw_size[0]));size_y=max(1,int(raw_size[1]))
+            else:size_x=size_y=max(1,int(raw_size))
+            selected=obj is self.get_selected_object()
             sprite_path=obj.get("sprite");rendered=False
             if sprite_path and Image is not None and ImageTk is not None:
                 try:
                     cache=getattr(self,"_scene_sprite_cache",{})
                     angle=int(round(math.degrees(float(obj.get("rotation",0.0)))))%360
-                    key=(str(sprite_path),size,angle);photo=cache.get(key)
+                    key=(str(sprite_path),size_x,size_y,angle);photo=cache.get(key)
                     if photo is None:
-                        image=Image.open(sprite_path).convert("RGBA").resize((size,size),Image.Resampling.NEAREST)
+                        image=Image.open(sprite_path).convert("RGBA").resize((size_x,size_y),Image.Resampling.NEAREST)
                         if angle:image=image.rotate(-angle,resample=Image.Resampling.NEAREST,expand=False)
                         photo=ImageTk.PhotoImage(image);cache[key]=photo;self._scene_sprite_cache=cache
-                    c.create_image(x+size/2,y+size/2,image=photo);rendered=True
+                    c.create_image(x+size_x/2,y+size_y/2,image=photo);rendered=True
                 except (OSError,ValueError,tk.TclError):
                     rendered=False
-            angle=float(obj.get("rotation",0.0));cx=x+size/2;cy=y+size/2
-            corners=[(-size/2,-size/2),(size/2,-size/2),(size/2,size/2),(-size/2,size/2)]
+            angle=float(obj.get("rotation",0.0));cx=x+size_x/2;cy=y+size_y/2
+            corners=[(-size_x/2,-size_y/2),(size_x/2,-size_y/2),(size_x/2,size_y/2),(-size_x/2,size_y/2)]
             rotated=[(cx+px*math.cos(angle)-py*math.sin(angle),cy+px*math.sin(angle)+py*math.cos(angle)) for px,py in corners]
             points=[coordinate for pair in rotated for coordinate in pair]
             if not rendered:c.create_polygon(*points,fill=obj.get("color","#4777b6"),outline=ACCENT if selected else "#8aa0bb",width=3 if selected else 1)
@@ -412,7 +416,7 @@ class Studio(tk.Tk):
             if selected and getattr(self,"hitbox_draw_start",None) is not None and isinstance(self.drag_node,tuple) and self.drag_node[0]=="hitbox_draw":
                 sx,sy=self.hitbox_draw_start;cx,cy=getattr(self,"hitbox_draw_current",(sx,sy))
                 c.create_rectangle(sx,sy,cx,cy,outline="#ffe66d",width=2,dash=(3,2))
-            c.create_text(x+size/2,y-10,text=obj.get("name","Objeto"),fill=TEXT if selected else MUTED,font=("Segoe UI",9))
+            c.create_text(cx,y-10,text=obj.get("name","Objeto"),fill=TEXT if selected else MUTED,font=("Segoe UI",9))
         for emitter in scene.get("particle_emitters",[]):
             ex=float(emitter.get("x",160));ey=float(emitter.get("y",160))
             c.create_oval(ex-7,ey-7,ex+7,ey+7,fill="#ff9f43",outline="#ffffff")
@@ -1009,10 +1013,13 @@ class Studio(tk.Tk):
     def load_object_inspector(self,obj):
         self.inspector_name.set(obj["name"]);self.inspector_x.set(str(obj["x"]));self.inspector_y.set(str(obj["y"]))
         self.physics_enabled.set(obj.get("physics",True));self.gravity_var.set(str(obj.get("gravity",980)));self.friction_var.set(str(obj.get("friction",5)));self.collisions_enabled.set(obj.get("collisions",True));self.object_animation_var.set(obj.get("animation","Reposo"));self.object_animation_combo["values"]=list(self.sprite_animations)
-        size=max(1,float(obj.get("size",48)))
+        raw_size=obj.get("size",48)
+        if isinstance(raw_size,(list,tuple)) and len(raw_size)==2:
+            default_width=max(1.0,float(raw_size[0]));default_height=max(1.0,float(raw_size[1]))
+        else:default_width=default_height=max(1.0,float(raw_size))
         self.hitbox_enabled.set(bool(obj.get("hitbox_enabled",False)))
         self.hitbox_ox.set(str(obj.get("hitbox_offset_x",0)));self.hitbox_oy.set(str(obj.get("hitbox_offset_y",0)))
-        self.hitbox_width.set(str(obj.get("hitbox_width",size)));self.hitbox_height.set(str(obj.get("hitbox_height",size)))
+        self.hitbox_width.set(str(obj.get("hitbox_width",default_width)));self.hitbox_height.set(str(obj.get("hitbox_height",default_height)))
     def toggle_hitbox_mouse_edit(self):
         if self.hitbox_mouse_edit.get():
             obj=self.get_selected_object()
@@ -1045,9 +1052,12 @@ class Studio(tk.Tk):
         # Seleccionar desde el objeto superior para permitir elementos superpuestos.
         for i in range(len(self.scene_objects)-1,-1,-1):
             obj=self.scene_objects[i]
-            x=float(obj.get("x",0));y=float(obj.get("y",0));size=float(obj.get("size",48))
+            x=float(obj.get("x",0));y=float(obj.get("y",0));raw_size=obj.get("size",48)
+            if isinstance(raw_size,(list,tuple)) and len(raw_size)==2:
+                size_x=max(1.0,float(raw_size[0]));size_y=max(1.0,float(raw_size[1]))
+            else:size_x=size_y=max(1.0,float(raw_size))
             if not obj.get("visible",True):continue
-            if x<=e.x<=x+size and y<=e.y<=y+size:
+            if x<=e.x<=x+size_x and y<=e.y<=y+size_y:
                 self.selected_object=i
                 self.drag_node=None if obj.get("locked",False) else ("scene",i,e.x-x,e.y-y)
                 self.load_object_inspector(obj);self.refresh_object_hierarchy();self.draw_scene();return
