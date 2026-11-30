@@ -7,11 +7,13 @@ try:
     from studio_pc.core.grafisript_runtime import Runtime, GrafisriptError
     from studio_pc.core.audio_assets import validar_audio, AudioPlayer
     from studio_pc.core.physics2d import step_physics, hitbox_rect
+    from studio_pc.core.script_scene_host import ScriptSceneHost
     from studio_pc.home_dashboard import PanelInicio
 except ModuleNotFoundError:
     from core.grafisript_runtime import Runtime, GrafisriptError
     from core.audio_assets import validar_audio, AudioPlayer
     from core.physics2d import step_physics, hitbox_rect
+    from core.script_scene_host import ScriptSceneHost
     from home_dashboard import PanelInicio
 try:
     from PIL import Image, ImageDraw, ImageTk
@@ -620,82 +622,27 @@ class Studio(tk.Tk):
         canvas.bind("<MouseWheel>",zoom_camera)
         win.bind("<KeyPress>",key_down);win.bind("<KeyRelease>",key_up);win.bind("<Escape>",lambda e:win.attributes("-fullscreen",False) if str(win.attributes("-fullscreen")).lower() in ("1","true") else win.destroy());win.focus_force()
 
-        # Cada script se inicializa una sola vez. Actualizar(delta) es el callback
-        # de juego que se ejecuta en cada fotograma, con variables y objetos persistentes.
-        script_runtimes={}
-        script_failures=set()
-        script_properties=("x","y","vx","vy","ax","ay","sprite","visible","physics","collisions",
-                           "gravity","friction","size","color","rotation","angular_velocity",
-                           "gravity_enabled","terminal_velocity","restitution","hitbox_enabled",
-                           "hitbox_offset_x","hitbox_offset_y","hitbox_width","hitbox_height",
-                           "move_speed","move_acceleration","move_braking","groups")
-        def sync_runtime_to_scene(runtime):
-            scene_by_name={str(obj.get("name","")):obj for obj in objects}
-            for name,state in runtime.objects.items():
-                target=scene_by_name.get(name)
-                if target is None:
-                    target={"name":name,"x":0.0,"y":0.0,"size":[32.0,32.0],"color":"#50A0F0",
-                            "visible":True,"physics":False,"collisions":True,"gravity":runtime.gravity}
-                    objects.append(target);scene_by_name[name]=target
-                    velocities[len(objects)-1]=[0.0,0.0]
-                for prop in script_properties:
-                    if prop in state:target[prop]=state[prop]
-                if "gravity" not in state and target.get("physics",False):
-                    target["gravity"]=runtime.gravity
-            for index,obj in enumerate(objects):
-                vel=velocities.setdefault(index,[0.0,0.0])
-                vel[0]=float(obj.get("vx",vel[0]))
-                vel[1]=float(obj.get("vy",vel[1]))
-        def sync_scene_to_runtime(runtime):
-            for obj in objects:
-                name=str(obj.get("name",""))
-                state=runtime.objects.get(name)
-                if state is None:
-                    runtime.objects[name]=dict(obj)
-                else:
-                    for prop in script_properties:
-                        if prop in obj:state[prop]=obj[prop]
-        def initialize_game_scripts():
-            for script_name in dict.fromkeys(
-                obj.get("attached_script") for obj in objects
-                if obj.get("script_enabled",True) and obj.get("attached_script") in self.scripts
-            ):
-                try:
-                    runtime=Runtime(scene_objects=objects,audio_player=self._play_audio_from_script)
-                    runtime.project_root=str(self.project or Path.cwd())
-                    runtime.run(self.scripts[script_name])
-                    script_runtimes[script_name]=runtime
-                    sync_runtime_to_scene(runtime)
-                except Exception as script_error:
-                    script_failures.add(script_name)
-                    issues.append(f"Script {script_name}: {script_error}")
-        initialize_game_scripts()
+        script_host=ScriptSceneHost(
+            objects,self.scripts,audio_player=self._play_audio_from_script,
+            project_root=self.project or Path.cwd()
+        )
+        issues.extend(script_host.start())
 
         def tick():
             nonlocal velocities,last,collision_pairs,issues,frame_count,fps_value,fps_epoch,camera_x,camera_y,particles
             if not win.winfo_exists():return
             now=time.time();dt=min(now-last,.04);last=now
             collision_pairs=set();issues=[]
-            for script_name,script_runtime in script_runtimes.items():
-                try:
-                    sync_scene_to_runtime(script_runtime)
-                    script_runtime.variables.update({
-                        "Delta":dt,
-                        "Tecla_Izquierda":bool(keys.intersection(left_keys)),
-                        "Tecla_Derecha":bool(keys.intersection(right_keys)),
-                        "Tecla_Saltar":bool(keys.intersection(jump_keys)),
-                        "Tiempo":now
-                    })
-                    if script_runtime.has_function("Actualizar"):
-                        parameters=script_runtime.functions["Actualizar"][0]
-                        if len(parameters)==0:script_runtime.call_function("Actualizar")
-                        elif len(parameters)==1:script_runtime.call_function("Actualizar",dt)
-                        else:raise GrafisriptError("Actualizar acepta cero parámetros o solo delta.")
-                    sync_runtime_to_scene(script_runtime)
-                except Exception as script_error:
-                    if script_name not in script_failures:
-                        issues.append(f"Script {script_name}: {script_error}")
-                        script_failures.add(script_name)
+            script_errors=script_host.update(dt,{
+                "Tecla_Izquierda":bool(keys.intersection(left_keys)),
+                "Tecla_Derecha":bool(keys.intersection(right_keys)),
+                "Tecla_Saltar":bool(keys.intersection(jump_keys)),
+            },now)
+            issues.extend(error for error in script_errors if error not in issues)
+            for index,obj in enumerate(objects):
+                vel=velocities.setdefault(index,[0.0,0.0])
+                vel[0]=float(obj.get("vx",vel[0]))
+                vel[1]=float(obj.get("vy",vel[1]))
             p=objects[player_index]
             player_velocity=velocities.setdefault(player_index,[0.0,0.0])
             direction=(1 if keys.intersection(right_keys) else 0)-(1 if keys.intersection(left_keys) else 0)
@@ -720,6 +667,9 @@ class Studio(tk.Tk):
                 player_velocity[:]=[0.0,0.0]
                 jump_pressed[0]=False
             collision_pairs=step_physics(objects,velocities,grounded,dt,world_ground)
+            for index,obj in enumerate(objects):
+                vel=velocities.setdefault(index,[0.0,0.0])
+                obj["vx"],obj["vy"]=vel[0],vel[1]
             from studio_pc.core.particle_system import advance_particles
             _,particles=advance_particles(particle_emitters,particles,0,dt)
             if len(objects)>0:
