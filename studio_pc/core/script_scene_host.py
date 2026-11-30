@@ -4,6 +4,24 @@ from pathlib import Path
 from .grafisript_runtime import Runtime, GrafisriptError
 
 
+import re
+
+def ensure_object_script(obj, scripts):
+    """Create and persist a distinct Grafisript binding for an object if needed."""
+    attached = obj.get("attached_script")
+    if attached and attached in scripts:
+        return attached
+    base = "Objeto_" + re.sub(r"[^A-Za-z0-9_-]+", "_", str(obj.get("name", "Objeto"))).strip("_")
+    base = base or "Objeto"
+    name = base
+    suffix = 2
+    while name in scripts:
+        name = base + "_" + str(suffix)
+        suffix += 1
+    scripts[name] = "# Script propio de " + str(obj.get("name", "Objeto")) + "\\n# Escribe aquí el comportamiento. Actualizar(delta) se ejecuta cada frame.\\n"
+    obj["attached_script"] = name
+    obj["script_enabled"] = True
+    return name
 class ScriptSceneHost:
     """Runs attached scripts once, then their Actualizar callback on every frame."""
 
