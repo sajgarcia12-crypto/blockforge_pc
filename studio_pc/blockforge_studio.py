@@ -1592,15 +1592,28 @@ class Studio(tk.Tk):
         name=name.strip()
         if not name or any(c in name for c in '/\\:*?"<>|') or (name in self.scripts and name!=self.current_script):
             messagebox.showwarning("Scripts","Nombre no válido o repetido.");return
-        content=self.scripts.pop(self.current_script);self.scripts[name]=content;self.current_script=name
-        self.refresh_script_selector();self.set_status("Script renombrado: "+name)
+        previous=self.current_script
+        content=self.scripts.pop(previous);self.scripts[name]=content;self.current_script=name
+        for scene in self.scenes:
+            for obj in scene.get("objects",[]):
+                if obj.get("attached_script")==previous:obj["attached_script"]=name
+        self.refresh_script_selector();self.refresh_scripts_panel()
+        self.set_status("Script renombrado y referencias actualizadas: "+name)
 
     def delete_script(self):
         if len(self.scripts)<=1:
             messagebox.showinfo("Scripts","Debe quedar al menos un script.");return
         if not messagebox.askyesno("Eliminar script","¿Eliminar "+self.current_script+"?"):return
-        del self.scripts[self.current_script];self.current_script=next(iter(self.scripts))
-        self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[self.current_script]);self.refresh_script_selector()
+        deleted=self.current_script
+        del self.scripts[deleted]
+        for scene in self.scenes:
+            for obj in scene.get("objects",[]):
+                if obj.get("attached_script")==deleted:
+                    obj.pop("attached_script",None);obj["script_enabled"]=False
+        self.current_script=next(iter(self.scripts))
+        self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[self.current_script])
+        self.refresh_script_selector();self.refresh_scripts_panel()
+        self.set_status("Script eliminado y referencias retiradas de los objetos")
 
     def open_script_file(self):
         path=filedialog.askopenfilename(title="Abrir script de Grafisript",filetypes=[("Scripts Grafisript","*.grafi"),("Todos los archivos","*.*")])
