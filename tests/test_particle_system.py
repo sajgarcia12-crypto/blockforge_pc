@@ -11,6 +11,13 @@ class ParticleSystemTests(unittest.TestCase):
         self.assertGreater(len(particles),0)
         self.assertEqual(particles[0]["x"],10)
 
+    def test_rate_accumulates_small_frames(self):
+        emitter={"preset":"Fuego","x":0,"y":0}
+        particles=[];clock=0
+        for _ in range(30):
+            clock,particles=advance_particles([emitter],particles,clock,1/30)
+        self.assertGreaterEqual(len(particles),20)
+
     def test_particles_move_and_expire(self):
         particle={"x":0,"y":0,"vx":10,"vy":0,"gravity":0,"life":0.1,"size":2,"color":"#fff"}
         _, moved=advance_particles([], [particle],0,0.05)
