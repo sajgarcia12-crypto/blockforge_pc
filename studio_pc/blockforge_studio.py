@@ -9,12 +9,14 @@ try:
     from studio_pc.core.physics2d import step_physics, hitbox_rect
     from studio_pc.core.script_scene_host import ScriptSceneHost, ensure_object_script
     from studio_pc.home_dashboard import PanelInicio
+    from studio_pc.core.game_exporter import build_game, platform_target
 except ModuleNotFoundError:
     from core.grafisript_runtime import Runtime, GrafisriptError
     from core.audio_assets import validar_audio, AudioPlayer
     from core.physics2d import step_physics, hitbox_rect
     from core.script_scene_host import ScriptSceneHost, ensure_object_script
     from home_dashboard import PanelInicio
+    from core.game_exporter import build_game, platform_target
 try:
     from PIL import Image, ImageDraw, ImageTk
 except ImportError:
@@ -153,7 +155,7 @@ class Studio(tk.Tk):
         top=tk.Frame(self,bg="#10141c",height=44);top.pack(fill="x")
         tk.Label(top,text="◆ BLOCKFORGE",font=("Segoe UI",15,"bold"),bg="#10141c",fg=ACCENT).pack(side="left",padx=12)
         tk.Label(top,text="STUDIO PC",font=("Segoe UI",9,"bold"),bg="#10141c",fg=TEXT).pack(side="left",padx=2)
-        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Consola",self.run_code),("▶ Probar escena",self.start_scene_preview),("Controles",self.configure_controls),("Importar",self.import_asset),("Fondo",self.import_background),("🔊 Audio",self.open_audio_controls),("Código: mostrar/ocultar",self.toggle_code_dock),("Pantalla completa",self.toggle_fullscreen)]:
+        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Consola",self.run_code),("▶ Probar escena",self.start_scene_preview),("⬇ Exportar juego",self.export_game),("Controles",self.configure_controls),("Importar",self.import_asset),("Fondo",self.import_background),("🔊 Audio",self.open_audio_controls),("Código: mostrar/ocultar",self.toggle_code_dock),("Pantalla completa",self.toggle_fullscreen)]:
             tk.Button(top,text=label,command=cmd,bg=PANEL2,fg=TEXT,activebackground=ACCENT,relief="flat",
                      font=("Segoe UI",9),padx=10,pady=5).pack(side="left",padx=4,pady=4)
         self.modebar=tk.Frame(top,bg="#10141c");self.modebar.pack(side="right",padx=10)
@@ -2267,6 +2269,55 @@ class Studio(tk.Tk):
                 subprocess.Popen(["xdg-open",str(folder)])
         except (OSError, AttributeError) as exc:
             messagebox.showerror("Carpeta de recursos",f"No se pudo abrir la carpeta:\n{exc}")
+    def export_game(self):
+        """Exporta un juego independiente para el sistema operativo de este PC."""
+        if not self.project:
+            messagebox.showwarning("Exportar juego","Primero crea o abre un proyecto y guárdalo.",parent=self);return
+        self._sync_active_script_editor()
+        if not self.save_project(auto=False,forced=True):return
+        try:target=platform_target()
+        except RuntimeError as exc:
+            messagebox.showerror("Exportar juego",str(exc),parent=self);return
+        folder=filedialog.askdirectory(title="Elige la carpeta donde se generará el juego",parent=self)
+        if not folder:return
+        dialog=tk.Toplevel(self);dialog.title("Exportar juego · BlockForge");dialog.geometry("620x390");dialog.transient(self)
+        dialog.configure(bg=BG);dialog.resizable(True,True)
+        tk.Label(dialog,text="COMPILACIÓN DE JUEGO",bg=BG,fg=ACCENT,font=("Segoe UI",13,"bold")).pack(anchor="w",padx=12,pady=(12,4))
+        platform_label="Windows (.exe)" if target=="windows" else "Linux (ejecutable)"
+        tk.Label(dialog,text=f"Destino nativo: {platform_label} · No admite compilación cruzada",bg=BG,fg=TEXT).pack(anchor="w",padx=12)
+        progress=ttk.Progressbar(dialog,mode="indeterminate");progress.pack(fill="x",padx=12,pady=10)
+        log=tk.Text(dialog,bg="#111722",fg=TEXT,relief="flat",height=12,wrap="word");log.pack(fill="both",expand=True,padx=12,pady=5)
+        open_button=tk.Button(dialog,text="Abrir carpeta de salida",state="disabled",bg=PANEL2,fg=TEXT,relief="flat")
+        open_button.pack(anchor="e",padx=12,pady=8)
+        progress.start(12);log.insert("end","Guardando proyecto…\\nPreparando escenas, scripts y recursos…\\n");log.see("end")
+        snapshot=copy.deepcopy(self._project_snapshot())
+        def log_line(text):
+            if dialog.winfo_exists():dialog.after(0,lambda: (log.insert("end",str(text)+"\\n"),log.see("end")))
+        def finish(path=None,error=None):
+            if not dialog.winfo_exists():return
+            progress.stop()
+            if error:
+                log.insert("end","\\nERROR: "+str(error)+"\\n");log.see("end")
+                messagebox.showerror("Exportación fallida",str(error),parent=dialog)
+                return
+            log.insert("end","\\nJuego compilado correctamente: "+str(path)+"\\n");log.see("end")
+            open_button.config(state="normal",command=lambda: self._open_export_folder(Path(path).parent))
+            messagebox.showinfo("Exportación terminada","Juego generado correctamente:\\n"+str(path),parent=dialog)
+        def worker():
+            try:
+                artifact=build_game(self.project,snapshot,folder,target,progress=log_line)
+                dialog.after(0,lambda p=artifact:finish(path=p))
+            except Exception as exc:
+                dialog.after(0,lambda e=exc:finish(error=e))
+        threading.Thread(target=worker,daemon=True).start()
+    def _open_export_folder(self,path):
+        try:
+            path=Path(path)
+            if sys.platform.startswith("win"):os.startfile(path)
+            elif sys.platform=="darwin":subprocess.Popen(["open",str(path)])
+            else:subprocess.Popen(["xdg-open",str(path)])
+        except Exception as exc:messagebox.showwarning("Carpeta de salida",str(exc),parent=self)
+
     def new_project(self):
         folder=filedialog.askdirectory(title="Selecciona la carpeta para tu proyecto")
         if not folder:return
