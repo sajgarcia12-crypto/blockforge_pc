@@ -10,13 +10,23 @@ def _number(value, default):
     return result if math.isfinite(result) else default
 
 
+def _size_xy(value, default=48.0):
+    """Accept legacy scalar sizes and current [width, height] sizes."""
+    if isinstance(value, (list, tuple)) and len(value) == 2:
+        width = _number(value[0], default)
+        height = _number(value[1], default)
+    else:
+        width = height = _number(value, default)
+    return max(1.0, width), max(1.0, height)
+
+
 def hitbox_rect(obj):
     x=_number(obj.get("x"),0.0);y=_number(obj.get("y"),0.0)
-    size=max(1.0,_number(obj.get("size"),48.0))
+    size_x,size_y=_size_xy(obj.get("size"),48.0)
     if obj.get("hitbox_enabled",False):
         ox=_number(obj.get("hitbox_offset_x"),0.0);oy=_number(obj.get("hitbox_offset_y"),0.0)
-        width=max(1.0,_number(obj.get("hitbox_width"),size));height=max(1.0,_number(obj.get("hitbox_height"),size))
-    else:ox=oy=0.0;width=height=size
+        width=max(1.0,_number(obj.get("hitbox_width"),size_x));height=max(1.0,_number(obj.get("hitbox_height"),size_y))
+    else:ox=oy=0.0;width=size_x;height=size_y
     return x+ox,y+oy,x+ox+width,y+oy+height
 
 
@@ -58,7 +68,7 @@ def step_physics(objects,velocities,grounded,dt,ground_y=600.0):
                     elif vx<0:obj["x"]+=b[2]-a[0]
                     restitution=max(0.0,min(1.0,_number(obj.get("restitution",0.0),0.0)))
                     if abs(vx)>20:
-                        omega+=(-1 if vx>0 else 1)*abs(vx)/max(1.0,_number(obj.get("size"),48.0))*0.9
+                        omega+=(-1 if vx>0 else 1)*abs(vx)/max(1.0,min(_size_xy(obj.get("size"),48.0)))*0.9
                     vx=-vx*restitution if abs(vx)>30 and restitution>0 else 0.0
                     contacts.add(tuple(sorted((i,j))))
             before=hitbox_rect(obj);old_y=_number(obj.get("y"),0.0);obj["y"]=old_y+vy*h;landed=False
