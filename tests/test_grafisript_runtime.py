@@ -168,7 +168,7 @@ class RuntimeTests(unittest.TestCase):
 
  def test_nested_function_calls_share_instruction_budget(self):
   rt=Runtime(instruction_budget=100)
-  source='Funcion Tick()\\n Mostrar 1\\nFin_funcion\\nRepetir 60 veces\\n Tick()\\nFin_repetir'
+  source="Funcion Tick()\n Mostrar 1\nFin_funcion\nRepetir 60 veces\n Tick()\nFin_repetir"
   with self.assertRaisesRegex(GrafisriptError,"se superó el límite"):
    rt.run(source)
 
