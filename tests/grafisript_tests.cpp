@@ -226,6 +226,13 @@ Actualizar fisica = 0.5
     catch (const Error&) { parametro_invalido=true; }
     assert(parametro_invalido);
 
+    Runtime diccionarios("test-project");
+    diccionarios.ejecutar(R"(Crear diccionario Datos = {"Vida": 10, "Activo": Verdadero}
+Mostrar Datos)");
+    const auto& datos=std::get<Diccionario>(diccionarios.variables().at("Datos"));
+    assert(datos.at("Vida")=="10");
+    assert(datos.at("Activo")=="Verdadero");
+
     Runtime overflow("test-project");
     overflow.ejecutar("Crear variable X = 1e308");
     bool suma_overflow_rechazada=false;
