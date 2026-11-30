@@ -393,10 +393,12 @@ class Runtime:
                 i+=1;continue
             if line.startswith("Añadir ") and " a " in line:
                 value,target=line[len("Añadir "):].split(" a ",1);target=target.strip()
+                if target in self.constants:raise GrafisriptError(f"Línea {ln}: constante inmutable: {target}")
                 if target not in self.variables or not isinstance(self.variables[target],list):raise GrafisriptError(f"Línea {ln}: destino no es una lista.")
                 self.variables[target].append(self._eval(value,depth));i+=1;continue
             if line.startswith("Quitar ") and " de " in line:
                 value,target=line[len("Quitar "):].split(" de ",1);target=target.strip()
+                if target in self.constants:raise GrafisriptError(f"Línea {ln}: constante inmutable: {target}")
                 if target not in self.variables or not isinstance(self.variables[target],list):raise GrafisriptError(f"Línea {ln}: destino no es una lista.")
                 item=self._eval(value,depth)
                 if item in self.variables[target]:self.variables[target].remove(item)
