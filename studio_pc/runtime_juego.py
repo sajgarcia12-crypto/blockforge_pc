@@ -12,6 +12,14 @@ def bundle_path(rel):
  base=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parent))
  return base/rel
 
+def clamp_camera_center(cx,cy,viewport_w,viewport_h,zoom,world_w,world_h,bounds=True,y_anchor=0.45):
+ if not bounds:return cx,cy
+ zoom=max(0.05,float(zoom));vw=max(1.0,float(viewport_w));vh=max(1.0,float(viewport_h));ww=max(1.0,float(world_w));wh=max(1.0,float(world_h))
+ half_w=vw/(2.0*zoom);top=vh*max(0.0,min(1.0,float(y_anchor)))/zoom;bottom=vh*(1.0-max(0.0,min(1.0,float(y_anchor))))/zoom
+ cx=ww/2.0 if ww<=vw/zoom else max(half_w,min(ww-half_w,float(cx)))
+ cy=wh/2.0 if wh<=vh/zoom else max(top,min(wh-bottom,float(cy)))
+ return cx,cy
+
 class Game:
  def __init__(self):
   data=json.loads(bundle_path("game_data/game.json").read_text(encoding="utf-8"))
@@ -95,6 +103,7 @@ class Game:
     o=p;size=o.get("size",48);sx,sy=size if isinstance(size,(list,tuple)) else (size,size);tx=float(o.get("x",0))+sx/2+float(self.cfg.get("offset_x",0));ty=float(o.get("y",0))+sy/2+float(self.cfg.get("offset_y",0));dzx=float(self.cfg.get("deadzone_x",0));dzy=float(self.cfg.get("deadzone_y",0))
     if abs(tx-self.cx)>dzx:self.cx+=(tx-self.cx-(dzx if tx>self.cx else -dzx))*min(1,float(self.cfg.get("smooth",8))*dt)
     if abs(ty-self.cy)>dzy:self.cy+=(ty-self.cy-(dzy if ty>self.cy else -dzy))*min(1,float(self.cfg.get("smooth",8))*dt)
+  self.cx,self.cy=clamp_camera_center(self.cx,self.cy,self.canvas.winfo_width(),self.canvas.winfo_height(),self.zoom,self.world_w,self.world_h,self.cfg.get("bounds",True))
   self.fps_count+=1
   if now-self.fps_time>=1:self.fps=self.fps_count;self.fps_count=0;self.fps_time=now
   self.draw();self.win.after(16,self.tick)
