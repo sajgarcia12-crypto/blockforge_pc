@@ -94,12 +94,15 @@ class ScriptSceneHost:
 
     def start(self):
         """Initialize each distinct attached script exactly once."""
-        names = dict.fromkeys(
+        attached = [
             obj.get("attached_script")
             for obj in self.scene_objects
-            if obj.get("script_enabled", True)
-            and obj.get("attached_script") in self.scripts
-        )
+            if obj.get("script_enabled", True) and obj.get("attached_script")
+        ]
+        names = dict.fromkeys(name for name in attached if name in self.scripts)
+        missing = dict.fromkeys(name for name in attached if name not in self.scripts)
+        for script_name in missing:
+            self.errors.append(f"Script {script_name}: no existe en el proyecto.")
         for script_name in names:
             try:
                 runtime = Runtime(
@@ -114,9 +117,9 @@ class ScriptSceneHost:
                     self._invoke(runtime, "Al_iniciar")
                 self._sync_runtime_to_scene(runtime)
             except Exception as exc:
+                self.runtimes.pop(script_name, None)
                 self.errors.append(f"Script {script_name}: {exc}")
         return list(self.errors)
-
     def update(self, delta, inputs=None, now=None):
         """Run frame callbacks and apply their object changes to the live scene."""
         inputs = dict(inputs or {})
