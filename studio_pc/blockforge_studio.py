@@ -1545,42 +1545,122 @@ class Studio(tk.Tk):
 
     def build_nodes(self):
         head=tk.Frame(self.nodes_tab,bg=PANEL);head.pack(fill="x")
-        tk.Label(head,text="GRAFI-NODOS · editor visual inicial",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(side="left",padx=10)
+        tk.Label(head,text="GRAFI-NODOS · lógica ejecutable",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(side="left",padx=8)
         for n in ["Evento","Mostrar","Variable","Condición","Movimiento","Colisión","Audio","Animación"]:
-            tk.Button(head,text="+ "+n,command=lambda name=n:self.add_node(name),bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=3)
+            tk.Button(head,text="+ "+n,command=lambda name=n:self.add_node(name),bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=2)
+        tk.Button(head,text="Configurar nodo",command=self.configure_selected_node,bg="#35445a",fg=TEXT,relief="flat").pack(side="left",padx=4)
+        tk.Button(head,text="▶ Ejecutar nodos",command=self.run_nodes,bg="#245a40",fg=TEXT,relief="flat").pack(side="left",padx=4)
+        tk.Button(head,text="Limpiar",command=self.clear_nodes,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4)
         self.node_canvas=tk.Canvas(self.nodes_tab,bg="#111722",highlightthickness=0);self.node_canvas.pack(fill="both",expand=True)
-        self.node_canvas.bind("<Button-1>",self.node_click);self.node_canvas.bind("<B1-Motion>",self.node_drag);self.node_canvas.bind("<ButtonRelease-1>",lambda e:setattr(self,"drag_node",None))
-        tk.Label(self.nodes_tab,text="Nodos coloridos · clic en dos nodos para conectar · arrastra para organizar. Las conexiones son visuales (la ejecución por nodos aún no está conectada).",bg=PANEL,fg=MUTED).pack(anchor="w",padx=5)
+        self.node_canvas.bind("<Button-1>",self.node_click);self.node_canvas.bind("<Double-Button-1>",lambda e:self.configure_selected_node());self.node_canvas.bind("<B1-Motion>",self.node_drag);self.node_canvas.bind("<ButtonRelease-1>",lambda e:setattr(self,"drag_node",None))
+        tk.Label(self.nodes_tab,text="Selecciona un nodo y Configurar (o doble clic): elige un objeto de la escena y define su acción. Conecta nodos y ejecuta.",bg=PANEL,fg=MUTED).pack(anchor="w",padx=5)
+        self.node_data=[];self.node_items=[];self.node_links=[]
         self.add_node("Evento");self.add_node("Movimiento");self.add_node("Colisión")
     def add_node(self,name):
         if not hasattr(self,"node_canvas"):return
-        x=60+len(self.node_items)*70;y=70+(len(self.node_items)%4)*85
-        node_color=NODE_COLORS.get(name,"#35445a")
-        item=self.node_canvas.create_rectangle(x,y,x+170,y+65,fill=node_color,outline="#6caeff",width=1.5)
-        text=self.node_canvas.create_text(x+85,y+25,text=name,fill="#f5f8ff",font=("Segoe UI",10,"bold"))
-        port=self.node_canvas.create_oval(x+160,y+26,x+174,y+40,fill="#b7f36b",outline="#273444",width=1)
-        self.node_items.append((item,text,port,x,y,name));self.set_status(f"Nodo agregado: {name} · prototipo visual")
+        x=60+(len(self.node_items)%5)*210;y=70+(len(self.node_items)//5)*100
+        data={"type":name,"x":x,"y":y,"target":"","action":"","value":"","value2":"","enabled":True}
+        self.node_data.append(data);self.render_nodes();self.set_status("Nodo "+name+" agregado · configura el objeto y la acción")
+    def render_nodes(self):
+        self.node_canvas.delete("all")
+        for a,b in self.node_links:
+            if a<len(self.node_data) and b<len(self.node_data):
+                A=self.node_data[a];B=self.node_data[b]
+                self.node_canvas.create_line(A["x"]+180,A["y"]+36,B["x"],B["y"]+36,fill="#b7f36b",width=3,arrow="last",tags="link")
+        self.node_items=[]
+        for i,d in enumerate(self.node_data):
+            x,y=d["x"],d["y"];name=d["type"];color=NODE_COLORS.get(name,"#35445a")
+            box=self.node_canvas.create_rectangle(x,y,x+180,y+72,fill=color,outline="#ffe66d" if i==getattr(self,"selected_node",None) else "#6caeff",width=2)
+            summary=d.get("target") or "Selecciona objeto"
+            action=d.get("action") or "Configurar acción"
+            label=self.node_canvas.create_text(x+90,y+28,text=name+"\n"+summary+" · "+action,fill="#f5f8ff",font=("Segoe UI",9,"bold"),width=165)
+            port=self.node_canvas.create_oval(x+172,y+30,x+186,y+42,fill="#b7f36b",outline="#273444")
+            self.node_items.append((box,label,port,x,y,name))
+    def configure_selected_node(self):
+        idx=getattr(self,"selected_node",None)
+        if idx is None or idx>=len(self.node_data):
+            self.set_status("Selecciona primero un nodo.");return
+        data=self.node_data[idx];dialog=tk.Toplevel(self);dialog.title("Configurar nodo · "+data["type"]);dialog.configure(bg=PANEL);dialog.transient(self);dialog.grab_set()
+        tk.Label(dialog,text="OBJETO DE LA ESCENA",bg=PANEL,fg=TEXT).pack(anchor="w",padx=12,pady=(10,3))
+        choices=[str(o.get("name","Objeto")) for o in self.scene_objects] or ["(escena vacía)"]
+        target=tk.StringVar(value=data.get("target") if data.get("target") in choices else choices[0])
+        ttk.Combobox(dialog,textvariable=target,values=choices,state="readonly",width=30).pack(fill="x",padx=12)
+        actions={"Evento":["Iniciar","Al ejecutar"],"Mostrar":["Mostrar","Ocultar","Alternar visibilidad"],"Variable":["Cambiar color","Cambiar tamaño","Cambiar gravedad","Cambiar fricción"],"Condición":["Si existe objeto","Si está visible","Si tiene física"],"Movimiento":["Establecer posición","Mover relativo","Establecer velocidad","Impulso"],"Colisión":["Activar colisiones","Desactivar colisiones","Rebote"],"Audio":["Reproducir sonido (ruta)","Detener sonido"],"Animación":["Elegir animación"]}
+        tk.Label(dialog,text="FUNCIÓN",bg=PANEL,fg=TEXT).pack(anchor="w",padx=12,pady=(8,3))
+        action=tk.StringVar(value=data.get("action") or actions.get(data["type"],["Acción"])[0])
+        combo=ttk.Combobox(dialog,textvariable=action,values=actions.get(data["type"],["Acción"]),state="readonly",width=30);combo.pack(fill="x",padx=12)
+        tk.Label(dialog,text="Valor / X / ruta",bg=PANEL,fg=TEXT).pack(anchor="w",padx=12,pady=(8,3))
+        value=tk.StringVar(value=data.get("value",""));tk.Entry(dialog,textvariable=value,bg=PANEL2,fg=TEXT,insertbackground=TEXT).pack(fill="x",padx=12)
+        tk.Label(dialog,text="Segundo valor / Y",bg=PANEL,fg=TEXT).pack(anchor="w",padx=12,pady=(8,3))
+        value2=tk.StringVar(value=data.get("value2",""));tk.Entry(dialog,textvariable=value2,bg=PANEL2,fg=TEXT,insertbackground=TEXT).pack(fill="x",padx=12)
+        def save():
+            data.update(target=target.get(),action=action.get(),value=value.get().strip(),value2=value2.get().strip())
+            self.selected_node=idx;self.render_nodes();dialog.destroy();self.set_status("Nodo configurado para "+target.get())
+        tk.Button(dialog,text="Guardar configuración",command=save,bg=ACCENT,fg="#10141c",relief="flat").pack(fill="x",padx=12,pady=12)
     def node_click(self,e):
         found=self.node_canvas.find_closest(e.x,e.y)
         for i,items in enumerate(self.node_items):
-            if found[0] in items[:3]:
-                if self.node_pick is None:
-                    self.node_pick=i;self.set_status("Nodo seleccionado · pulsa otro para enlazar")
-                elif self.node_pick!=i:
-                    self.node_links.append((self.node_pick,i));self.node_pick=None;self.draw_node_links()
-                    self.set_status("Conexión visual añadida · todavía no genera lógica")
-                self.drag_node=i;return
-    def draw_node_links(self):
-        self.node_canvas.delete("link")
-        for a,b in self.node_links:
-            A=self.node_items[a];B=self.node_items[b]
-            self.node_canvas.create_line(A[3]+170,A[4]+33,B[3],B[4]+33,fill="#b7f36b",width=3,arrow="last",tags="link")
+            if found and found[0] in items[:3]:
+                self.selected_node=i
+                if found[0]==items[2]:
+                    if self.node_pick is None:self.node_pick=i
+                    elif self.node_pick!=i:
+                        self.node_links.append((self.node_pick,i));self.node_pick=None
+                self.drag_node=i;self.render_nodes()
+                self.set_status("Nodo seleccionado · doble clic o Configurar nodo");return
     def node_drag(self,e):
         if self.drag_node is None:return
-        item,text,port,x,y,name=self.node_items[self.drag_node];dx=e.x-x;dy=e.y-y
-        self.node_canvas.coords(item,x+dx,y+dy,x+dx+170,y+dy+65);self.node_canvas.coords(text,x+dx+85,y+dy+20);self.node_canvas.coords(port,x+dx+160,y+dy+26,x+dx+174,y+dy+40)
-        self.node_items[self.drag_node]=(item,text,port,x+dx,y+dy,name)
-        self.draw_node_links()
+        i=self.drag_node
+        d=self.node_data[i];d["x"]=max(0,e.x-90);d["y"]=max(0,e.y-35);self.render_nodes()
+    def clear_nodes(self):
+        self.node_data=[];self.node_items=[];self.node_links=[];self.selected_node=None;self.node_pick=None;self.render_nodes()
+    def run_nodes(self):
+        if not self.node_data:self.set_status("No hay nodos para ejecutar.");return
+        # El recorrido usa conexiones, y si no hay enlaces, el orden de creación.
+        order=[];outgoing={i:[] for i in range(len(self.node_data))}
+        for a,b in self.node_links:
+            if a in outgoing and b in outgoing:outgoing[a].append(b)
+        starts=[i for i in range(len(self.node_data)) if not any(b==i for a,b in self.node_links)]
+        if self.node_links:
+            current=starts[0] if starts else 0;seen=set()
+            while current not in seen:
+                seen.add(current);order.append(current)
+                if not outgoing[current]:break
+                current=outgoing[current][0]
+            order.extend(i for i in range(len(self.node_data)) if i not in seen)
+        else:order=list(range(len(self.node_data)))
+        errors=[];executed=0
+        for idx in order:
+            d=self.node_data[idx];obj=next((o for o in self.scene_objects if str(o.get("name"))==d.get("target")),None)
+            if d["type"]=="Evento" or not d.get("action"):continue
+            if obj is None:errors.append(f"Nodo {idx+1}: selecciona un objeto válido.");continue
+            action=d["action"];v=d.get("value","");v2=d.get("value2","")
+            try:
+                if action=="Mostrar":obj["visible"]=True
+                elif action=="Ocultar":obj["visible"]=False
+                elif action=="Alternar visibilidad":obj["visible"]=not obj.get("visible",True)
+                elif action=="Establecer posición":obj["x"]=float(v);obj["y"]=float(v2)
+                elif action=="Mover relativo":obj["x"]=float(obj.get("x",0))+float(v);obj["y"]=float(obj.get("y",0))+float(v2)
+                elif action=="Establecer velocidad":obj["vx"]=float(v);obj["vy"]=float(v2)
+                elif action=="Impulso":obj["vx"]=float(obj.get("vx",0))+float(v);obj["vy"]=float(obj.get("vy",0))+float(v2)
+                elif action=="Activar colisiones":obj["collisions"]=True
+                elif action=="Desactivar colisiones":obj["collisions"]=False
+                elif action=="Rebote":obj["restitution"]=max(0,min(1,float(v or 0.5)))
+                elif action=="Cambiar color":obj["color"]=v
+                elif action=="Cambiar tamaño":obj["size"]=max(1,float(v))
+                elif action=="Cambiar gravedad":obj["gravity"]=max(0,float(v))
+                elif action=="Cambiar fricción":obj["friction"]=max(0,float(v))
+                elif action=="Elegir animación":obj["animation"]=v
+                elif action=="Reproducir sonido (ruta)":self._play_audio_from_script(v)
+                elif action=="Detener sonido":self.stop_audio()
+                elif action=="Si está visible" and not obj.get("visible",True):continue
+                elif action=="Si tiene física" and not obj.get("physics",True):continue
+                elif action=="Si existe objeto" and obj is None:continue
+                executed+=1
+            except (ValueError,TypeError) as exc:errors.append(f"Nodo {idx+1}: valor incorrecto ({exc})")
+        self.draw_scene();self.refresh_object_hierarchy()
+        if errors:messagebox.showwarning("Grafi-Nodos","\n".join(errors))
+        self.set_status(f"Grafi-Nodos ejecutados · {executed} acciones")
     def build_assets(self):
         self.asset_tree=ttk.Treeview(self.assets_tab,columns=("tipo","ruta"),show="headings");self.asset_tree.heading("tipo",text="Tipo");self.asset_tree.heading("ruta",text="Archivo / ruta");self.asset_tree.column("tipo",width=140);self.asset_tree.pack(fill="both",expand=True,padx=12,pady=12)
         controls=tk.Frame(self.assets_tab,bg=PANEL);controls.pack(fill="x")
