@@ -22,6 +22,23 @@ class RuntimeTests(unittest.TestCase):
  def test_input_provider(self):
   rt=Runtime(input_provider=lambda p:"Santiago")
   self.assertEqual(rt.run('Preguntar "Nombre?" y guardar en Nombre\nMostrar Nombre'),'Santiago')
+ def test_input_coerces_typed_number_and_boolean(self):
+  answers=iter(["42.5","si"])
+  rt=Runtime(input_provider=lambda prompt:next(answers))
+  rt.run('Crear numero Edad = 1\nCrear booleano Activo = Falso\nPreguntar "Edad?" y guardar en Edad\nPreguntar "Activo?" y guardar en Activo')
+  self.assertEqual(rt.variables["Edad"],42.5)
+  self.assertIs(rt.variables["Activo"],True)
+
+ def test_input_rejects_invalid_typed_number(self):
+  rt=Runtime(input_provider=lambda prompt:"muchos")
+  with self.assertRaisesRegex(GrafisriptError,"debe ser numérica"):
+   rt.run('Crear numero Edad = 1\nPreguntar "Edad?" y guardar en Edad')
+
+ def test_input_cannot_modify_constant(self):
+  rt=Runtime(input_provider=lambda prompt:"2")
+  with self.assertRaisesRegex(GrafisriptError,"constante"):
+   rt.run('Crear constante Maximo = 1\nPreguntar "Valor" y guardar en Maximo')
+
  def test_2d_object_movement_sprite_scene(self):
   code='Crear jugador Heroe\nMover Heroe a 12, 34\nCambiar sprite de Heroe a "hero.png"\nMostrar posición de Heroe\nCambiar escena a "Nivel2"'
   rt=Runtime();self.assertEqual(rt.run(code),'Heroe: (12, 34)');self.assertEqual(rt.objects["Heroe"]["sprite"],"hero.png");self.assertEqual(rt.scene,"Nivel2")
