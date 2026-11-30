@@ -45,7 +45,7 @@ def eval_expr(text,variables):
             try:value=OPS[type(n.op)](ev(n.left),ev(n.right))
             except Exception as exc:raise GrafisriptError(f"Operación aritmética inválida: {exc}") from exc
             if isinstance(value,float) and not math.isfinite(value):raise GrafisriptError("La operación produjo un número no finito.")
-            return value)
+            return value
         if isinstance(n,ast.UnaryOp) and isinstance(n.op,(ast.USub,ast.UAdd,ast.Not)):return -ev(n.operand) if isinstance(n.op,ast.USub) else ev(n.operand) if isinstance(n.op,ast.UAdd) else not ev(n.operand)
         if isinstance(n,ast.Compare):
             left=ev(n.left)
