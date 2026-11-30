@@ -179,4 +179,12 @@ Actualizar fisica = 0.5
     try { constantes.ejecutar("Cambiar Maximo = 11"); }
     catch (const Error&) { constante_rechazada = true; }
     assert(constante_rechazada);
+
+    Runtime entradas("test-project");
+    std::vector<std::string> respuestas={"27.5","si"};
+    std::size_t indice=0;
+    entradas.set_entrada([&](const std::string&){return respuestas.at(indice++);});
+    entradas.ejecutar("Crear numero Edad = 0\\nCrear booleano Activo = Falso\\nPreguntar \"Edad?\" y guardar en Edad\\nPreguntar \"Activo?\" y guardar en Activo");
+    assert(std::get<double>(entradas.variables().at("Edad")) == 27.5);
+    assert(std::get<bool>(entradas.variables().at("Activo")));
 }
