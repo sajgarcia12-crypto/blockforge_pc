@@ -1787,7 +1787,7 @@ class Studio(tk.Tk):
             self.script_console_variables.update(updated)
             self.console_render_variables()
             self.script_console_output.configure(state="normal")
-            self.script_console_output.insert("end","\\n✓ Variables editadas y aplicadas al estado de consola. Pulsa Ejecutar de nuevo para ejecutar con esos valores.")
+            self.script_console_output.insert("end","\n✓ Variables editadas y aplicadas al estado de consola. Pulsa Ejecutar de nuevo para ejecutar con esos valores.")
             self.script_console_output.configure(state="disabled");self.script_console_output.see("end")
             self.set_status("Variables de consola editadas")
         except Exception as exc:messagebox.showerror("Variables",str(exc),parent=self.script_console_window)
@@ -1863,7 +1863,7 @@ class Studio(tk.Tk):
             name=drafts.get(self._script_draft_key(obj))
             if not name or name not in self.scripts:
                 name=self._script_name_for_object(obj)
-                self.scripts[name]="# Script propio de "+str(obj.get("name","Objeto"))+"\\n# Escribe aquí el comportamiento. Actualizar(delta) se ejecuta cada frame.\\n"
+                self.scripts[name]="# Script propio de "+str(obj.get("name","Objeto"))+"\n# Escribe aquí el comportamiento. Actualizar(delta) se ejecuta cada frame.\n"
                 drafts[self._script_draft_key(obj)]=name
                 self._object_script_drafts=drafts
         self._script_object_context=str(obj.get("name",""))
