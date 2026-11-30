@@ -25,7 +25,7 @@ except ImportError:
 APP_TITLE = "BlockForge Studio PC · Grafisript"
 # Paleta inspirada en el diseño de referencia: carbón, azul y acentos neón.
 BG="#151923"; PANEL="#202633"; PANEL2="#262e3d"; TEXT="#e7edf7"; MUTED="#9ba8bd"; ACCENT="#35c8ff"; GREEN="#62e6a5"
-NODE_COLORS={"Evento":"#087b55","Mostrar":"#1674c7","Variable":"#9b55d6","Condición":"#8b42c6","Movimiento":"#1674c7","Colisión":"#a34c16","Audio":"#c24b82","Animación":"#1c9a9a"}
+NODE_COLORS={"Evento":"#087b55","Mostrar":"#1674c7","Variable":"#9b55d6","Condición":"#8b42c6","Movimiento":"#1674c7","Colisión":"#a34c16","Audio":"#c24b82","Animación":"#1c9a9a","Escena":"#3c78a8"}
 START_CODE='''# Mi juego en Grafisript
 Crear variable Nombre = "Mi juego"
 Mostrar "¡Hola desde BlockForge!"
@@ -2032,7 +2032,7 @@ class Studio(tk.Tk):
     def build_nodes(self):
         head=tk.Frame(self.nodes_tab,bg=PANEL);head.pack(fill="x")
         tk.Label(head,text="GRAFI-NODOS · lógica ejecutable",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(side="left",padx=8)
-        for n in ["Evento","Mostrar","Variable","Condición","Movimiento","Colisión","Audio","Animación"]:
+        for n in ["Evento","Mostrar","Variable","Condición","Movimiento","Colisión","Audio","Animación","Escena"]:
             tk.Button(head,text="+ "+n,command=lambda name=n:self.add_node(name),bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=2)
         tk.Button(head,text="Configurar nodo",command=self.configure_selected_node,bg="#35445a",fg=TEXT,relief="flat").pack(side="left",padx=4)
         tk.Button(head,text="▶ Ejecutar nodos",command=self.run_nodes,bg="#245a40",fg=TEXT,relief="flat").pack(side="left",padx=4)
@@ -2067,11 +2067,11 @@ class Studio(tk.Tk):
         if idx is None or idx>=len(self.node_data):
             self.set_status("Selecciona primero un nodo.");return
         data=self.node_data[idx];dialog=tk.Toplevel(self);dialog.title("Configurar nodo · "+data["type"]);dialog.configure(bg=PANEL);dialog.transient(self);dialog.grab_set()
-        tk.Label(dialog,text="OBJETO DE LA ESCENA",bg=PANEL,fg=TEXT).pack(anchor="w",padx=12,pady=(10,3))
+        tk.Label(dialog,text="OBJETO / ZONA DE LA ESCENA",bg=PANEL,fg=TEXT).pack(anchor="w",padx=12,pady=(10,3))
         choices=[str(o.get("name","Objeto")) for o in self.scene_objects] or ["(escena vacía)"]
         target=tk.StringVar(value=data.get("target") if data.get("target") in choices else choices[0])
         ttk.Combobox(dialog,textvariable=target,values=choices,state="readonly",width=30).pack(fill="x",padx=12)
-        actions={"Evento":["Iniciar","Al ejecutar"],"Mostrar":["Mostrar","Ocultar","Alternar visibilidad"],"Variable":["Cambiar color","Cambiar tamaño","Cambiar gravedad","Cambiar fricción"],"Condición":["Si existe objeto","Si está visible","Si tiene física"],"Movimiento":["Establecer posición","Mover relativo","Establecer velocidad","Impulso"],"Colisión":["Activar colisiones","Desactivar colisiones","Rebote"],"Audio":["Reproducir sonido (ruta)","Detener sonido"],"Animación":["Elegir animación"]}
+        actions={"Evento":["Iniciar","Al ejecutar"],"Mostrar":["Mostrar","Ocultar","Alternar visibilidad"],"Variable":["Cambiar color","Cambiar tamaño","Cambiar gravedad","Cambiar fricción"],"Condición":["Si existe objeto","Si está visible","Si tiene física"],"Movimiento":["Establecer posición","Mover relativo","Establecer velocidad","Impulso"],"Colisión":["Activar colisiones","Desactivar colisiones","Rebote"],"Audio":["Reproducir sonido (ruta)","Detener sonido"],"Animación":["Elegir animación"],"Escena":["Crear zona transición"]}
         tk.Label(dialog,text="FUNCIÓN",bg=PANEL,fg=TEXT).pack(anchor="w",padx=12,pady=(8,3))
         action=tk.StringVar(value=data.get("action") or actions.get(data["type"],["Acción"])[0])
         combo=ttk.Combobox(dialog,textvariable=action,values=actions.get(data["type"],["Acción"]),state="readonly",width=30);combo.pack(fill="x",padx=12)
@@ -2147,6 +2147,15 @@ class Studio(tk.Tk):
                 elif action=="Elegir animación":obj["animation"]=v
                 elif action=="Reproducir sonido (ruta)":self._play_audio_from_script(v)
                 elif action=="Detener sonido":self.stop_audio()
+                elif action=="Crear zona transición":
+                    target_scene=v.strip()
+                    scene_names=[str(scene.get("name","")) for scene in self.scenes]
+                    if target_scene not in scene_names:raise ValueError("Escribe el nombre de una escena existente en el primer valor.")
+                    if target_scene==self.scenes[self.current_scene].get("name"):raise ValueError("El destino debe ser otra escena.")
+                    try:spawn=[float(part.strip()) for part in v2.split(",")]
+                    except Exception:spawn=[]
+                    if len(spawn)!=2 or not all(math.isfinite(q) for q in spawn):raise ValueError("El segundo valor debe ser X,Y del punto de entrada.")
+                    obj["transition_zone"]={"scene":target_scene,"spawn":spawn,"fade_seconds":0.35};obj["physics"]=False;obj["collisions"]=False;obj["color"]="#29b8d8"
                 executed+=1
             except (ValueError,TypeError) as exc:errors.append(f"Nodo {idx+1}: valor incorrecto ({exc})")
         self.draw_scene();self.refresh_object_hierarchy()
