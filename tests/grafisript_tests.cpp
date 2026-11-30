@@ -219,7 +219,11 @@ Actualizar fisica = 0.5
 
     std::vector<std::string> salidas_comparacion;
     Runtime comparaciones("test-project", [&](const std::string& value) { salidas_comparacion.push_back(value); });
-    comparaciones.ejecutar("Crear variable Numero = 12\\nCrear variable Texto = \\"12\\"\\nSi Numero == Texto entonces\\n Mostrar \\"incorrecto\\"\\nFin_si");
+    comparaciones.ejecutar(R"(Crear variable Numero = 12
+Crear variable Texto = "12"
+Si Numero == Texto entonces
+ Mostrar "incorrecto"
+Fin_si)");
     assert(salidas_comparacion.empty());
 
     bool parametros_duplicados=false;
