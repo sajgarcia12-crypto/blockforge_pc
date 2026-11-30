@@ -1525,6 +1525,7 @@ class Studio(tk.Tk):
         for title,code in snippets.items():tk.Button(left,text=title,command=lambda c=code:self.insert_code(c),bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=5,pady=2)
         self.code=tk.Text(right,bg="#10141c",fg="#d8e4f2",insertbackground="white",font=("Consolas",12),wrap="none",undo=True)
         self.code.pack(fill="both",expand=True);self.code.insert("1.0",START_CODE)
+        self._setup_grafisript_highlighting(self.code)
         self.scripts={"Principal":START_CODE};self.current_script="Principal"
         self.refresh_script_selector()
         if hasattr(self,"object_script_combo"):self.refresh_scripts_panel()
@@ -1828,6 +1829,7 @@ class Studio(tk.Tk):
         tk.Label(editframe,text="El script mostrado pertenece al objeto seleccionado. Guarda antes de cambiar de objeto.",bg=BG,fg=MUTED).pack(anchor="w",padx=6,pady=4)
         self.script_panel_editor=tk.Text(editframe,bg="#10141c",fg="#d8e4f2",insertbackground="white",font=("Consolas",12),wrap="none",undo=True)
         self.script_panel_editor.pack(fill="both",expand=True,padx=5,pady=5);self.script_panel_editor.insert("1.0",START_CODE)
+        self._setup_grafisript_highlighting(self.script_panel_editor)
         self._script_object_context=None
         self.refresh_scripts_panel()
 
@@ -1921,6 +1923,471 @@ class Studio(tk.Tk):
         else:
             self.script_panel_editor.delete("1.0","end")
             self.script_panel_editor.insert("1.0",self.scripts.get(self.current_script,""))
+
+    def _setup_grafisript_highlighting(self, widget):
+        """Color Grafisript tokens in the PC editors without changing execution."""
+        palette = {
+            "event": "#C792EA", "movement": "#82AAFF", "visual": "#F78C6C",
+            "physics": "#FFCB6B", "audio": "#F07178", "logic": "#C3E88D",
+            "variables": "#89DDFF", "strings": "#C3E88D", "numbers": "#F78C6C",
+            "comments": "#697586", "operators": "#89DDFF",
+        }
+        for tag, color in palette.items():
+            widget.tag_configure("grafi_" + tag, foreground=color)
+        def highlight(_event=None):
+            try:
+                text = widget.get("1.0", "end-1c")
+                for tag in ("event", "movement", "visual", "physics", "audio", "logic", "variables", "strings", "numbers", "comments", "operators"):
+                    widget.tag_remove("grafi_" + tag, "1.0", "end")
+                # Strings and comments first; commands are colored only outside them.
+                for match in re.finditer(r'"(?:\\.|[^"\\])*"', text):
+                    widget.tag_add("grafi_strings", "1.0+" + str(match.start()) + "c", "1.0+" + str(match.end()) + "c")
+                for match in re.finditer(r'(?m)^\\s*(?:#|//).*
+        head=tk.Frame(self.nodes_tab,bg=PANEL);head.pack(fill="x")
+        tk.Label(head,text="GRAFI-NODOS · lógica ejecutable",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(side="left",padx=8)
+        for n in ["Evento","Mostrar","Variable","Condición","Movimiento","Colisión","Audio","Animación"]:
+            tk.Button(head,text="+ "+n,command=lambda name=n:self.add_node(name),bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=2)
+        tk.Button(head,text="Configurar nodo",command=self.configure_selected_node,bg="#35445a",fg=TEXT,relief="flat").pack(side="left",padx=4)
+        tk.Button(head,text="▶ Ejecutar nodos",command=self.run_nodes,bg="#245a40",fg=TEXT,relief="flat").pack(side="left",padx=4)
+        tk.Button(head,text="Limpiar",command=self.clear_nodes,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4)
+        self.node_canvas=tk.Canvas(self.nodes_tab,bg="#111722",highlightthickness=0);self.node_canvas.pack(fill="both",expand=True)
+        self.node_canvas.bind("<Button-1>",self.node_click);self.node_canvas.bind("<Double-Button-1>",lambda e:self.configure_selected_node());self.node_canvas.bind("<B1-Motion>",self.node_drag);self.node_canvas.bind("<ButtonRelease-1>",lambda e:setattr(self,"drag_node",None))
+        tk.Label(self.nodes_tab,text="Selecciona un nodo y Configurar (o doble clic): elige un objeto de la escena y define su acción. Conecta nodos y ejecuta.",bg=PANEL,fg=MUTED).pack(anchor="w",padx=5)
+        self.node_data=[];self.node_items=[];self.node_links=[]
+        self.add_node("Evento");self.add_node("Movimiento");self.add_node("Colisión")
+    def add_node(self,name):
+        if not hasattr(self,"node_canvas"):return
+        x=60+(len(self.node_items)%5)*210;y=70+(len(self.node_items)//5)*100
+        data={"type":name,"x":x,"y":y,"target":"","action":"","value":"","value2":"","enabled":True}
+        self.node_data.append(data);self.render_nodes();self.set_status("Nodo "+name+" agregado · configura el objeto y la acción")
+    def render_nodes(self):
+        self.node_canvas.delete("all")
+        for a,b in self.node_links:
+            if a<len(self.node_data) and b<len(self.node_data):
+                A=self.node_data[a];B=self.node_data[b]
+                self.node_canvas.create_line(A["x"]+180,A["y"]+36,B["x"],B["y"]+36,fill="#b7f36b",width=3,arrow="last",tags="link")
+        self.node_items=[]
+        for i,d in enumerate(self.node_data):
+            x,y=d["x"],d["y"];name=d["type"];color=NODE_COLORS.get(name,"#35445a")
+            box=self.node_canvas.create_rectangle(x,y,x+180,y+72,fill=color,outline="#ffe66d" if i==getattr(self,"selected_node",None) else "#6caeff",width=2)
+            summary=d.get("target") or "Selecciona objeto"
+            action=d.get("action") or "Configurar acción"
+            label=self.node_canvas.create_text(x+90,y+28,text=name+"\n"+summary+" · "+action,fill="#f5f8ff",font=("Segoe UI",9,"bold"),width=165)
+            port=self.node_canvas.create_oval(x+172,y+30,x+186,y+42,fill="#b7f36b",outline="#273444")
+            self.node_items.append((box,label,port,x,y,name))
+    def configure_selected_node(self):
+        idx=getattr(self,"selected_node",None)
+        if idx is None or idx>=len(self.node_data):
+            self.set_status("Selecciona primero un nodo.");return
+        data=self.node_data[idx];dialog=tk.Toplevel(self);dialog.title("Configurar nodo · "+data["type"]);dialog.configure(bg=PANEL);dialog.transient(self);dialog.grab_set()
+        tk.Label(dialog,text="OBJETO DE LA ESCENA",bg=PANEL,fg=TEXT).pack(anchor="w",padx=12,pady=(10,3))
+        choices=[str(o.get("name","Objeto")) for o in self.scene_objects] or ["(escena vacía)"]
+        target=tk.StringVar(value=data.get("target") if data.get("target") in choices else choices[0])
+        ttk.Combobox(dialog,textvariable=target,values=choices,state="readonly",width=30).pack(fill="x",padx=12)
+        actions={"Evento":["Iniciar","Al ejecutar"],"Mostrar":["Mostrar","Ocultar","Alternar visibilidad"],"Variable":["Cambiar color","Cambiar tamaño","Cambiar gravedad","Cambiar fricción"],"Condición":["Si existe objeto","Si está visible","Si tiene física"],"Movimiento":["Establecer posición","Mover relativo","Establecer velocidad","Impulso"],"Colisión":["Activar colisiones","Desactivar colisiones","Rebote"],"Audio":["Reproducir sonido (ruta)","Detener sonido"],"Animación":["Elegir animación"]}
+        tk.Label(dialog,text="FUNCIÓN",bg=PANEL,fg=TEXT).pack(anchor="w",padx=12,pady=(8,3))
+        action=tk.StringVar(value=data.get("action") or actions.get(data["type"],["Acción"])[0])
+        combo=ttk.Combobox(dialog,textvariable=action,values=actions.get(data["type"],["Acción"]),state="readonly",width=30);combo.pack(fill="x",padx=12)
+        tk.Label(dialog,text="Valor / X / ruta",bg=PANEL,fg=TEXT).pack(anchor="w",padx=12,pady=(8,3))
+        value=tk.StringVar(value=data.get("value",""));tk.Entry(dialog,textvariable=value,bg=PANEL2,fg=TEXT,insertbackground=TEXT).pack(fill="x",padx=12)
+        tk.Label(dialog,text="Segundo valor / Y",bg=PANEL,fg=TEXT).pack(anchor="w",padx=12,pady=(8,3))
+        value2=tk.StringVar(value=data.get("value2",""));tk.Entry(dialog,textvariable=value2,bg=PANEL2,fg=TEXT,insertbackground=TEXT).pack(fill="x",padx=12)
+        def save():
+            data.update(target=target.get(),action=action.get(),value=value.get().strip(),value2=value2.get().strip())
+            self.selected_node=idx;self.render_nodes();dialog.destroy();self.set_status("Nodo configurado para "+target.get())
+        tk.Button(dialog,text="Guardar configuración",command=save,bg=ACCENT,fg="#10141c",relief="flat").pack(fill="x",padx=12,pady=12)
+    def node_click(self,e):
+        found=self.node_canvas.find_closest(e.x,e.y)
+        for i,items in enumerate(self.node_items):
+            if found and found[0] in items[:3]:
+                self.selected_node=i
+                if found[0]==items[2]:
+                    if self.node_pick is None:self.node_pick=i
+                    elif self.node_pick!=i:
+                        self.node_links.append((self.node_pick,i));self.node_pick=None
+                self.drag_node=i;self.render_nodes()
+                self.set_status("Nodo seleccionado · doble clic o Configurar nodo");return
+    def node_drag(self,e):
+        if self.drag_node is None:return
+        i=self.drag_node
+        d=self.node_data[i];d["x"]=max(0,e.x-90);d["y"]=max(0,e.y-35);self.render_nodes()
+    def clear_nodes(self):
+        self.node_data=[];self.node_items=[];self.node_links=[];self.selected_node=None;self.node_pick=None;self.render_nodes()
+    def run_nodes(self):
+        if not self.node_data:self.set_status("No hay nodos para ejecutar.");return
+        # El recorrido usa conexiones, y si no hay enlaces, el orden de creación.
+        order=[];outgoing={i:[] for i in range(len(self.node_data))}
+        for a,b in self.node_links:
+            if a in outgoing and b in outgoing:outgoing[a].append(b)
+        starts=[i for i in range(len(self.node_data)) if not any(b==i for a,b in self.node_links)]
+        if self.node_links:
+            current=starts[0] if starts else 0;seen=set()
+            while current not in seen:
+                seen.add(current);order.append(current)
+                if not outgoing[current]:break
+                current=outgoing[current][0]
+            order.extend(i for i in range(len(self.node_data)) if i not in seen)
+        else:order=list(range(len(self.node_data)))
+        errors=[];executed=0;skip_next=False
+        for idx in order:
+            d=self.node_data[idx];obj=next((o for o in self.scene_objects if str(o.get("name"))==d.get("target")),None)
+            if d["type"]=="Evento" or not d.get("action"):continue
+            action=d["action"];v=d.get("value","");v2=d.get("value2","")
+            if d["type"]=="Condición":
+                passed=(obj is not None)
+                if action=="Si está visible":passed=bool(obj and obj.get("visible",True))
+                elif action=="Si tiene física":passed=bool(obj and obj.get("physics",True))
+                skip_next=not passed
+                executed+=1
+                continue
+            if skip_next:skip_next=False;continue
+            if obj is None:errors.append(f"Nodo {idx+1}: selecciona un objeto válido.");continue
+            try:
+                if action=="Mostrar":obj["visible"]=True
+                elif action=="Ocultar":obj["visible"]=False
+                elif action=="Alternar visibilidad":obj["visible"]=not obj.get("visible",True)
+                elif action=="Establecer posición":obj["x"]=float(v);obj["y"]=float(v2)
+                elif action=="Mover relativo":obj["x"]=float(obj.get("x",0))+float(v);obj["y"]=float(obj.get("y",0))+float(v2)
+                elif action=="Establecer velocidad":obj["vx"]=float(v);obj["vy"]=float(v2)
+                elif action=="Impulso":obj["vx"]=float(obj.get("vx",0))+float(v);obj["vy"]=float(obj.get("vy",0))+float(v2)
+                elif action=="Activar colisiones":obj["collisions"]=True
+                elif action=="Desactivar colisiones":obj["collisions"]=False
+                elif action=="Rebote":obj["restitution"]=max(0,min(1,float(v or 0.5)))
+                elif action=="Cambiar color":obj["color"]=v
+                elif action=="Cambiar tamaño":obj["size"]=max(1,float(v))
+                elif action=="Cambiar gravedad":obj["gravity"]=max(0,float(v))
+                elif action=="Cambiar fricción":obj["friction"]=max(0,float(v))
+                elif action=="Elegir animación":obj["animation"]=v
+                elif action=="Reproducir sonido (ruta)":self._play_audio_from_script(v)
+                elif action=="Detener sonido":self.stop_audio()
+                executed+=1
+            except (ValueError,TypeError) as exc:errors.append(f"Nodo {idx+1}: valor incorrecto ({exc})")
+        self.draw_scene();self.refresh_object_hierarchy()
+        if errors:messagebox.showwarning("Grafi-Nodos","\n".join(errors))
+        self.set_status(f"Grafi-Nodos ejecutados · {executed} acciones")
+    def build_assets(self):
+        self.asset_tree=ttk.Treeview(self.assets_tab,columns=("tipo","ruta"),show="headings");self.asset_tree.heading("tipo",text="Tipo");self.asset_tree.heading("ruta",text="Archivo / ruta");self.asset_tree.column("tipo",width=140);self.asset_tree.pack(fill="both",expand=True,padx=12,pady=12)
+        controls=tk.Frame(self.assets_tab,bg=PANEL);controls.pack(fill="x")
+        for label,cmd in [("Importar sprite / imagen",self.import_asset),("Importar fondo",self.import_background),("Importar audio",self.import_audio),("Abrir carpeta",self.open_assets_folder)]:
+            tk.Button(controls,text=label,command=cmd,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=8)
+        audio_bar=tk.Frame(self.assets_tab,bg=PANEL);audio_bar.pack(fill="x",padx=12,pady=(0,12))
+        tk.Label(audio_bar,text="AUDIO",bg=PANEL,fg=ACCENT).pack(side="left",padx=6)
+        tk.Button(audio_bar,text="▶ Reproducir",command=self.preview_selected_audio,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4)
+        tk.Button(audio_bar,text="■ Detener",command=self.stop_audio,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4)
+        tk.Label(audio_bar,text="Volumen",bg=PANEL,fg=TEXT).pack(side="left",padx=(12,3))
+        tk.Scale(audio_bar,from_=0,to=100,orient="horizontal",variable=self.audio_volume,bg=PANEL,fg=TEXT,highlightthickness=0,length=130).pack(side="left")
+        self.asset_tree.bind("<Double-1>",lambda e:self.preview_selected_audio())
+    def add_asset(self,path,kind):
+        entry={"path":path,"type":kind}
+        if entry not in self.assets:
+            self.assets.append(entry)
+            self.asset_tree.insert("","end",values=(kind,path))
+        if hasattr(self,"resource_tree"):self.filter_resource_tree()
+    def filter_resource_tree(self):
+        query=self.resource_search.get().strip().lower();self.resource_tree.delete(*self.resource_tree.get_children());groups={}
+        for asset in self.assets:groups.setdefault(asset["type"],[]).append(asset["path"])
+        for cat,paths in groups.items():
+            found=[path for path in paths if not query or query in str(path).lower() or query in cat.lower()]
+            if found:
+                parent=self.resource_tree.insert("","end",text="📁 "+cat,open=True)
+                for path in found:self.resource_tree.insert(parent,"end",text="  "+Path(str(path)).name,values=(cat,str(path)))
+        if not groups:self.resource_tree.insert("","end",text="(Sin recursos importados)")
+    def select_resource(self,e=None):
+        sel=self.resource_tree.selection()
+        if sel:
+            values=self.resource_tree.item(sel[0],"values")
+            self.set_status("Recurso: "+(str(values[1]) if len(values)>1 else self.resource_tree.item(sel[0],"text")))
+
+    def open_resource_preview(self,event=None):
+        selection=self.resource_tree.selection()
+        if not selection:return
+        values=self.resource_tree.item(selection[0],"values")
+        if len(values)<2:return
+        kind,path=str(values[0]),str(values[1])
+        if kind=="audio":
+            try:self._play_audio_from_script(path)
+            except (OSError,RuntimeError,ValueError) as exc:messagebox.showerror("Recurso de audio",str(exc),parent=self)
+            return
+        if kind=="Scripts":
+            script_name=Path(path).stem
+            if script_name in self.scripts:
+                self.current_script=script_name;self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[script_name])
+                self.tabs.select(self.scripts_tab);self.refresh_scripts_panel()
+            return
+        if Image is None or ImageTk is None:return
+        try:
+            image=Image.open(path).convert("RGBA")
+            image.thumbnail((720,560),Image.Resampling.LANCZOS)
+            window=tk.Toplevel(self);window.title("Vista previa · "+Path(path).name);window.configure(bg=BG)
+            photo=ImageTk.PhotoImage(image)
+            label=tk.Label(window,image=photo,bg=BG);label.image=photo;label.pack(padx=10,pady=10)
+            tk.Label(window,text=path,bg=BG,fg=MUTED,wraplength=700).pack(padx=8,pady=(0,8))
+        except (OSError,ValueError) as exc:
+            messagebox.showerror("Vista previa",f"No se pudo abrir el recurso: {exc}",parent=self)
+    def import_asset(self):
+        paths=filedialog.askopenfilenames(title="Importar recursos",filetypes=[("Recursos","*.png *.jpg *.jpeg *.gif *.bmp *.wav *.mp3 *.ogg *.flac"),("Todos","*.*")])
+        for p in paths:
+            kind="audio" if validar_audio(p) else "imagen/recurso"
+            try:p=self.copiar_recurso_al_proyecto(p,kind)
+            except OSError as exc:
+                messagebox.showerror("Importar recurso",f"No se pudo copiar {Path(p).name}: {exc}");continue
+            self.add_asset(p,kind)
+    def choose_scene_background(self):
+        color=colorchooser.askcolor(title="Color de fondo de la escena",parent=self)
+        if not color or not color[1]:return
+        self.scenes[self.current_scene]["background_color"]=color[1]
+        self.scenes[self.current_scene].pop("background_image",None)
+        self.draw_scene()
+        self.set_status("Color de fondo aplicado a esta escena")
+
+    def clear_scene_background(self):
+        self.scenes[self.current_scene].pop("background_image",None)
+        self.scenes[self.current_scene]["background_color"]="#18202c"
+        self.draw_scene()
+        self.set_status("Fondo de escena restablecido")
+
+    def import_background(self):
+        p=filedialog.askopenfilename(title="Seleccionar imagen de fondo",filetypes=[("Imágenes","*.png *.jpg *.jpeg *.bmp *.gif")])
+        if not p:return
+        if self.project:
+            import shutil
+            p=self.copiar_recurso_al_proyecto(p,"fondo")
+        self.scenes[self.current_scene]["background_image"]=p
+        self.add_asset(p,"fondo")
+        self.draw_scene()
+        self.set_status("Imagen de fondo aplicada a la escena actual")
+
+    def toggle_code_dock(self):
+        if self.code_dock_visible:
+            self.scene_split.forget(self.bottom_dock)
+            self.code_dock_visible=False
+            self.set_status("Panel Grafisript oculto · más espacio para diseñar")
+        else:
+            self.scene_split.add(self.bottom_dock,minsize=125)
+            self.code_dock_visible=True
+            self.set_status("Panel Grafisript visible · arrastra la separación para cambiar su altura")
+    def toggle_fullscreen(self):
+        current=str(self.attributes("-fullscreen")).lower() in ("1","true")
+        self.attributes("-fullscreen",not current)
+        self.set_status("Pantalla completa activada" if not current else "Pantalla completa desactivada")
+        self.bind("<Escape>",lambda e:self.attributes("-fullscreen",False))
+    def preview_selected_audio(self):
+        selection=self.asset_tree.selection()
+        if not selection:self.set_status("Selecciona un archivo de audio");return
+        values=self.asset_tree.item(selection[0],"values")
+        if len(values)<2 or str(values[0]).lower()!="audio":self.set_status("El recurso seleccionado no es audio");return
+        try:self.audio_player.play(values[1],self.audio_volume.get()/100.0);self.set_status("Reproduciendo: "+Path(values[1]).name)
+        except (OSError,RuntimeError,ValueError) as exc:messagebox.showerror("Reproducción de audio",str(exc),parent=self)
+    def stop_audio(self):
+        self.audio_player.stop();self.set_status("Reproducción de audio detenida")
+    def _play_audio_from_script(self,path):
+        if path is None:self.audio_player.stop();return
+        candidate=Path(str(path))
+        if not candidate.is_absolute() and self.project:candidate=self.project/"Recursos"/"Audio"/candidate
+        return self.audio_player.play(candidate,self.audio_volume.get()/100.0)
+    def import_audio(self):
+        p=filedialog.askopenfilename(title="Seleccionar sonido",filetypes=[("Audio","*.wav *.mp3 *.ogg *.flac")])
+        if p:
+            try:p=self.copiar_recurso_al_proyecto(p,"audio")
+            except OSError as exc:messagebox.showerror("Importar audio",str(exc));return
+            self.add_asset(p,"audio")
+    def open_assets_folder(self):
+        if not self.project:
+            self.new_project()
+            if not self.project:
+                return
+        folder=self.project/"Recursos"
+        folder.mkdir(parents=True,exist_ok=True)
+        try:
+            if os.name=="nt":
+                os.startfile(str(folder))
+            elif sys.platform=="darwin":
+                subprocess.Popen(["open",str(folder)])
+            else:
+                subprocess.Popen(["xdg-open",str(folder)])
+        except (OSError, AttributeError) as exc:
+            messagebox.showerror("Carpeta de recursos",f"No se pudo abrir la carpeta:\n{exc}")
+    def new_project(self):
+        folder=filedialog.askdirectory(title="Selecciona la carpeta para tu proyecto")
+        if not folder:return
+        if not self._confirm_unsaved_changes("crear un proyecto nuevo"):return
+        self.project=Path(folder);self.preparar_estructura_proyecto(self.project)
+        self.registrar_proyecto_reciente(self.project)
+        self._saved_snapshot=self._snapshot_signature()
+        self.set_status("Proyecto creado en "+folder)
+    def open_project(self):
+        folder=filedialog.askdirectory(title="Abrir carpeta de proyecto")
+        if folder:self.abrir_proyecto_desde_ruta(folder)
+    def abrir_proyecto_desde_ruta(self, folder):
+        target=Path(folder).resolve()
+        if self.project is not None and Path(self.project).resolve()!=target:
+            if not self._confirm_unsaved_changes("abrir otro proyecto"):return False
+        self.project=target;self.project.mkdir(parents=True,exist_ok=True)
+        self.set_status("Proyecto abierto: "+str(self.project))
+        self.scene_objects=[];self.selected_object=None;self.assets=[];self.asset_tree.delete(*self.asset_tree.get_children())
+        p=self.project/"Proyecto.blockforge.json"
+        recovery=self.project/".blockforge_recovery.json"
+        source=p
+        recovery_selected=False
+        if recovery.exists():
+            try:
+                recovery_is_newer=not p.exists() or recovery.stat().st_mtime>p.stat().st_mtime
+                if recovery_is_newer and messagebox.askyesno("Recuperación de proyecto","Se encontró un autoguardado de recuperación más reciente. ¿Quieres recuperar ese estado?",parent=self):
+                    source=recovery
+                    recovery_selected=True
+                    self.set_status("Recuperando checkpoint automático…")
+            except OSError:
+                pass
+        if source.exists():
+            try:
+                data=json.loads(source.read_text(encoding="utf-8"))
+                self.scripts=data.get("scripts",{"Principal":data.get("grafisript",START_CODE)}) or {"Principal":START_CODE}
+                self.current_script=data.get("current_script",next(iter(self.scripts)))
+                if self.current_script not in self.scripts:self.current_script=next(iter(self.scripts))
+                self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[self.current_script])
+                if hasattr(self,"script_combo"):self.refresh_script_selector()
+                self.controls_settings=self._sanitize_controls(data.get("controls",self._default_controls()));self.node_data=data.get("nodes",getattr(self,"node_data",[]));self.node_links=data.get("node_links",getattr(self,"node_links",[]));self.selected_node=None
+                if hasattr(self,"node_canvas"):self.render_nodes()
+                self.scenes=data.get("scenes",[{"name":"Escena 1","objects":data.get("scene_objects",[])}]);self.scenes=self.scenes or [{"name":"Escena 1","objects":[]}];self.current_scene=max(0,min(int(data.get("current_scene",0)),len(self.scenes)-1));self.scene_objects=self.scenes[self.current_scene].setdefault("objects",[]);self.refresh_scene_selector();self.load_camera_settings();self.sprite_animations=data.get("sprite_animations",{"Reposo":data.get("frames",self.frames)});self.current_animation=data.get("current_animation","Reposo");self.animation_fps={name:8 for name in self.sprite_animations};saved_fps=data.get("animation_fps",{});self.animation_fps.update(saved_fps if isinstance(saved_fps,dict) else {});self.animation_loop=bool(data.get("animation_loop",True));self.loop_var.set(self.animation_loop);self.animation_var.set(self.current_animation);self.animation_combo["values"]=list(self.sprite_animations);self.frames=self.sprite_animations.get(self.current_animation,data.get("frames",self.frames));self.frame_index=0;self.fps.set(str(self.animation_fps.get(self.current_animation,data.get("fps","8"))));self.refresh_frames();self.draw_sprite();self.draw_scene()
+                if hasattr(self,"script_panel_editor"):
+                    self.script_panel_editor.delete("1.0","end");self.script_panel_editor.insert("1.0",self.scripts.get(self.current_script,START_CODE));self.refresh_scripts_panel()
+                for a in data.get("assets",[]):self.add_asset(a["path"],a["type"])
+                self.filter_resource_tree()
+            except Exception as e:messagebox.showwarning("Proyecto",f"No se pudo leer el archivo de proyecto: {e}")
+        else:
+            self.scenes=[{"name":"Escena 1","objects":[]}];self.current_scene=0;self.scene_objects=self.scenes[0]["objects"]
+            self.refresh_scene_selector();self.load_camera_settings();self.draw_scene()
+        self.registrar_proyecto_reciente(self.project)
+        if recovery_selected:
+            self.save_project(auto=False)
+        self._saved_snapshot=self._snapshot_signature()
+        return True
+    def _snapshot_signature(self):
+        return json.dumps(self._project_snapshot(),ensure_ascii=False,sort_keys=True)
+
+    def _confirm_unsaved_changes(self,action="continuar"):
+        if self.project is None or getattr(self,"_saved_snapshot",None) is None:
+            return True
+        try:current=self._snapshot_signature()
+        except Exception:return True
+        if current==self._saved_snapshot:return True
+        decision=messagebox.askyesnocancel(
+            "Cambios sin guardar",
+            f"Hay cambios desde el último guardado. ¿Quieres guardar antes de {action}?",
+            parent=self
+        )
+        if decision is None:return False
+        if decision:return bool(self.save_project())
+        self._saved_snapshot=current
+        return True
+
+    def _project_snapshot(self):
+        self.sprite_animations[self.current_animation]=self.frames
+        self._store_current_scene()
+        self._sync_active_script_editor()
+        return {"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"scripts":self.scripts,"current_script":self.current_script,"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"animation_fps":self.animation_fps,"animation_loop":bool(self.loop_var.get()) if hasattr(self,"loop_var") else True,"controls":self._sanitize_controls(getattr(self,"controls_settings",None)),"nodes":getattr(self,"node_data",[]),"node_links":getattr(self,"node_links",[]),"version":"prototipo-0.6-nodes-physics"}
+
+    @staticmethod
+    def _atomic_write(path, content):
+        path=Path(path)
+        temp=path.with_name(path.name+".tmp")
+        temp.write_text(content,encoding="utf-8")
+        os.replace(temp,path)
+
+    def _schedule_autosave(self):
+        if self._autosave_job is not None:
+            try:self.after_cancel(self._autosave_job)
+            except tk.TclError:pass
+        self._autosave_job=self.after(self.autosave_interval_ms,self._autosave_tick)
+
+    def _autosave_tick(self):
+        self._autosave_job=None
+        try:
+            if self.project is not None:
+                self.save_project(auto=True)
+        except Exception as exc:
+            self.set_status("Autoguardado falló · "+str(exc))
+        finally:
+            if self.winfo_exists():self._schedule_autosave()
+
+    def autosave_now(self):
+        if self.project is None:
+            self.set_status("Autoguardado · primero abre o crea un proyecto")
+            return
+        self.save_project(auto=True,forced=True)
+
+    def close_studio(self):
+        if self.project is not None:
+            self.save_project(auto=True,forced=True)
+        self.destroy()
+
+    def save_project(self, auto=False, forced=False):
+        if not self.project:
+            if auto:return
+            folder=filedialog.askdirectory(title="Carpeta del proyecto")
+            if not folder:return
+            self.project=Path(folder)
+        try:
+            self.preparar_estructura_proyecto(self.project)
+            data=self._project_snapshot()
+            payload=json.dumps(data,ensure_ascii=False,indent=2)
+            project_file=self.project/"Proyecto.blockforge.json"
+            recovery_file=self.project/".blockforge_recovery.json"
+            # Checkpoint previo al guardado: se conserva solo si el proceso se interrumpe.
+            self._atomic_write(recovery_file,payload)
+            self._atomic_write(project_file,payload)
+            self._atomic_write(self.project/"main.grafi",data["grafisript"])
+            scripts_folder=self.project/"Scripts";scripts_folder.mkdir(parents=True,exist_ok=True)
+            scenes_folder=self.project/"Escenas";scenes_folder.mkdir(parents=True,exist_ok=True)
+            for scene in self.scenes:
+                scene_name=str(scene.get("name","Escena")).strip() or "Escena"
+                safe_name="".join(ch if ch.isalnum() or ch in " _-." else "_" for ch in scene_name)
+                self._atomic_write(scenes_folder/(safe_name+".json"),json.dumps(scene,ensure_ascii=False,indent=2))
+            for script_name,script_content in self.scripts.items():
+                if script_name and not any(c in script_name for c in '/\\:*?"<>|'):
+                    self._atomic_write(scripts_folder/(script_name+".grafi"),script_content)
+            self.registrar_proyecto_reciente(self.project)
+            self._saved_snapshot=json.dumps(data,ensure_ascii=False,sort_keys=True)
+            try:recovery_file.unlink()
+            except OSError:pass
+            self.set_status(("Autoguardado completado · " if auto else "Proyecto guardado · ")+str(self.project))
+            return True
+        except (OSError,ValueError,TypeError) as exc:
+            self.set_status(("Autoguardado falló · " if auto else "Guardado falló · ")+str(exc))
+            if not auto:messagebox.showerror("Guardar proyecto",str(exc))
+            return False
+if __name__=="__main__":
+    if Image is None:print("Aviso: Pillow no está instalado. Instala con: pip install pillow")
+    app=Studio();app.mainloop(), text):
+                    widget.tag_add("grafi_comments", "1.0+" + str(match.start()) + "c", "1.0+" + str(match.end()) + "c")
+                groups = {
+                    "event": r"\\b(?:Funcion|Al_iniciar|Actualizar|Fin_funcion|Retornar)\\b",
+                    "movement": r"\\b(?:Mover|Posicion|Velocidad|Saltar|Camara|seguir)\\b",
+                    "visual": r"\\b(?:Color|Tamaño|Visible|Sprite|Animacion|Crear objeto|Crear jugador|Crear escena)\\b",
+                    "physics": r"\\b(?:Fisica|Solido|Gravedad|Aceleracion|Friccion|Actualizar fisica|Colision)\\b",
+                    "audio": r"\\b(?:Reproducir sonido|Detener sonido|Volumen)\\b",
+                    "logic": r"\\b(?:Si|Si_no|Fin_si|Repetir|Fin_repetir|Mientras|Fin_mientras|Mostrar|Preguntar|Crear variable|Crear constante|Cambiar|Sumar|Restar|Añadir|Quitar|grupo|Fin)\\b",
+                }
+                for group, pattern in groups.items():
+                    for match in re.finditer(pattern, text, flags=re.IGNORECASE):
+                        widget.tag_add("grafi_" + group, "1.0+" + str(match.start()) + "c", "1.0+" + str(match.end()) + "c")
+                for match in re.finditer(r"\\b[A-Za-z_][A-Za-z0-9_]*\\b", text):
+                    widget.tag_add("grafi_variables", "1.0+" + str(match.start()) + "c", "1.0+" + str(match.end()) + "c")
+                for match in re.finditer(r"(?<![A-Za-z_])(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?![A-Za-z_])", text):
+                    widget.tag_add("grafi_numbers", "1.0+" + str(match.start()) + "c", "1.0+" + str(match.end()) + "c")
+                for match in re.finditer(r"#[0-9A-Fa-f]{6}", text):
+                    color = match.group(0)
+                    tag = "grafi_hex_" + color
+                    widget.tag_configure(tag, foreground=color)
+                    widget.tag_add(tag, "1.0+" + str(match.start()) + "c", "1.0+" + str(match.end()) + "c")
+                for tag in ("comments", "strings", "event", "movement", "visual", "physics", "audio", "logic", "variables", "numbers"):
+                    widget.tag_raise("grafi_" + tag)
+            except tk.TclError:
+                return
+        widget.bind("<KeyRelease>", lambda _e: widget.after_idle(highlight), add="+")
+        widget.bind("<Paste>", lambda _e: widget.after_idle(highlight), add="+")
+        widget.bind("<FocusIn>", lambda _e: widget.after_idle(highlight), add="+")
+        widget.after_idle(highlight)
 
     def build_nodes(self):
         head=tk.Frame(self.nodes_tab,bg=PANEL);head.pack(fill="x")
