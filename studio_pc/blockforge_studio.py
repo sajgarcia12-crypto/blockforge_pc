@@ -7,13 +7,13 @@ try:
     from studio_pc.core.grafisript_runtime import Runtime, GrafisriptError
     from studio_pc.core.audio_assets import validar_audio, AudioPlayer
     from studio_pc.core.physics2d import step_physics, hitbox_rect
-    from studio_pc.core.script_scene_host import ScriptSceneHost
+    from studio_pc.core.script_scene_host import ScriptSceneHost, ensure_object_script
     from studio_pc.home_dashboard import PanelInicio
 except ModuleNotFoundError:
     from core.grafisript_runtime import Runtime, GrafisriptError
     from core.audio_assets import validar_audio, AudioPlayer
     from core.physics2d import step_physics, hitbox_rect
-    from core.script_scene_host import ScriptSceneHost
+    from core.script_scene_host import ScriptSceneHost, ensure_object_script
     from home_dashboard import PanelInicio
 try:
     from PIL import Image, ImageDraw, ImageTk
@@ -1860,15 +1860,7 @@ class Studio(tk.Tk):
     def load_object_script_context(self,obj):
         if obj is None or not hasattr(self,"script_panel_editor"):return
         self._sync_active_script_editor()
-        name=obj.get("attached_script")
-        if not name or name not in self.scripts:
-            drafts=getattr(self,"_object_script_drafts",{})
-            name=drafts.get(self._script_draft_key(obj))
-            if not name or name not in self.scripts:
-                name=self._script_name_for_object(obj)
-                self.scripts[name]="# Script propio de "+str(obj.get("name","Objeto"))+"\n# Escribe aquí el comportamiento. Actualizar(delta) se ejecuta cada frame.\n"
-                drafts[self._script_draft_key(obj)]=name
-                self._object_script_drafts=drafts
+        name=ensure_object_script(obj,self.scripts)
         self._script_object_context=str(obj.get("name",""))
         self.current_script=name
         source=self.scripts.get(name,"")
