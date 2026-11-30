@@ -45,6 +45,18 @@ class ScriptSceneHostTests(unittest.TestCase):
         host.update(0.25, {"Tecla_Derecha": True})
         self.assertEqual(host.runtimes["Control"].variables["Posicion"], 25)
 
+    def test_scene_change_is_reported_to_game_preview(self):
+        scene = [{
+            "name": "Heroe", "attached_script": "Portal",
+            "script_enabled": True,
+        }]
+        host = ScriptSceneHost(
+            scene, {"Portal": 'Cambiar escena a "Nivel2"'},
+            scene_name="Nivel1",
+        )
+        self.assertEqual(host.start(), [])
+        self.assertEqual(host.requested_scene, "Nivel2")
+
     def test_script_velocity_is_applied_to_live_scene(self):
         scene = [{
             "name": "Heroe", "vx": 0, "vy": 0,
