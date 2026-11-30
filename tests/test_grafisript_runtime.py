@@ -67,6 +67,21 @@ class RuntimeTests(unittest.TestCase):
   code='Crear variable Global = 1\nFuncion Fallar()\n Cambiar Global = 2\n OrdenIncorrecta\nFin_funcion\nFallar()'
   with self.assertRaises(GrafisriptError):rt.run(code)
   self.assertEqual(rt.variables["Global"],1)
+ def test_update_callback_preserves_global_state_between_frames(self):
+  rt=Runtime()
+  rt.run('Crear variable Contador = 0\nFuncion Actualizar(delta)\n Cambiar Contador = Contador + 1\nFin_funcion')
+  self.assertTrue(rt.has_function("Actualizar"))
+  rt.call_function("Actualizar",1/60)
+  rt.call_function("Actualizar",1/60)
+  self.assertEqual(rt.variables["Contador"],2)
+
+ def test_update_callback_does_not_leak_local_variables(self):
+  rt=Runtime()
+  rt.run('Crear variable Contador = 0\nFuncion Actualizar(delta)\n Crear variable Temporal = 99\n Cambiar Contador = Contador + 1\nFin_funcion')
+  rt.call_function("Actualizar",1/60)
+  self.assertNotIn("Temporal",rt.variables)
+  self.assertEqual(rt.variables["Contador"],1)
+
  def test_unknown_command(self):
   with self.assertRaises(GrafisriptError):Runtime().run('OrdenInventada')
 
