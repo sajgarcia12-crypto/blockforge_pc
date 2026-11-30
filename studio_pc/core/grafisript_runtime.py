@@ -34,7 +34,8 @@ class Runtime:
     def __init__(self,input_provider=None,scene_objects=None,audio_player=None):
         self.input_provider=input_provider or (lambda prompt:"")
         self.audio_player=audio_player
-        self.scene_objects=[dict(obj) for obj in (scene_objects or [])]\n        self.project_root=os.getcwd();self.gravity=980.0;self.camera_target=None
+        self.scene_objects=[dict(obj) for obj in (scene_objects or [])]
+        self.project_root=os.getcwd();self.gravity=980.0;self.camera_target=None
         self.variables={};self.constants=set();self.output=[];self.objects={};self.functions={};self.scene="Principal"
     def run(self,source,initial_variables=None):
         self.variables=dict(initial_variables or {});self.constants=set();self.output=[]
