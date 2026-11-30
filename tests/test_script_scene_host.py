@@ -216,6 +216,18 @@ class ScriptSceneHostTests(unittest.TestCase):
         self.assertGreater(scene[0]["x"], 0)
         self.assertEqual(scene[0]["vx"], 180)
 
+    def test_missing_attached_script_is_reported_in_diagnostics(self):
+        scene = [{"name": "Heroe", "attached_script": "Inexistente", "script_enabled": True}]
+        host = ScriptSceneHost(scene, {})
+        self.assertEqual(host.start(), ["Script Inexistente: no existe en el proyecto."])
+        self.assertEqual(host.runtimes, {})
+
+    def test_startup_error_does_not_leave_partial_runtime_enabled(self):
+        scene = [{"name": "Heroe", "attached_script": "Fallido", "script_enabled": True}]
+        host = ScriptSceneHost(scene, {"Fallido": "Al_iniciar()\n"})
+        errors = host.start()
+        self.assertTrue(errors)
+        self.assertNotIn("Fallido", host.runtimes)
     def test_disabled_script_does_not_execute(self):
         scene = [{
             "name": "Heroe", "x": 0, "attached_script": "Off",
