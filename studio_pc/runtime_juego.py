@@ -40,20 +40,32 @@ class Game:
   if self.objects:
    o=self.objects[self.player];size=o.get("size",48);sx,sy=size if isinstance(size,(list,tuple)) else (size,size);self.cx=float(o.get("x",0))+sx/2;self.cy=float(o.get("y",0))+sy/2
   self.host=ScriptSceneHost(self.objects,self.scripts,project_root=str(bundle_path("")),scene_name=scene.get("name","Principal"));self.errors=self.host.start();self.cache={};self.bgphoto=None;self.runtime_message=None
- def transition_zone_request(self):
-  if not self.objects or not self.host:return None
-  player=self.objects[self.player];ps=player.get("size",48);pw,ph=ps if isinstance(ps,(list,tuple)) else (ps,ps)
+def find_transition_zone_request(objects, player_index, current_scene_name):
+ try:
+  if not objects or not isinstance(player_index,int) or not 0<=player_index<len(objects):return None
+  player=objects[player_index];ps=player.get("size",48);pw,ph=ps if isinstance(ps,(list,tuple)) and len(ps)==2 else (ps,ps)
   px,py=float(player.get("x",0)),float(player.get("y",0))
-  for zone in self.objects:
+  if not all(math.isfinite(float(v)) and float(v)>0 for v in (pw,ph)) or not all(math.isfinite(v) for v in (px,py):return None
+  for zone in objects:
    config=zone.get("transition_zone")
    if not isinstance(config,dict) or not zone.get("visible",True):continue
-   zs=zone.get("size",48);zw,zh=zs if isinstance(zs,(list,tuple)) else (zs,zs)
+   zs=zone.get("size",48);zw,zh=zs if isinstance(zs,(list,tuple)) and len(zs)==2 else (zs,zs)
    zx,zy=float(zone.get("x",0)),float(zone.get("y",0))
+   if not all(math.isfinite(float(v)) and float(v)>0 for v in (zw,zh)) or not all(math.isfinite(v) for v in (zx,zy):continue
    if px<zx+zw and px+pw>zx and py<zy+zh and py+ph>zy:
     dest=str(config.get("scene","")).strip()
-    if dest and dest!=self.scenes[self.scene_index].get("name"):
-     return {"scene":dest,"fade_seconds":max(.05,min(5.0,float(config.get("fade_seconds",.35)))),"spawn":config.get("spawn")}
+    if dest and dest!=str(current_scene_name):
+     try:fade=max(.05,min(5.0,float(config.get("fade_seconds",.35))))
+     except (TypeError,ValueError):fade=.35
+     spawn=config.get("spawn")
+     if not isinstance(spawn,(list,tuple)) or len(spawn)!=2:spawn=None
+     return {"scene":dest,"fade_seconds":fade,"spawn":spawn}
+ except (TypeError,ValueError,IndexError,OverflowError):
   return None
+ return None
+ def transition_zone_request(self):
+  if not self.objects or not self.host:return None
+  return find_transition_zone_request(self.objects,self.player,self.scenes[self.scene_index].get("name",""))
  def draw(self):
   c=self.canvas;c.delete("all");w=max(1,c.winfo_width());h=max(1,c.winfo_height());scene=self.scenes[self.scene_index]
   c.configure(bg=scene.get("background_color","#18202c"))
