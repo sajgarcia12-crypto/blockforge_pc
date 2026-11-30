@@ -176,8 +176,16 @@ class Studio(tk.Tk):
             self._pending_status=msg
     def build_scene(self):
         pane=tk.PanedWindow(self.scene_split,orient="horizontal",bg=BG,sashwidth=5,relief="flat");self.scene_split.add(pane,minsize=360)
-        left=tk.Frame(pane,bg=PANEL,width=265);center=tk.Frame(pane,bg="#111722");right=tk.Frame(pane,bg=PANEL,width=290)
-        pane.add(left,minsize=220);pane.add(center,minsize=250);pane.add(right,minsize=270)
+        left=tk.Frame(pane,bg=PANEL,width=265);center=tk.Frame(pane,bg="#111722");right_container=tk.Frame(pane,bg=PANEL,width=290)
+        pane.add(left,minsize=220);pane.add(center,minsize=250);pane.add(right_container,minsize=230)
+        right_canvas=tk.Canvas(right_container,bg=PANEL,highlightthickness=0)
+        right_scroll=ttk.Scrollbar(right_container,orient="vertical",command=right_canvas.yview)
+        right_canvas.configure(yscrollcommand=right_scroll.set)
+        right_scroll.pack(side="right",fill="y");right_canvas.pack(side="left",fill="both",expand=True)
+        right=tk.Frame(right_canvas,bg=PANEL);right_canvas_window=right_canvas.create_window((0,0),window=right,anchor="nw")
+        right.bind("<Configure>",lambda _e:right_canvas.configure(scrollregion=right_canvas.bbox("all")))
+        right_canvas.bind("<Configure>",lambda e:right_canvas.itemconfigure(right_canvas_window,width=e.width))
+        right_canvas.bind_all("<MouseWheel>",lambda e:right_canvas.yview_scroll(int(-e.delta/120),"units"),add="+")
         self.left_tabs=ttk.Notebook(left);self.left_tabs.pack(fill="both",expand=True,padx=5,pady=5)
         resource_tab=tk.Frame(self.left_tabs,bg=PANEL);hierarchy_tab=tk.Frame(self.left_tabs,bg=PANEL)
         self.left_tabs.add(resource_tab,text="Recursos");self.left_tabs.add(hierarchy_tab,text="Jerarquía")
