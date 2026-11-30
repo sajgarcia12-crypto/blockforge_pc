@@ -70,7 +70,7 @@ def eval_expr(text,variables):
                 left=r
             return True
         if isinstance(n,ast.BoolOp):return all(ev(x) for x in n.values) if isinstance(n.op,ast.And) else any(ev(x) for x in n.values)
-        if isinstance(n,ast.List):return [ev(x) for x in n.elts]
+        if isinstance(n,ast.List):return [_list_item_text(ev(x)) for x in n.elts]
         if isinstance(n,ast.Dict):return {ev(k):ev(v) for k,v in zip(n.keys,n.values)}
         raise GrafisriptError("Expresión no permitida: "+ast.dump(n))
     return ev(node)
