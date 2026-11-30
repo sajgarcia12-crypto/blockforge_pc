@@ -1,4 +1,4 @@
-import sys
+import sys, unittest
 from pathlib import Path
 from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"studio_pc"))
@@ -12,5 +12,4 @@ class RuntimeSceneLookupTests(unittest.TestCase):
         game=SimpleNamespace(scenes=[{"name":"Inicio"}])
         self.assertIsNone(Game.scene_index_by_name(game,"No existe"))
 
-import unittest
 if __name__=="__main__":unittest.main()
