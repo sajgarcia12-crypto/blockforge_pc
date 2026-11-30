@@ -104,6 +104,31 @@ class ScriptSceneHostTests(unittest.TestCase):
         self.assertEqual(len(scene), 2)
         self.assertEqual((scene[1]["name"], scene[1]["x"], scene[1]["y"]), ("Moneda", 40, 50))
 
+    def test_attached_update_changes_live_scene_properties_each_frame(self):
+        scene = [{
+            "name": "Heroe", "visible": True, "physics": False,
+            "attached_script": "Animacion", "script_enabled": True,
+        }]
+        source = (
+            "Crear variable Contador = 0\\n"
+            "Funcion Actualizar(delta)\\n"
+            " Cambiar Contador = Contador + 1\\n"
+            " Si Contador >= 2 entonces\\n"
+            "  Visible Heroe = Falso\\n"
+            "  Fisica Heroe = Verdadero\\n"
+            " Fin_si\\n"
+            "Fin_funcion"
+        )
+        host = ScriptSceneHost(scene, {"Animacion": source})
+        self.assertEqual(host.start(), [])
+        self.assertTrue(scene[0]["visible"])
+        host.update(1 / 60)
+        self.assertTrue(scene[0]["visible"])
+        host.update(1 / 60)
+        self.assertFalse(scene[0]["visible"])
+        self.assertTrue(scene[0]["physics"])
+        self.assertEqual(host.runtimes["Animacion"].variables["Contador"], 2)
+
     def test_live_input_can_control_scene_object_velocity(self):
         scene = [{
             "name": "Heroe", "vx": 0, "vy": 0,
