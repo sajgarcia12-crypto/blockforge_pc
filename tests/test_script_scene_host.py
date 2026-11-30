@@ -268,5 +268,44 @@ class ScriptSceneHostTests(unittest.TestCase):
         self.assertEqual(host.runtimes, {})
 
 
+    def test_startup_failure_rolls_back_scene_and_quarantines_script(self):
+        scene = [{"name":"Heroe","x":1,"y":2,"attached_script":"Bad","script_enabled":True}]
+        scripts = {"Bad":"Mover Heroe a 100, 200\nFuncion Al_iniciar()\n Mover Heroe a 500, 600\n OrdenMala\nFin_funcion"}
+        host = ScriptSceneHost(scene, scripts)
+        errors = host.start()
+        self.assertEqual((scene[0]["x"],scene[0]["y"]),(1,2))
+        self.assertFalse(scene[0]["script_enabled"])
+        self.assertNotIn("Bad",host.runtimes)
+        self.assertIn("Auto-recuperación",errors[0])
+
+    def test_update_failure_rolls_back_frame_and_quarantines_script(self):
+        scene = [{"name":"Heroe","x":0,"y":0,"attached_script":"Bad","script_enabled":True}]
+        scripts = {"Bad":"Crear variable Cuenta = 0\nFuncion Actualizar(delta)\n Cambiar Cuenta = Cuenta + 1\n Mover Heroe a 99, 88\n OrdenMala\nFin_funcion"}
+        host = ScriptSceneHost(scene,scripts)
+        self.assertEqual(host.start(),[])
+        errors=host.update(0.016)
+        self.assertEqual((scene[0]["x"],scene[0]["y"]),(0,0))
+        self.assertFalse(scene[0]["script_enabled"])
+        self.assertNotIn("Bad",host.runtimes)
+        self.assertIn("Auto-recuperación",errors[-1])
+
+    def test_failed_script_is_quarantined_only_once_and_other_scripts_continue(self):
+        scene = [
+            {"name":"Heroe","x":0,"attached_script":"Bad","script_enabled":True},
+            {"name":"Moneda","visible":True,"attached_script":"Good","script_enabled":True},
+        ]
+        scripts = {
+            "Bad":"Funcion Actualizar(delta)\n OrdenMala\nFin_funcion",
+            "Good":"Funcion Actualizar(delta)\n Visible Moneda = Falso\nFin_funcion",
+        }
+        host=ScriptSceneHost(scene,scripts)
+        self.assertEqual(host.start(),[])
+        first=host.update(0.016)
+        second=host.update(0.016)
+        self.assertFalse(scene[0]["script_enabled"])
+        self.assertFalse(scene[1]["visible"])
+        self.assertEqual(len(first),1)
+        self.assertEqual(len(second),1)
+
 if __name__ == "__main__":
     unittest.main()
