@@ -779,8 +779,14 @@ class Studio(tk.Tk):
                     target_width=max(1.0,float(target_size[0]));target_height=max(1.0,float(target_size[1]))
                 else:
                     target_width=target_height=max(1.0,float(target_size))
-                target_x=camera_target.get("x",0)+target_width/2
-                target_y=camera_target.get("y",0)+target_height/2
+                target_x=float(camera_target.get("x",0))+target_width/2+float(camera_cfg.get("offset_x",0.0))
+                target_y=float(camera_target.get("y",0))+target_height/2+float(camera_cfg.get("offset_y",0.0))
+                dead_x=max(0.0,float(camera_cfg.get("deadzone_x",0.0)));dead_y=max(0.0,float(camera_cfg.get("deadzone_y",0.0)))
+                dx=target_x-camera_x;dy=target_y-camera_y
+                if abs(dx)>dead_x:target_x=camera_x+dx-(dead_x if dx>0 else -dead_x)
+                else:target_x=camera_x
+                if abs(dy)>dead_y:target_y=camera_y+dy-(dead_y if dy>0 else -dead_y)
+                else:target_y=camera_y
                 smoothing=max(1.0,min(20.0,float(camera_cfg.get("smooth",8.0))))
                 blend=min(1.0,smoothing*dt)
                 camera_x+=(target_x-camera_x)*blend;camera_y+=(target_y-camera_y)*blend
