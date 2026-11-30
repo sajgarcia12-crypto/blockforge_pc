@@ -331,15 +331,21 @@ class Studio(tk.Tk):
             if sprite_path and Image is not None and ImageTk is not None:
                 try:
                     cache=getattr(self,"_scene_sprite_cache",{})
-                    key=(str(sprite_path),size);photo=cache.get(key)
+                    angle=int(round(math.degrees(float(obj.get("rotation",0.0)))))%360
+                    key=(str(sprite_path),size,angle);photo=cache.get(key)
                     if photo is None:
-                        photo=ImageTk.PhotoImage(Image.open(sprite_path).convert("RGBA").resize((size,size),Image.Resampling.NEAREST))
-                        cache[key]=photo;self._scene_sprite_cache=cache
-                    c.create_image(x,y,image=photo,anchor="nw");rendered=True
+                        image=Image.open(sprite_path).convert("RGBA").resize((size,size),Image.Resampling.NEAREST)
+                        if angle:image=image.rotate(-angle,resample=Image.Resampling.NEAREST,expand=False)
+                        photo=ImageTk.PhotoImage(image);cache[key]=photo;self._scene_sprite_cache=cache
+                    c.create_image(x+size/2,y+size/2,image=photo);rendered=True
                 except (OSError,ValueError,tk.TclError):
                     rendered=False
-            if not rendered:c.create_rectangle(x,y,x+size,y+size,fill=obj.get("color","#4777b6"),outline=ACCENT if selected else "#8aa0bb",width=3 if selected else 1)
-            else:c.create_rectangle(x,y,x+size,y+size,outline=ACCENT if selected else "#8aa0bb",width=3 if selected else 1)
+            angle=float(obj.get("rotation",0.0));cx=x+size/2;cy=y+size/2
+            corners=[(-size/2,-size/2),(size/2,-size/2),(size/2,size/2),(-size/2,size/2)]
+            rotated=[(cx+px*math.cos(angle)-py*math.sin(angle),cy+px*math.sin(angle)+py*math.cos(angle)) for px,py in corners]
+            points=[coordinate for pair in rotated for coordinate in pair]
+            if not rendered:c.create_polygon(*points,fill=obj.get("color","#4777b6"),outline=ACCENT if selected else "#8aa0bb",width=3 if selected else 1)
+            else:c.create_polygon(*points,fill="",outline=ACCENT if selected else "#8aa0bb",width=3 if selected else 1)
             if selected and obj.get("hitbox_enabled",False):
                 hx,hy,hr,hb=hitbox_rect(obj)
                 c.create_rectangle(hx,hy,hr,hb,outline="#ff9f43",width=2,dash=(5,3))
