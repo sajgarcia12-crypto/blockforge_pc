@@ -150,7 +150,7 @@ class Studio(tk.Tk):
         top=tk.Frame(self,bg="#10141c",height=44);top.pack(fill="x")
         tk.Label(top,text="◆ BLOCKFORGE",font=("Segoe UI",15,"bold"),bg="#10141c",fg=ACCENT).pack(side="left",padx=12)
         tk.Label(top,text="STUDIO PC",font=("Segoe UI",9,"bold"),bg="#10141c",fg=TEXT).pack(side="left",padx=2)
-        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Script",self.run_code),("▶ Probar escena",self.start_scene_preview),("Controles",self.configure_controls),("Importar",self.import_asset),("Fondo",self.import_background),("Código: mostrar/ocultar",self.toggle_code_dock),("Pantalla completa",self.toggle_fullscreen)]:
+        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Script",self.run_code),("▶ Probar escena",self.start_scene_preview),("Controles",self.configure_controls),("Importar",self.import_asset),("Fondo",self.import_background),("🔊 Audio",self.open_audio_controls),("Código: mostrar/ocultar",self.toggle_code_dock),("Pantalla completa",self.toggle_fullscreen)]:
             tk.Button(top,text=label,command=cmd,bg=PANEL2,fg=TEXT,activebackground=ACCENT,relief="flat",
                      font=("Segoe UI",9),padx=10,pady=5).pack(side="left",padx=4,pady=4)
         self.modebar=tk.Frame(top,bg="#10141c");self.modebar.pack(side="right",padx=10)
@@ -225,6 +225,7 @@ class Studio(tk.Tk):
         tk.Button(scene_actions,text="+ Añadir sprite importado",command=self.add_sprite_to_scene,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Button(scene_actions,text="+ Añadir sprite dibujado",command=self.add_current_sprite_to_scene,bg="#245a40",fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Button(scene_actions,text="+ Partículas",command=self.add_particle_emitter,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
+        tk.Button(scene_actions,text="▶ Probar partículas",command=self.preview_particles,bg="#245a40",fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Button(scene_actions,text="★ Seleccionar como jugador",command=self.set_selected_player,bg="#245a40",fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Button(scene_actions,text="Scripts del objeto",command=self.open_object_scripts,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=4,pady=3)
         tk.Label(right,text="INSPECTOR",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=10,pady=7)
@@ -316,6 +317,54 @@ class Studio(tk.Tk):
         emitters.append({"name":preset+" "+str(len(emitters)+1),"preset":preset,"x":160,"y":160,"enabled":True})
         self.draw_scene();self.set_status("Emisor de "+preset.lower()+" añadido · se guarda con la escena")
 
+    def preview_particles(self):
+        """Ventana de prueba autónoma para verificar los emisores y presets."""
+        from studio_pc.core.particle_system import PRESETS, advance_particles
+        win=tk.Toplevel(self);win.title("Prueba de partículas · BlockForge");win.geometry("700x480");win.configure(bg=BG)
+        bar=tk.Frame(win,bg=PANEL);bar.pack(fill="x",pad=8)
+        preset_var=tk.StringVar(value=next(iter(PRESETS)))
+        ttk.Combobox(bar,textvariable=preset_var,state="readonly",values=list(PRESETS),width=18).pack(side="left",pad=4)
+        tk.Button(bar,text="↻ Reiniciar efecto",command=lambda:reset(),bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=4)
+        tk.Button(bar,text="Cerrar",command=win.destroy,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",pad=4)
+        canvas=tk.Canvas(win,bg="#111722",highlightthickness=0);canvas.pack(fill="both",expand=True,padx=8,pady=8)
+        particles=[];clock=0.0;emitter=[{"preset":preset_var.get(),"x":350,"y":220,"enabled":True}]
+        def reset():
+            nonlocal particles,clock
+            particles=[];clock=0.0;emitter[0].pop("_particle_accumulator",None);emitter[0].pop("_burst_emitted",None)
+        def frame():
+            nonlocal particles,clock
+            if not win.winfo_exists():return
+            emitter[0]["preset"]=preset_var.get()
+            clock,particles=advance_particles(emitter,particles,clock,1/30)
+            canvas.delete("all");w=max(1,canvas.winfo_width());h=max(1,canvas.winfo_height())
+            emitter[0]["x"]=w/2;emitter[0]["y"]=h*.62
+            canvas.create_text(w/2,16,text=f"Vista previa en vivo · {preset_var.get()} · partículas: {len(particles)}",fill=TEXT)
+            for p in particles:
+                r=max(1,float(p.get("size",2)));canvas.create_oval(p["x"]-r,p["y"]-r,p["x"]+r,p["y"]+r,fill=p.get("color","#ffffff"),outline="")
+            win.after(33,frame)
+        frame()
+    def open_audio_controls(self):
+        """Controles de audio accesibles desde la barra principal."""
+        win=tk.Toplevel(self);win.title("Audio · BlockForge Studio");win.geometry("560x320");win.configure(bg=BG)
+        tk.Label(win,text="AUDIO DEL PROYECTO",bg=BG,fg=ACCENT,font=("Segoe UI",11,"bold")).pack(anchor="w",padx=10,pady=8)
+        listing=ttk.Treeview(win,columns=("tipo","archivo"),show="headings",height=9)
+        listing.heading("tipo",text="Tipo");listing.heading("archivo",text="Archivo");listing.column("tipo",width=90);listing.column("archivo",width=420);listing.pack(fill="both",expand=True,padx=10,pady=4)
+        def reload_list():
+            listing.delete(*listing.get_children())
+            for asset in self.assets:
+                if str(asset.get("type","")).lower()=="audio":listing.insert("","end",values=("Audio",asset.get("path","")))
+        def play():
+            sel=listing.selection()
+            if not sel:self.set_status("Elige un audio de la lista");return
+            path=listing.item(sel[0],"values")[1]
+            try:self.audio_player.play(path,self.audio_volume.get()/100.0);self.set_status("Reproduciendo "+Path(path).name)
+            except (OSError,RuntimeError,ValueError) as exc:messagebox.showerror("Audio",str(exc),parent=win)
+        controls=tk.Frame(win,bg=PANEL);controls.pack(fill="x",pad=8)
+        tk.Button(controls,text="＋ Importar audio",command=lambda:(self.import_audio(),reload_list()),bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=4)
+        tk.Button(controls,text="▶ Reproducir",command=play,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=4)
+        tk.Button(controls,text="■ Detener",command=self.stop_audio,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",pad=4)
+        tk.Label(controls,text="Volumen",bg=PANEL,fg=TEXT).pack(side="left",padx=4)
+        tk.Scale(controls,from_=0,to=100,orient="horizontal",variable=self.audio_volume,bg=PANEL,fg=TEXT,highlightthickness=0,length=100).pack(side="left")
     def draw_scene(self):
         c=self.scene_canvas;c.delete("all");w=max(c.winfo_width(),450);h=max(c.winfo_height(),300)
         scene=self.scenes[self.current_scene] if self.scenes else {}
