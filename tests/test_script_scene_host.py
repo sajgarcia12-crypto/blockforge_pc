@@ -184,6 +184,38 @@ class ScriptSceneHostTests(unittest.TestCase):
         self.assertEqual(scene[0]["vy"], -420)
         self.assertFalse(scene[0]["on_ground"])
 
+    def test_each_object_has_independent_attached_script_runtime(self):
+        scene = [
+            {"name": "Heroe", "x": 0, "vx": 0, "vy": 0, "physics": False,
+             "attached_script": "ControlHeroe", "script_enabled": True},
+            {"name": "Moneda", "x": 10, "visible": True,
+             "attached_script": "ControlMoneda", "script_enabled": True},
+        ]
+        scripts = {
+            "ControlHeroe": "Funcion Actualizar(delta)\\n Velocidad Heroe = 120, 0\\nFin_funcion",
+            "ControlMoneda": "Funcion Actualizar(delta)\\n Visible Moneda = Falso\\nFin_funcion",
+        }
+        host = ScriptSceneHost(scene, scripts)
+        self.assertEqual(host.start(), [])
+        host.update(1 / 60)
+        self.assertEqual(scene[0]["vx"], 120)
+        self.assertTrue(scene[0]["physics"])
+        self.assertFalse(scene[1]["visible"])
+        self.assertNotEqual(host.runtimes["ControlHeroe"], host.runtimes["ControlMoneda"])
+
+    def test_script_effects_survive_frame_sync_and_are_applied_to_physics(self):
+        scene = [{"name": "Heroe", "x": 0, "y": 0, "vx": 0, "vy": 0,
+                  "physics": False, "attached_script": "Move", "script_enabled": True}]
+        source = "Funcion Actualizar(delta)\\n Velocidad Heroe = 180, 0\\nFin_funcion"
+        host = ScriptSceneHost(scene, {"Move": source})
+        self.assertEqual(host.start(), [])
+        velocities = {0: [0.0, 0.0]}; grounded = set()
+        host.update(0.016)
+        velocities[0] = [scene[0]["vx"], scene[0]["vy"]]
+        step_physics(scene, velocities, grounded, 0.016, ground_y=1000)
+        self.assertGreater(scene[0]["x"], 0)
+        self.assertEqual(scene[0]["vx"], 180)
+
     def test_disabled_script_does_not_execute(self):
         scene = [{
             "name": "Heroe", "x": 0, "attached_script": "Off",
