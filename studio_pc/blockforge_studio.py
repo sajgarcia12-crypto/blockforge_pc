@@ -640,7 +640,7 @@ class Studio(tk.Tk):
             win.attributes("-fullscreen",not is_full)
         def change_preview_ratio(ratio):
             if ratio is None:return
-            view_width=850
+            view_width=480 if ratio<1.0 else 850
             view_height=max(360,int(view_width/ratio))
             total_width=view_width+250+24
             total_height=view_height+48
