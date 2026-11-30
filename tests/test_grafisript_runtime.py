@@ -44,6 +44,15 @@ class RuntimeTests(unittest.TestCase):
   rt.run('Crear jugador Heroe\nMover Heroe a 12, 34')
   self.assertEqual(rt.objects["Heroe"]["x"],12)
   self.assertEqual(rt.objects["Heroe"]["y"],34)
+ def test_groups_add_remove_and_show_members_in_pc_runtime(self):
+  rt=Runtime()
+  output=rt.run('Crear objeto Jugador\nCrear objeto Guardia\nAñadir Jugador al grupo "Personajes"\nAñadir Guardia al grupo "Personajes"\nAñadir Jugador al grupo "Personajes"\nMostrar grupo "Personajes"\nQuitar Guardia del grupo "Personajes"\nMostrar grupo "Personajes"')
+  self.assertEqual(output,"Jugador, Guardia\nJugador")
+  self.assertEqual(rt.objects["Jugador"]["groups"],["Personajes"])
+  self.assertEqual(rt.objects["Guardia"]["groups"],[])
+ def test_scene_object_groups_are_preserved_and_removable(self):
+  rt=Runtime(scene_objects=[{"name":"Heroe","groups":["Jugadores"]}])
+  self.assertEqual(rt.run('Mostrar grupo "Jugadores"\nQuitar Heroe del grupo "Jugadores"\nMostrar grupo "Jugadores"'),"Heroe\n")
  def test_scene_duplicate_names_are_rejected(self):
   scene=[{"name":"Heroe","x":0,"y":0},{"name":"Heroe","x":10,"y":10}]
   with self.assertRaises(GrafisriptError):Runtime(scene_objects=scene).run("")
