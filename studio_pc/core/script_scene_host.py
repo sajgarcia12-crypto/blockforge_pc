@@ -43,6 +43,22 @@ class ScriptSceneHost:
                 if prop in obj:
                     state[prop] = obj[prop]
 
+    def _resolve_sprite_path(self, value):
+        if value in (None, ""):
+            return value
+        path = Path(str(value))
+        if path.is_absolute():
+            return str(path)
+        candidates = (
+            Path(self.project_root) / "Recursos" / "Sprites" / path,
+            Path(self.project_root) / path,
+            Path(self.project_root) / "Recursos" / "Otros" / path,
+        )
+        for candidate in candidates:
+            if candidate.is_file():
+                return str(candidate.resolve())
+        return str(path)
+
     def _sync_runtime_to_scene(self, runtime):
         by_name = {str(obj.get("name", "")): obj for obj in self.scene_objects}
         for name, state in runtime.objects.items():
@@ -57,7 +73,9 @@ class ScriptSceneHost:
                 by_name[name] = obj
             for prop in self.SYNC_PROPERTIES:
                 if prop in state:
-                    obj[prop] = state[prop]
+                    value=state[prop]
+                    if prop=="sprite":value=self._resolve_sprite_path(value)
+                    obj[prop]=value
             if "gravity" not in state and obj.get("physics", False):
                 obj["gravity"] = runtime.gravity
 
