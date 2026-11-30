@@ -68,6 +68,13 @@ class ScriptSceneHost:
         return f"{len(self.recovery_events)} incidente(s) recuperado(s); scripts defectuosos aislados y escena protegida."
 
     @property
+    def requested_transition(self):
+        for runtime in self.runtimes.values():
+            request=getattr(runtime,"transition_request",None)
+            if request:return dict(request)
+        return None
+
+    @property
     def requested_scene(self):
         for runtime in self.runtimes.values():
             if runtime.scene != self.scene_name:
