@@ -248,8 +248,12 @@ class ScriptSceneHostTests(unittest.TestCase):
     def test_missing_attached_script_is_reported_in_diagnostics(self):
         scene = [{"name": "Heroe", "attached_script": "Inexistente", "script_enabled": True}]
         host = ScriptSceneHost(scene, {})
-        self.assertEqual(host.start(), ["Script Inexistente: no existe en el proyecto."])
+        errors=host.start()
+        self.assertIn("Script Inexistente: no existe en el proyecto.",errors[0])
+        self.assertIn("Auto-recuperación",errors[0])
+        self.assertFalse(scene[0]["script_enabled"])
         self.assertEqual(host.runtimes, {})
+        self.assertEqual(host.recovery_events[0]["action"],"desactivar enlace")
 
     def test_startup_error_does_not_leave_partial_runtime_enabled(self):
         scene = [{"name": "Heroe", "attached_script": "Fallido", "script_enabled": True}]
