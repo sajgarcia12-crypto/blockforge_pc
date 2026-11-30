@@ -8,7 +8,14 @@ def main():
  with tempfile.TemporaryDirectory(prefix="bf-export-smoke-") as tmp:
   root=Path(tmp)/"project";root.mkdir()
   snap={"nombre":"SmokeGame","scenes":[{"name":"Inicio","background_color":"#101820","camera":{"follow":True,"world_height":600,"world_width":1200},"objects":[{"name":"Jugador","x":100,"y":100,"size":[32,32],"color":"#f0c040","is_player":True,"physics":True},{"name":"Plataforma","x":0,"y":500,"size":[1200,32],"color":"#60a060","physics":False,"collisions":True}]}],"scripts":{"Principal":""},"controls":{"left":["a","left"],"right":["d","right"],"jump":["space","w","up"]}}
-  artifact=build_game(root,snap,Path(tmp)/"dist",target)
+  print(f"Starting exporter smoke build on {target}; Python={sys.executable}",flush=True)
+  try:
+   import PyInstaller
+   print(f"PyInstaller module: {PyInstaller.__file__}",flush=True)
+  except Exception as exc:
+   print(f"PyInstaller import failed: {exc!r}",flush=True)
+   raise
+  artifact=build_game(root,snap,Path(tmp)/"dist",target,progress=lambda msg:print(msg,flush=True))
   if not artifact.is_file() or artifact.stat().st_size<100000:raise RuntimeError(f"Exported binary invalid: {artifact}")
   print(f"Artifact built: {artifact} ({artifact.stat().st_size} bytes)")
   try:
