@@ -48,6 +48,7 @@ def step_physics(objects,velocities,grounded,dt,ground_y=600.0):
             terminal=max(0.0,_number(obj.get("terminal_velocity",2400.0),2400.0))
             vy=min(terminal,vy+gravity*h)
             obj["x"]=_number(obj.get("x"),0.0)+vx*h
+            omega=_number(obj.get("angular_velocity",0.0),0.0)
             # Resuelve lado a lado para conservar precisión con hitbox desplazada.
             for j,other in enumerate(objects):
                 if i==j or not obj.get("collisions",True) or not other.get("collisions",True):continue
@@ -56,10 +57,11 @@ def step_physics(objects,velocities,grounded,dt,ground_y=600.0):
                     if vx>0:obj["x"]-=a[2]-b[0]
                     elif vx<0:obj["x"]+=b[2]-a[0]
                     restitution=max(0.0,min(1.0,_number(obj.get("restitution",0.0),0.0)))
+                    if abs(vx)>20:
+                        omega+=(-1 if vx>0 else 1)*abs(vx)/max(1.0,_number(obj.get("size"),48.0))*0.9
                     vx=-vx*restitution if abs(vx)>30 and restitution>0 else 0.0
                     contacts.add(tuple(sorted((i,j))))
             before=hitbox_rect(obj);old_y=_number(obj.get("y"),0.0);obj["y"]=old_y+vy*h;landed=False
-            omega=_number(obj.get("angular_velocity",0.0),0.0)
             for j,other in enumerate(objects):
                 if i==j or not obj.get("collisions",True) or not other.get("collisions",True):continue
                 b=hitbox_rect(other);a=hitbox_rect(obj)
@@ -79,9 +81,17 @@ def step_physics(objects,velocities,grounded,dt,ground_y=600.0):
                 else:vy=0.0;landed=True
             if landed:
                 grounded.add(i)
-                vx=_apply_friction(vx,obj.get("ground_friction",obj.get("friction",5.0)),h)
+                rect=hitbox_rect(obj);radius=max(1.0,min(rect[2]-rect[0],rect[3]-rect[1])/2.0)
+                rolling_target=omega*radius
+                rolling_gain=max(0.0,min(1.0,_number(obj.get("rolling_strength",0.7),0.7)))
+                vx=vx*(1.0-rolling_gain)+rolling_target*rolling_gain
+                omega=_apply_friction(omega,obj.get("rolling_friction",1.8),h)
+                vx=_apply_friction(vx,obj.get("ground_friction",obj.get("friction",2.0)),h)
             else:
                 vx=_apply_friction(vx,obj.get("air_drag",0.0),h)
+                omega=_apply_friction(omega,obj.get("angular_drag",0.15),h)
+            obj["rotation"]=_number(obj.get("rotation",0.0),0.0)+omega*h
+            obj["angular_velocity"]=omega
             if abs(vx)<0.05:vx=0.0
             if abs(vy)<0.05:vy=0.0
             vel[0],vel[1]=vx,vy
