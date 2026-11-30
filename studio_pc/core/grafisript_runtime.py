@@ -51,7 +51,9 @@ def eval_expr(text,variables):
             left=ev(n.left)
             for op,right in zip(n.ops,n.comparators):
                 r=ev(right)
-                if type(op) not in OPS or not OPS[type(op)](left,r):return False
+                try:
+                    if type(op) not in OPS or not OPS[type(op)](left,r):return False
+                except Exception as exc:raise GrafisriptError(f"Comparación incompatible: {exc}") from exc
                 left=r
             return True
         if isinstance(n,ast.BoolOp):return all(ev(x) for x in n.values) if isinstance(n.op,ast.And) else any(ev(x) for x in n.values)
