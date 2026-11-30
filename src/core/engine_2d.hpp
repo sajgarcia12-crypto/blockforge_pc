@@ -11,6 +11,7 @@ struct Vector2 { double x=0,y=0; };
 struct Color { std::uint8_t r=80,g=160,b=240,a=255; };
 struct Objeto {
  std::string nombre,sprite;Vector2 posicion{},tamano{32,32},velocidad{},aceleracion{};Color color{};
+ std::vector<std::string> grupos;
  double friccion=0,velocidad_control=250,fuerza_salto=420;bool fisica=false,solido=true,visible=true,suelo=false;
 };
 struct Colision{std::string a,b;};
@@ -33,6 +34,10 @@ public:
  void activar_fisica(const std::string&n,bool v=true){exigir(n).fisica=v;}
  void activar_solido(const std::string&n,bool v=true){exigir(n).solido=v;}
  void visible(const std::string&n,bool v){exigir(n).visible=v;}
+ void agregar_grupo(const std::string&n,const std::string&grupo){if(grupo.empty())throw std::runtime_error("Nombre de grupo vacío");auto&o=exigir(n);if(std::find(o.grupos.begin(),o.grupos.end(),grupo)==o.grupos.end())o.grupos.push_back(grupo);}
+ void quitar_grupo(const std::string&n,const std::string&grupo){auto&o=exigir(n);auto i=std::find(o.grupos.begin(),o.grupos.end(),grupo);if(i!=o.grupos.end())o.grupos.erase(i);}
+ bool pertenece_grupo(const std::string&n,const std::string&grupo)const{auto*o=buscar(n);if(!o)throw std::runtime_error("Objeto no definido: "+n);return std::find(o->grupos.begin(),o->grupos.end(),grupo)!=o->grupos.end();}
+ std::vector<std::string> objetos_en_grupo(const std::string&grupo)const{std::vector<std::string>r;for(const auto&o:objetos)if(std::find(o.grupos.begin(),o.grupos.end(),grupo)!=o.grupos.end())r.push_back(o.nombre);return r;}
  void seguir(const std::string&n){if(!buscar(n))throw std::runtime_error("No existe el objeto de cámara: "+n);objetivoCamara=n;}
  const std::string&objetivo_camara()const{return objetivoCamara;}
  bool colisionan(const Objeto&a,const Objeto&b)const{return a.visible&&b.visible&&a.posicion.x<b.posicion.x+b.tamano.x&&a.posicion.x+a.tamano.x>b.posicion.x&&a.posicion.y<b.posicion.y+b.tamano.y&&a.posicion.y+a.tamano.y>b.posicion.y;}
