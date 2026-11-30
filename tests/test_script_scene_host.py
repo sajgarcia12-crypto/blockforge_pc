@@ -3,6 +3,7 @@ import tempfile
 from pathlib import Path
 
 from studio_pc.core.script_scene_host import ScriptSceneHost
+from studio_pc.core.physics2d import step_physics
 
 
 class ScriptSceneHostTests(unittest.TestCase):
@@ -83,6 +84,21 @@ class ScriptSceneHostTests(unittest.TestCase):
         )
         self.assertEqual(host.start(), [])
         self.assertEqual(host.requested_scene, "Nivel2")
+
+    def test_script_movement_command_activates_preview_physics(self):
+        scene = [{
+            "name": "Heroe", "x": 0, "y": 0, "vx": 0, "vy": 0,
+            "physics": False, "attached_script": "Movimiento",
+            "script_enabled": True,
+        }]
+        host = ScriptSceneHost(scene, {"Movimiento": "Mover Heroe = Derecha"})
+        self.assertEqual(host.start(), [])
+        self.assertTrue(scene[0]["physics"])
+        velocities = {0: [scene[0]["vx"], scene[0]["vy"]]}
+        grounded = set()
+        step_physics(scene, velocities, grounded, 0.02, ground_y=1000)
+        self.assertGreater(scene[0]["x"], 0)
+        self.assertEqual(scene[0]["vx"], 250)
 
     def test_script_velocity_is_applied_to_live_scene(self):
         scene = [{
