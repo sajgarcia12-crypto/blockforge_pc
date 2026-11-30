@@ -176,17 +176,44 @@ class ScriptSceneHost:
     def update(self, delta, inputs=None, now=None):
         """Run frame callbacks and apply their object changes to the live scene."""
         inputs = dict(inputs or {})
+        try:frame_delta=float(delta)
+        except (TypeError,ValueError):frame_delta=0.0
+        if not math.isfinite(frame_delta) or frame_delta<0:
+            message="Delta inválido del motor; se sustituyó por 0 para proteger los scripts."
+            self.errors.append(message)
+            self.recovery_events.append({"script":"<motor>","error":str(delta),"action":"clamp delta to zero","hint":"El motor debe entregar Delta finito y no negativo."})
+            frame_delta=0.0
+        elif frame_delta>0.25:
+            message="Delta de frame demasiado grande; se limitó a 0.25 s para evitar saltos."
+            self.errors.append(message)
+            self.recovery_events.append({"script":"<motor>","error":str(frame_delta),"action":"clamp delta to 0.25","hint":"Usa un paso de frame normal y subdivide la física si hace falta."})
+            frame_delta=0.25
+        safe_inputs={}
+        for key,value in inputs.items():
+            if isinstance(value,float) and not math.isfinite(value):
+                self.errors.append(f"Entrada {key} no finita descartada.")
+                self.recovery_events.append({"script":"<motor>","error":f"input {key}={value}","action":"discard invalid input","hint":"Comprueba el sensor o valor de entrada."})
+            else:safe_inputs[key]=value
+        inputs=safe_inputs
+        safe_now=now
+        if now is not None:
+            try:safe_now=float(now)
+            except (TypeError,ValueError):safe_now=None
+            if safe_now is not None and not math.isfinite(safe_now):
+                self.errors.append("Tiempo no finito descartado por el motor.")
+                self.recovery_events.append({"script":"<motor>","error":str(now),"action":"discard time value","hint":"El reloj del motor debe entregar un tiempo finito."})
+                safe_now=None
         for script_name, runtime in list(self.runtimes.items()):
             scene_before = deepcopy(self.scene_objects)
             runtime_before = deepcopy(runtime.variables)
             try:
                 self._sync_scene_to_runtime(runtime)
                 runtime.variables.update(inputs)
-                runtime.variables["Delta"] = float(delta)
+                runtime.variables["Delta"] = frame_delta
                 if now is not None:
-                    runtime.variables["Tiempo"] = float(now)
+                    runtime.variables["Tiempo"] = safe_now
                 if runtime.has_function("Actualizar"):
-                    self._invoke(runtime, "Actualizar", float(delta))
+                    self._invoke(runtime, "Actualizar", frame_delta
                 self._sync_runtime_to_scene(runtime)
             except Exception as exc:
                 self.scene_objects[:] = scene_before
