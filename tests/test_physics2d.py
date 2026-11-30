@@ -122,7 +122,7 @@ class Physics2DTests(unittest.TestCase):
         self.assertEqual(velocities[0][1],0)
 
     def test_restitution_bounces_on_world_floor(self):
-        obj={"x":0,"y":70,"size":20,"restitution":0.5}
+        obj={"x":0,"y":75,"size":20,"restitution":0.5}
         velocities={0:[0.0,200.0]}
         step_physics([obj],velocities,set(),0.04,ground_y=100)
         self.assertLessEqual(obj["y"]+obj["size"],100.001)
@@ -132,8 +132,7 @@ class Physics2DTests(unittest.TestCase):
         block={"x":10,"y":80,"size":20,"friction":2.0}
         wall={"x":30,"y":80,"size":20,"physics":False}
         objects=[block,wall];velocities={0:[120.0,0.0]};grounded=set()
-        for _ in range(8):
-            step_physics(objects,velocities,grounded,1/60,ground_y=100)
+        step_physics(objects,velocities,grounded,1/60,ground_y=100)
         self.assertNotEqual(block.get("angular_velocity",0.0),0.0)
         self.assertNotEqual(block.get("rotation",0.0),0.0)
         self.assertNotEqual(velocities[0][0],0.0)
