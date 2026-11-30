@@ -198,7 +198,7 @@ Actualizar fisica = 0.5
 
     Runtime lista_entrada("test-project");
     lista_entrada.set_entrada([](const std::string&){return std::string("[\"uno, dos\", 3]");});
-    lista_entrada.ejecutar("Crear lista Items = []\\nPreguntar \"Lista?\" y guardar en Items");
+    lista_entrada.ejecutar("Crear lista Items = []\nPreguntar \"Lista?\" y guardar en Items");
     const auto& items_entrada=std::get<Lista>(lista_entrada.variables().at("Items"));
     assert(items_entrada.size()==2);
     assert(items_entrada[0]=="uno, dos");
