@@ -1,5 +1,5 @@
 """Grafisript PC experimental: fundamentals and small 2D-game API."""
-import ast, operator, re, math, os
+import ast, operator, re, math, os, copy
 OPS={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:operator.truediv,ast.Mod:operator.mod,ast.Pow:operator.pow,ast.Eq:operator.eq,ast.NotEq:operator.ne,ast.Lt:operator.lt,ast.LtE:operator.le,ast.Gt:operator.gt,ast.GtE:operator.ge}
 class GrafisriptError(Exception): pass
 class _Return(Exception):
@@ -131,8 +131,9 @@ class Runtime:
         if name not in self.functions:raise GrafisriptError("Función desconocida: "+name)
         params,body=self.functions[name]
         if len(args)!=len(params):raise GrafisriptError(f"{name}: se esperaban {len(params)} argumentos.")
-        original=self.variables.copy()
+        original=copy.deepcopy(self.variables)
         original_types=self.variable_types.copy()
+        original_constants=self.constants.copy()
         for p,v in zip(params,args):self.variables[p]=v
         value=None
         try:
@@ -143,6 +144,7 @@ class Runtime:
         except Exception:
             self.variables=original
             self.variable_types=original_types
+            self.constants=original_constants
             raise
         else:
             # Las variables globales existentes conservan sus cambios; los
@@ -151,6 +153,11 @@ class Runtime:
                 if key not in original:self.variables.pop(key,None)
             for key in list(self.variable_types):
                 if key not in original_types:self.variable_types.pop(key,None)
+            # Constants declared inside a function are local and never escape.
+            for key in list(self.constants):
+                if key not in original_constants:
+                    self.constants.discard(key)
+                    if key not in original:self.variables.pop(key,None)
             for p in params:
                 if p in original:self.variables[p]=original[p]
                 else:self.variables.pop(p,None)
