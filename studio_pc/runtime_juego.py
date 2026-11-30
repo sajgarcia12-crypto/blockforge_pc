@@ -40,6 +40,20 @@ class Game:
   if self.objects:
    o=self.objects[self.player];size=o.get("size",48);sx,sy=size if isinstance(size,(list,tuple)) else (size,size);self.cx=float(o.get("x",0))+sx/2;self.cy=float(o.get("y",0))+sy/2
   self.host=ScriptSceneHost(self.objects,self.scripts,project_root=str(bundle_path("")),scene_name=scene.get("name","Principal"));self.errors=self.host.start();self.cache={};self.bgphoto=None;self.runtime_message=None
+ def transition_zone_request(self):
+  if not self.objects or not self.host:return None
+  player=self.objects[self.player];ps=player.get("size",48);pw,ph=ps if isinstance(ps,(list,tuple)) else (ps,ps)
+  px,py=float(player.get("x",0)),float(player.get("y",0))
+  for zone in self.objects:
+   config=zone.get("transition_zone")
+   if not isinstance(config,dict) or not zone.get("visible",True):continue
+   zs=zone.get("size",48);zw,zh=zs if isinstance(zs,(list,tuple)) else (zs,zs)
+   zx,zy=float(zone.get("x",0)),float(zone.get("y",0))
+   if px<zx+zw and px+pw>zx and py<zy+zh and py+ph>zy:
+    dest=str(config.get("scene","")).strip()
+    if dest and dest!=self.scenes[self.scene_index].get("name"):
+     return {"scene":dest,"fade_seconds":max(.05,min(5.0,float(config.get("fade_seconds",.35)))),"spawn":config.get("spawn")}
+  return None
  def draw(self):
   c=self.canvas;c.delete("all");w=max(1,c.winfo_width());h=max(1,c.winfo_height());scene=self.scenes[self.scene_index]
   c.configure(bg=scene.get("background_color","#18202c"))
@@ -76,9 +90,34 @@ class Game:
    c.create_text(x+rw/2,y-8,text=o.get("name","Objeto"),fill="white")
   c.create_text(10,10,anchor="nw",fill="#b7f36b",text=f"{self.data.get('name','Juego')}   FPS {self.fps}")
   if self.runtime_message:c.create_text(10,34,anchor='nw',fill='#ffaaaa',text=self.runtime_message)
+  if self.transition_state:
+   alpha=float(self.transition_state.get("alpha",0))
+   if alpha>=.75:c.create_rectangle(0,0,w,h,fill="#000000",outline="")
+   elif alpha>=.5:c.create_rectangle(0,0,w,h,fill="#000000",outline="",stipple="gray50")
+   elif alpha>=.25:c.create_rectangle(0,0,w,h,fill="#000000",outline="",stipple="gray25")
  def tick(self):
   if not self.win.winfo_exists():return
   now=time.perf_counter();dt=min(.04,max(0,now-self.last));self.last=now;self.pairs=set()
+  if self.transition_state:
+   tr=self.transition_state;tr["elapsed"]+=dt;dur=max(.05,float(tr.get("duration",.35)))
+   if tr["phase"]=="fade_out":
+    tr["alpha"]=min(1.0,tr["elapsed"]/dur)
+    if tr["alpha"]>=1:
+     idx=self.scene_index_by_name(tr["scene"])
+     if idx is None:self.runtime_message="Escena destino no encontrada: "+str(tr["scene"]);self.transition_state=None
+     else:
+      spawn=tr.get("spawn");self.load_scene(idx)
+      if spawn and self.objects:
+       try:
+        sx,sy=float(spawn[0]),float(spawn[1])
+        if math.isfinite(sx) and math.isfinite(sy):
+         self.objects[self.player]["x"]=sx;self.objects[self.player]["y"]=sy;self.cx=sx;self.cy=sy
+       except (TypeError,ValueError,IndexError):self.runtime_message="Punto de entrada inválido; se usó el inicio de escena."
+      self.transition_state={"phase":"fade_in","elapsed":0.0,"duration":dur,"alpha":1.0,"scene":tr["scene"]}
+   else:
+    tr["alpha"]=max(0.0,1.0-tr["elapsed"]/dur)
+    if tr["alpha"]<=0:self.transition_state=None
+   self.draw();self.win.after(16,self.tick);return
   if self.objects:
    for i,o in enumerate(self.objects):o["on_ground"]=i in self.grounded
    ctl=self.data.get("controls",{});left=set(str(x).lower() for x in ctl.get("left",["a","left"]));right=set(str(x).lower() for x in ctl.get("right",["d","right"]));jump=set(str(x).lower() for x in ctl.get("jump",["space","w","up"]))
