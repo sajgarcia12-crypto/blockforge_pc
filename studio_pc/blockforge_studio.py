@@ -1459,28 +1459,28 @@ class Studio(tk.Tk):
         if not name or any(c in name for c in '/\\:*?"<>|') or name in self.scripts:
             messagebox.showwarning("Scripts","Nombre vacío, no válido o repetido.");return
         selected=self.get_selected_object()
-        if selected and "\\n" not in str(selected.get("name","")):
+        if selected and "\n" not in str(selected.get("name","")):
             target=str(selected.get("name","Jugador"))
             self.scripts[name]=(
-                "# Comportamiento del objeto "+target+"\\n"
-                "# Asigna este script al objeto seleccionado y prueba la escena.\\n"
-                "Funcion Actualizar(delta)\\n"
-                "    Si Tecla_Derecha entonces\\n"
-                f"        Velocidad {target} = 220, 0\\n"
-                "    Si_no\\n"
-                "        Si Tecla_Izquierda entonces\\n"
-                f"            Velocidad {target} = -220, 0\\n"
-                "        Si_no\\n"
-                f"            Velocidad {target} = 0, 0\\n"
-                "        Fin_si\\n"
-                "    Fin_si\\n"
-                "    Si Tecla_Saltar entonces\\n"
-                f"        Saltar {target} = 420\\n"
-                "    Fin_si\\n"
+                "# Comportamiento del objeto "+target+"\n"
+                "# Asigna este script al objeto seleccionado y prueba la escena.\n"
+                "Funcion Actualizar(delta)\n"
+                "    Si Tecla_Derecha entonces\n"
+                f"        Velocidad {target} = 220, 0\n"
+                "    Si_no\n"
+                "        Si Tecla_Izquierda entonces\n"
+                f"            Velocidad {target} = -220, 0\n"
+                "        Si_no\n"
+                f"            Velocidad {target} = 0, 0\n"
+                "        Fin_si\n"
+                "    Fin_si\n"
+                "    Si Tecla_Saltar entonces\n"
+                f"        Saltar {target} = 420\n"
+                "    Fin_si\n"
                 "Fin_funcion"
             )
         else:
-            self.scripts[name]="# Selecciona un objeto, crea su comportamiento con Actualizar(delta) y asígnale este script.\\n"
+            self.scripts[name]="# Selecciona un objeto, crea su comportamiento con Actualizar(delta) y asígnale este script.\n"
         self.current_script=name
         self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[name]);self.refresh_script_selector()
         self.set_status("Script creado · plantilla de juego lista para el objeto seleccionado")
