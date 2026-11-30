@@ -134,4 +134,26 @@ Actualizar fisica = 0.5
     controles.ejecutar("Saltar Jugador");
     jugador = controles.mundo_2d().buscar("Jugador");
     assert(jugador->velocidad.y == velocidad_salto);
+
+    Runtime comentarios("test-project", [&](const std::string& value) { output.push_back(value); });
+    comentarios.ejecutar("// comentario Grafisript normal\nMostrar \"comentario aceptado\"");
+    assert(output.back() == "comentario aceptado");
+
+    bool repeticion_decimal_rechazada = false;
+    try {
+        Runtime repeticiones("test-project");
+        repeticiones.ejecutar("Repetir 2.5 veces\nMostrar 1\nFin_repetir");
+    } catch (const std::exception&) {
+        repeticion_decimal_rechazada = true;
+    }
+    assert(repeticion_decimal_rechazada);
+
+    bool repeticion_negativa_rechazada = false;
+    try {
+        Runtime repeticiones("test-project");
+        repeticiones.ejecutar("Repetir -1 veces\nMostrar 1\nFin_repetir");
+    } catch (const std::exception&) {
+        repeticion_negativa_rechazada = true;
+    }
+    assert(repeticion_negativa_rechazada);
 }
