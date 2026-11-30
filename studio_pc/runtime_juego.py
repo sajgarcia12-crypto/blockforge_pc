@@ -31,14 +31,17 @@ class Game:
   self.cfg=scene.get("camera",{});self.zoom=max(.5,min(3,float(self.cfg.get("zoom",1))));self.world_w=max(1,float(self.cfg.get("world_width",2000)));self.world_h=max(1,float(self.cfg.get("world_height",600)));self.cx=self.cy=0
   if self.objects:
    o=self.objects[self.player];size=o.get("size",48);sx,sy=size if isinstance(size,(list,tuple)) else (size,size);self.cx=float(o.get("x",0))+sx/2;self.cy=float(o.get("y",0))+sy/2
-  self.host=ScriptSceneHost(self.objects,self.scripts,project_root=str(bundle_path("")),scene_name=scene.get("name","Principal"));self.errors=self.host.start()
+  self.host=ScriptSceneHost(self.objects,self.scripts,project_root=str(bundle_path("")),scene_name=scene.get("name","Principal"));self.errors=self.host.start();self.cache={};self.bgphoto=None
  def draw(self):
   c=self.canvas;c.delete("all");w=max(1,c.winfo_width());h=max(1,c.winfo_height());scene=self.scenes[self.scene_index]
   c.configure(bg=scene.get("background_color","#18202c"))
   bg=scene.get("background_image")
   if bg and Image and ImageTk:
    try:
-    p=bundle_path(bg);im=Image.open(p).convert("RGBA");im.thumbnail((w,h));self.bgphoto=ImageTk.PhotoImage(im);c.create_image(w/2,h/2,image=self.bgphoto)
+    p=bundle_path(bg);key=("background",str(p),w,h);photo=self.cache.get(key)
+    if photo is None:
+     im=Image.open(p).convert("RGBA");im.thumbnail((w,h));photo=ImageTk.PhotoImage(im);self.cache[key]=photo
+    self.bgphoto=photo;c.create_image(w/2,h/2,image=photo)
    except Exception:pass
   ox=w/2-self.cx*self.zoom;oy=h*.45-self.cy*self.zoom;ground=float(self.cfg.get("world_height",600))
   for i,o in enumerate(self.objects):
@@ -68,7 +71,14 @@ class Game:
   if self.objects:
    for i,o in enumerate(self.objects):o["on_ground"]=i in self.grounded
    ctl=self.data.get("controls",{});left=set(str(x).lower() for x in ctl.get("left",["a","left"]));right=set(str(x).lower() for x in ctl.get("right",["d","right"]));jump=set(str(x).lower() for x in ctl.get("jump",["space","w","up"]))
-   self.errors.extend(self.host.update(dt,{"Tecla_Izquierda":bool(self.keys&left),"Tecla_Derecha":bool(self.keys&right),"Tecla_Saltar":bool(self.keys&jump)},now))
+   before_errors=len(self.host.errors)
+   self.host.update(dt,{"Tecla_Izquierda":bool(self.keys&left),"Tecla_Derecha":bool(self.keys&right),"Tecla_Saltar":bool(self.keys&jump)},now)
+   self.errors.extend(self.host.errors[before_errors:])
+   requested=self.host.requested_scene
+   if requested:
+    target=self.scene_index_by_name(requested)
+    if target is not None:
+     self.load_scene(target);self.win.after(16,self.tick);return
    p=self.objects[self.player];v=self.velocities.setdefault(self.player,[0.,0.]);direction=int(bool(self.keys&right))-int(bool(self.keys&left))
    if p.get("physics",True) and not p.get("attached_script"):
     accel=max(50,float(p.get("move_acceleration",1800)));speed=max(40,float(p.get("move_speed",260)));v[0]=max(-speed,min(speed,v[0]+direction*accel*dt))
