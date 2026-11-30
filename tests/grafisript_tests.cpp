@@ -162,4 +162,21 @@ Actualizar fisica = 0.5
     const std::string carga = "Repetir 10000 veces\n Cambiar X = X\n Cambiar X = X\n Cambiar X = X\n Cambiar X = X\n Cambiar X = X\n Cambiar X = X\n Cambiar X = X\n Cambiar X = X\n Cambiar X = X\nFin_repetir";
     presupuesto.ejecutar(carga);
     presupuesto.ejecutar(carga);
+
+    Runtime tipadas("test-project");
+    tipadas.ejecutar("Crear numero Edad = 12\\nCambiar Edad = 13\\nCrear texto Nombre = \"Ana\"\\nCrear booleano Activo = Verdadero");
+    assert(std::get<double>(tipadas.variables().at("Edad")) == 13);
+    assert(std::get<std::string>(tipadas.variables().at("Nombre")) == "Ana");
+    assert(std::get<bool>(tipadas.variables().at("Activo")));
+    bool cambio_tipo_rechazado = false;
+    try { tipadas.ejecutar("Cambiar Edad = \"trece\""); }
+    catch (const Error&) { cambio_tipo_rechazado = true; }
+    assert(cambio_tipo_rechazado);
+
+    Runtime constantes("test-project");
+    constantes.ejecutar("Crear constante Maximo = 10");
+    bool constante_rechazada = false;
+    try { constantes.ejecutar("Cambiar Maximo = 11"); }
+    catch (const Error&) { constante_rechazada = true; }
+    assert(constante_rechazada);
 }
