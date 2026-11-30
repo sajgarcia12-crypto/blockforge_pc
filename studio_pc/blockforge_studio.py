@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """BlockForge Studio PC — editor de prototipo en español. Requiere Python 3.11 y Pillow."""
-import json, os, sys, subprocess, threading, time, math, tkinter as tk, zipfile
+import json, ast, os, sys, subprocess, threading, time, math, tkinter as tk, zipfile
 from tkinter import ttk, filedialog, messagebox, colorchooser, simpledialog
 from pathlib import Path
 try:
@@ -150,7 +150,7 @@ class Studio(tk.Tk):
         top=tk.Frame(self,bg="#10141c",height=44);top.pack(fill="x")
         tk.Label(top,text="◆ BLOCKFORGE",font=("Segoe UI",15,"bold"),bg="#10141c",fg=ACCENT).pack(side="left",padx=12)
         tk.Label(top,text="STUDIO PC",font=("Segoe UI",9,"bold"),bg="#10141c",fg=TEXT).pack(side="left",padx=2)
-        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Jugar código",self.run_code),("▶ Probar escena",self.start_scene_preview),("Controles",self.configure_controls),("Importar",self.import_asset),("Fondo",self.import_background),("Código: mostrar/ocultar",self.toggle_code_dock),("Pantalla completa",self.toggle_fullscreen)]:
+        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Script",self.run_code),("▶ Probar escena",self.start_scene_preview),("Controles",self.configure_controls),("Importar",self.import_asset),("Fondo",self.import_background),("Código: mostrar/ocultar",self.toggle_code_dock),("Pantalla completa",self.toggle_fullscreen)]:
             tk.Button(top,text=label,command=cmd,bg=PANEL2,fg=TEXT,activebackground=ACCENT,relief="flat",
                      font=("Segoe UI",9),padx=10,pady=5).pack(side="left",padx=4,pady=4)
         self.modebar=tk.Frame(top,bg="#10141c");self.modebar.pack(side="right",padx=10)
@@ -1441,11 +1441,44 @@ class Studio(tk.Tk):
 
     def run_code(self):
         self._sync_current_script()
-        code=self.scripts.get(self.current_script,"")
-        self.output.configure(state="normal");self.output.delete("1.0","end")
-        self.output.insert("end",f"> Ejecutando: {self.current_script}\\n")
+        self.execute_script_console(self.scripts.get(self.current_script,""),self.current_script)
+
+    def execute_script_console(self,source,script_name="Script",initial_variables=None):
+        # Ventana de resultados persistente, con salida y variables editables.
+        window=getattr(self,"script_console_window",None)
+        if window is None or not window.winfo_exists():
+            window=tk.Toplevel(self);window.title("Consola Grafisript · "+script_name);window.geometry("850x580");window.minsize(600,400);window.configure(bg=BG)
+            self.script_console_window=window
+            head=tk.Frame(window,bg=PANEL);head.pack(fill="x")
+            tk.Label(head,text="CONSOLA GRAFISRIPT",bg=PANEL,fg=ACCENT,font=("Segoe UI",11,"bold")).pack(side="left",padx=10,pady=7)
+            self.script_console_name=tk.StringVar(value=script_name)
+            tk.Label(head,textvariable=self.script_console_name,bg=PANEL,fg=TEXT).pack(side="left",padx=8)
+            tk.Button(head,text="▶ Ejecutar de nuevo",command=self.console_rerun,bg="#245a40",fg=TEXT,relief="flat").pack(side="right",padx=5,pady=4)
+            tk.Button(head,text="Limpiar salida",command=self.console_clear,bg=PANEL2,fg=TEXT,relief="flat").pack(side="right",padx=5,pady=4)
+            panes=tk.PanedWindow(window,orient="horizontal",bg=BG,sashwidth=5);panes.pack(fill="both",expand=True,padx=6,pady=6)
+            outframe=tk.Frame(panes,bg="#10141c");varframe=tk.Frame(panes,bg=PANEL)
+            panes.add(outframe,minsize=330);panes.add(varframe,minsize=240)
+            tk.Label(outframe,text="SALIDA / ERRORES",bg=PANEL,fg=ACCENT).pack(anchor="w",padx=5,pady=4)
+            self.script_console_output=tk.Text(outframe,bg="#0c1016",fg=GREEN,font=("Consolas",10),wrap="word",state="disabled")
+            scroll=ttk.Scrollbar(outframe,orient="vertical",command=self.script_console_output.yview);self.script_console_output.configure(yscrollcommand=scroll.set)
+            self.script_console_output.pack(side="left",fill="both",expand=True);scroll.pack(side="right",fill="y")
+            tk.Label(varframe,text="VARIABLES EDITABLES",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=7,pady=5)
+            tk.Label(varframe,text="Edita valores (números, texto, listas…); pulsa aplicar y luego vuelve a ejecutar si quieres usar esos valores.",bg=PANEL,fg=MUTED,wraplength=250,justify="left").pack(anchor="w",padx=7)
+            self.script_console_vars=tk.Frame(varframe,bg=PANEL);self.script_console_vars.pack(fill="both",expand=True,padx=5,pady=5)
+            tk.Button(varframe,text="Aplicar variables",command=self.console_apply_variables,bg="#35445a",fg=TEXT,relief="flat").pack(fill="x",padx=6,pady=5)
+        self.script_console_source=source;self.script_console_script_name=script_name
+        self.script_console_initial_variables=dict(initial_variables or {})
+        self.script_console_name.set(script_name)
+        self.console_run_source(source,script_name,self.script_console_initial_variables)
+
+    def console_run_source(self,source,script_name,initial_variables=None):
+        self.script_console_source=source;self.script_console_script_name=script_name
+        self.script_console_name.set(script_name)
+        self.script_console_output.configure(state="normal");self.script_console_output.delete("1.0","end")
+        self.script_console_output.insert("end",f"> Ejecutando script: {script_name}\\n")
         try:
-            runtime=Runtime(scene_objects=self.scene_objects,audio_player=self._play_audio_from_script);result=runtime.run(code)
+            runtime=Runtime(scene_objects=self.scene_objects,audio_player=self._play_audio_from_script)
+            result=runtime.run(source,initial_variables=initial_variables)
             scene_by_name={str(obj.get("name","")):obj for obj in self.scene_objects}
             for name,state in runtime.objects.items():
                 obj=scene_by_name.get(name)
@@ -1454,18 +1487,55 @@ class Studio(tk.Tk):
                     self.scene_objects.append(obj);scene_by_name[name]=obj
                 for key in ("x","y","sprite","visible","vx","vy","size","color","physics","collisions","gravity","friction"):
                     if key in state:obj[key]=state[key]
-            self.draw_scene()
-            if result.strip():self.output.insert("end",result+"\\n")
-            else:self.output.insert("end","Script ejecutado correctamente. (No utilizó Mostrar para imprimir texto.)\\n")
-            self.output.insert("end","\\n✓ Ejecución finalizada; cambios de objetos sincronizados con la escena.")
-            self.set_status("Grafisript ejecutado · resultado mostrado en terminal")
+            self.draw_scene();self.refresh_object_hierarchy()
+            if result.strip():self.script_console_output.insert("end",result+"\\n")
+            else:self.script_console_output.insert("end","Script ejecutado correctamente. (No usó Mostrar para imprimir texto.)\\n")
+            self.script_console_output.insert("end","\\n✓ Ejecución finalizada; objetos sincronizados con la escena.")
+            self.script_console_variables=dict(runtime.variables);self.script_console_runtime=runtime
+            self.console_render_variables()
+            self.script_console_output.configure(fg=GREEN)
+            self.set_status("Grafisript ejecutado · consola abierta con variables")
         except Exception as ex:
-            self.output.insert("end",f"\\n✗ Error de Grafisript: {ex}")
+            self.script_console_output.insert("end",f"\\n✗ Error de Grafisript: {ex}")
+            self.script_console_variables=dict(initial_variables or {});self.console_render_variables()
+            self.script_console_output.configure(fg="#ff7979")
             self.set_status("Grafisript · error de ejecución")
-        finally:
-            self.output.configure(state="disabled")
-            self.output.see("end")
+        self.script_console_output.configure(state="disabled");self.script_console_output.see("end")
 
+    def console_render_variables(self):
+        for child in self.script_console_vars.winfo_children():child.destroy()
+        self.script_console_variable_entries={}
+        variables=getattr(self,"script_console_variables",{})
+        if not variables:
+            tk.Label(self.script_console_vars,text="(sin variables)",bg=PANEL,fg=MUTED).pack(anchor="w",pady=4);return
+        for name,value in variables.items():
+            row=tk.Frame(self.script_console_vars,bg=PANEL);row.pack(fill="x",pady=2)
+            tk.Label(row,text=str(name),bg=PANEL,fg=TEXT,width=13,anchor="w").pack(side="left")
+            entry=tk.Entry(row,bg=PANEL2,fg=TEXT,insertbackground=TEXT,width=22)
+            entry.insert(0,repr(value));entry.pack(side="left",fill="x",expand=True)
+            self.script_console_variable_entries[name]=entry
+
+    def console_apply_variables(self):
+        updated={}
+        try:
+            for name,entry in getattr(self,"script_console_variable_entries",{}).items():
+                raw=entry.get().strip()
+                try:value=ast.literal_eval(raw)
+                except (ValueError,SyntaxError):value=raw
+                updated[name]=value
+            self.script_console_variables.update(updated)
+            self.console_render_variables()
+            self.script_console_output.configure(state="normal")
+            self.script_console_output.insert("end","\\n✓ Variables editadas y aplicadas al estado de consola. Pulsa Ejecutar de nuevo para ejecutar con esos valores.")
+            self.script_console_output.configure(state="disabled");self.script_console_output.see("end")
+            self.set_status("Variables de consola editadas")
+        except Exception as exc:messagebox.showerror("Variables",str(exc),parent=self.script_console_window)
+
+    def console_rerun(self):
+        self.console_run_source(self.script_console_source,self.script_console_script_name,getattr(self,"script_console_variables",{}))
+
+    def console_clear(self):
+        self.script_console_output.configure(state="normal");self.script_console_output.delete("1.0","end");self.script_console_output.configure(state="disabled")
 
     def set_selected_player(self):
         obj=self.get_selected_object()
