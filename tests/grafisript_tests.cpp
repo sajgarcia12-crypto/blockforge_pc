@@ -192,4 +192,12 @@ Actualizar fisica = 0.5
     entradas.ejecutar("Crear numero Edad = 0\nCrear booleano Activo = Falso\nPreguntar \"Edad?\" y guardar en Edad\nPreguntar \"Activo?\" y guardar en Activo");
     assert(std::get<double>(entradas.variables().at("Edad")) == 27.5);
     assert(std::get<bool>(entradas.variables().at("Activo")));
+
+    Runtime listas("test-project");
+    listas.ejecutar("Crear lista Comas = [\"uno, dos\", 3, Verdadero]");
+    const auto& lista_comas=std::get<Lista>(listas.variables().at("Comas"));
+    assert(lista_comas.size()==3);
+    assert(lista_comas[0]=="uno, dos");
+    assert(lista_comas[1]=="3");
+    assert(lista_comas[2]=="Verdadero");
 }
