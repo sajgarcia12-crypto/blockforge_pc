@@ -1719,7 +1719,20 @@ class Studio(tk.Tk):
         self.script_console_output.insert("end",f"> Ejecutando script: {script_name}\\n")
         try:
             runtime=Runtime(scene_objects=self.scene_objects,audio_player=self._play_audio_from_script)
+            runtime.project_root=str(self.project or Path.cwd())
             result=runtime.run(source,initial_variables=initial_variables)
+            if runtime.has_function("Al_iniciar"):
+                runtime.call_function("Al_iniciar")
+            runtime.variables.update({
+                "Delta":1/60,"Tecla_Izquierda":False,
+                "Tecla_Derecha":False,"Tecla_Saltar":False
+            })
+            if runtime.has_function("Actualizar"):
+                parameters=runtime.functions["Actualizar"][0]
+                if len(parameters)==0:runtime.call_function("Actualizar")
+                elif len(parameters)==1:runtime.call_function("Actualizar",1/60)
+                else:raise GrafisriptError("Actualizar acepta cero parámetros o solo delta.")
+            result="\\n".join(map(str,runtime.output))
             scene_by_name={str(obj.get("name","")):obj for obj in self.scene_objects}
             for name,state in runtime.objects.items():
                 obj=scene_by_name.get(name)
