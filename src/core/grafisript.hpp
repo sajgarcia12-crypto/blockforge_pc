@@ -22,7 +22,7 @@ public:
  using Salida=std::function<void(const std::string&)>;
  explicit Runtime(std::filesystem::path root="Proyecto",Salida out={}):root_(std::filesystem::weakly_canonical(std::filesystem::absolute(root))),out_(out?std::move(out):[](const std::string&s){std::cout<<s<<'\n';}){std::filesystem::create_directories(root_);}
  void set_entrada(std::function<std::string(const std::string&)> f){input_=std::move(f);}
- void ejecutar(const std::string&src){std::vector<std::string> l;std::istringstream in(src);std::string s;while(std::getline(in,s))l.push_back(s);paso(l,0,l.size(),0);}
+ void ejecutar(const std::string&src){pasos_=0;std::vector<std::string> l;std::istringstream in(src);std::string s;while(std::getline(in,s))l.push_back(s);paso(l,0,l.size(),0);}
  const std::map<std::string,Valor>& variables()const{return vars_;}
  const dosd::Mundo& mundo_2d()const{return mundo_;}
 private:
