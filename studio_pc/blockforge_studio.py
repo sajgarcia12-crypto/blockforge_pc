@@ -196,9 +196,7 @@ class Studio(tk.Tk):
         search=tk.Entry(resource_tab,textvariable=self.resource_search,bg=PANEL2,fg=TEXT,insertbackground=TEXT,relief="flat")
         search.pack(fill="x",padx=8,pady=4)
         self.resource_tree=ttk.Treeview(resource_tab,show="tree");self.resource_tree.pack(fill="both",expand=True,padx=6,pady=5);self.resource_search.trace_add("write",lambda *_:self.filter_resource_tree());self.resource_tree.bind("<<TreeviewSelect>>",self.select_resource)
-        for category,items in [("Fondos",["mundo.png","cielo.png"]),("Sprites",["jugador.png","enemigo.png","moneda.png"]),("Sonidos",["salto.wav","coin.wav","musica.ogg"]),("Scripts",["nivel1.grafi"]),("Escenas",["nivel1.tscn"])]:
-            parent=self.resource_tree.insert("", "end",text="📁 "+category,open=True)
-            for item in items:self.resource_tree.insert(parent,"end",text="  "+item)
+        self.filter_resource_tree()
         tk.Button(resource_tab,text="+ Importar recurso",command=self.import_asset,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=7,pady=7)
         tk.Label(hierarchy_tab,text="OBJETOS DE LA ESCENA",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=8,pady=7)
         self.object_tree=ttk.Treeview(hierarchy_tab,show="tree",selectmode="browse")
@@ -1964,18 +1962,19 @@ class Studio(tk.Tk):
         self.asset_tree.bind("<Double-1>",lambda e:self.preview_selected_audio())
     def add_asset(self,path,kind):
         entry={"path":path,"type":kind}
-        if entry not in self.assets:self.assets.append(entry)
-        self.asset_tree.insert("","end",values=(kind,path))
-        if hasattr(self,"resource_tree"):self.resource_tree.insert("","end",text=f"{kind}: {Path(path).name}")
+        if entry not in self.assets:
+            self.assets.append(entry)
+            self.asset_tree.insert("","end",values=(kind,path))
+        if hasattr(self,"resource_tree"):self.filter_resource_tree()
     def filter_resource_tree(self):
         query=self.resource_search.get().strip().lower();self.resource_tree.delete(*self.resource_tree.get_children());groups={}
-        for a in self.assets:groups.setdefault(a["type"],[]).append(a["path"])
-        if not groups:groups={"Fondos":["mundo.png","cielo.png"],"Sprites":["jugador.png","enemigo.png","moneda.png"],"Sonidos":["salto.wav","coin.wav","musica.ogg"],"Scripts":["nivel1.grafi"],"Escenas":["nivel1.tscn"]}
+        for asset in self.assets:groups.setdefault(asset["type"],[]).append(asset["path"])
         for cat,paths in groups.items():
-            found=[p for p in paths if not query or query in str(p).lower() or query in cat.lower()]
+            found=[path for path in paths if not query or query in str(path).lower() or query in cat.lower()]
             if found:
                 parent=self.resource_tree.insert("","end",text="📁 "+cat,open=True)
-                for p in found:self.resource_tree.insert(parent,"end",text="  "+Path(str(p)).name)
+                for path in found:self.resource_tree.insert(parent,"end",text="  "+Path(str(path)).name)
+        if not groups:self.resource_tree.insert("","end",text="(Sin recursos importados)")
     def select_resource(self,e=None):
         sel=self.resource_tree.selection()
         if sel:self.set_status("Recurso: "+self.resource_tree.item(sel[0],"text"))
