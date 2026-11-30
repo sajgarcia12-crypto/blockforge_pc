@@ -61,6 +61,20 @@ class RuntimeTests(unittest.TestCase):
  def test_unknown_command(self):
   with self.assertRaises(GrafisriptError):Runtime().run('OrdenInventada')
 
+ def test_cpp_spanish_2d_commands_are_available_in_pc_runtime(self):
+  rt=Runtime()
+  code='Crear escena "Nivel 1"\\nCrear objeto Jugador\\nPosicion Jugador = 10, 10\\nTamaño Jugador = 20, 20\\nColor Jugador = #33AAFF\\nVisible Jugador = Verdadero\\nFisica Jugador = Verdadero\\nSolido Jugador = Verdadero\\nAceleracion Jugador = 0, 0\\nFriccion Jugador = 0\\nVelocidad Jugador = 120, 0\\nGravedad = 0\\nActualizar fisica = 0.05\\nMover Jugador = Quieto'
+  rt.run(code)
+  obj=rt.objects["Jugador"]
+  self.assertEqual(rt.scene,"Nivel 1")
+  self.assertEqual(obj["size"],[20.0,20.0])
+  self.assertEqual(obj["color"],"#33AAFF")
+  self.assertTrue(obj["visible"]);self.assertTrue(obj["physics"]);self.assertTrue(obj["collisions"])
+ def test_cpp_spanish_assignment_updates_existing_variable(self):
+  rt=Runtime()
+  self.assertEqual(rt.run("Crear variable Vida = 100\\nCambiar Vida = 80\\nMostrar Vida"),"80")
+ def test_spanish_while_without_hacer_is_supported(self):
+  self.assertEqual(Runtime().run("Crear variable Cuenta = 3\\nMientras Cuenta > 0\\n Restar 1 a Cuenta\\nFin_mientras\\nMostrar Cuenta"),"0")
  def test_play_sound_calls_audio_backend(self):
   played=[]
   rt=Runtime(audio_player=lambda path:played.append(path))
