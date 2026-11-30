@@ -196,7 +196,7 @@ class Studio(tk.Tk):
         self.resource_search=tk.StringVar()
         search=tk.Entry(resource_tab,textvariable=self.resource_search,bg=PANEL2,fg=TEXT,insertbackground=TEXT,relief="flat")
         search.pack(fill="x",padx=8,pady=4)
-        self.resource_tree=ttk.Treeview(resource_tab,show="tree");self.resource_tree.pack(fill="both",expand=True,padx=6,pady=5);self.resource_search.trace_add("write",lambda *_:self.filter_resource_tree());self.resource_tree.bind("<<TreeviewSelect>>",self.select_resource)
+        self.resource_tree=ttk.Treeview(resource_tab,show="tree");self.resource_tree.pack(fill="both",expand=True,padx=6,pady=5);self.resource_search.trace_add("write",lambda *_:self.filter_resource_tree());self.resource_tree.bind("<<TreeviewSelect>>",self.select_resource);self.resource_tree.bind("<Double-1>",self.open_resource_preview)
         self.filter_resource_tree()
         tk.Button(resource_tab,text="+ Importar recurso",command=self.import_asset,bg=PANEL2,fg=TEXT,relief="flat").pack(fill="x",padx=7,pady=7)
         tk.Label(hierarchy_tab,text="OBJETOS DE LA ESCENA",bg=PANEL,fg=ACCENT,font=("Segoe UI",10,"bold")).pack(anchor="w",padx=8,pady=7)
@@ -1974,11 +1974,40 @@ class Studio(tk.Tk):
             found=[path for path in paths if not query or query in str(path).lower() or query in cat.lower()]
             if found:
                 parent=self.resource_tree.insert("","end",text="📁 "+cat,open=True)
-                for path in found:self.resource_tree.insert(parent,"end",text="  "+Path(str(path)).name)
+                for path in found:self.resource_tree.insert(parent,"end",text="  "+Path(str(path)).name,values=(cat,str(path)))
         if not groups:self.resource_tree.insert("","end",text="(Sin recursos importados)")
     def select_resource(self,e=None):
         sel=self.resource_tree.selection()
-        if sel:self.set_status("Recurso: "+self.resource_tree.item(sel[0],"text"))
+        if sel:
+            values=self.resource_tree.item(sel[0],"values")
+            self.set_status("Recurso: "+(str(values[1]) if len(values)>1 else self.resource_tree.item(sel[0],"text")))
+
+    def open_resource_preview(self,event=None):
+        selection=self.resource_tree.selection()
+        if not selection:return
+        values=self.resource_tree.item(selection[0],"values")
+        if len(values)<2:return
+        kind,path=str(values[0]),str(values[1])
+        if kind=="audio":
+            try:self._play_audio_from_script(path)
+            except (OSError,RuntimeError,ValueError) as exc:messagebox.showerror("Recurso de audio",str(exc),parent=self)
+            return
+        if kind=="Scripts":
+            script_name=Path(path).stem
+            if script_name in self.scripts:
+                self.current_script=script_name;self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[script_name])
+                self.tabs.select(self.scripts_tab);self.refresh_scripts_panel()
+            return
+        if Image is None or ImageTk is None:return
+        try:
+            image=Image.open(path).convert("RGBA")
+            image.thumbnail((720,560),Image.Resampling.LANCZOS)
+            window=tk.Toplevel(self);window.title("Vista previa · "+Path(path).name);window.configure(bg=BG)
+            photo=ImageTk.PhotoImage(image)
+            label=tk.Label(window,image=photo,bg=BG);label.image=photo;label.pack(padx=10,pady=10)
+            tk.Label(window,text=path,bg=BG,fg=MUTED,wraplength=700).pack(padx=8,pady=(0,8))
+        except (OSError,ValueError) as exc:
+            messagebox.showerror("Vista previa",f"No se pudo abrir el recurso: {exc}",parent=self)
     def import_asset(self):
         paths=filedialog.askopenfilenames(title="Importar recursos",filetypes=[("Recursos","*.png *.jpg *.jpeg *.gif *.bmp *.wav *.mp3 *.ogg *.flac"),("Todos","*.*")])
         for p in paths:
