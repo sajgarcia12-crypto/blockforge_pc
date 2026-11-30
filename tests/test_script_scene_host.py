@@ -45,6 +45,15 @@ class ScriptSceneHostTests(unittest.TestCase):
         host.update(0.25, {"Tecla_Derecha": True})
         self.assertEqual(host.runtimes["Control"].variables["Posicion"], 25)
 
+    def test_camera_follow_target_is_exposed_to_preview(self):
+        scene = [
+            {"name": "Heroe", "attached_script": "Camara", "script_enabled": True},
+            {"name": "Objetivo"},
+        ]
+        host = ScriptSceneHost(scene, {"Camara": "Camara seguir Objetivo"})
+        self.assertEqual(host.start(), [])
+        self.assertEqual(host.runtimes["Camara"].camera_target, "Objetivo")
+
     def test_scene_change_is_reported_to_game_preview(self):
         scene = [{
             "name": "Heroe", "attached_script": "Portal",
