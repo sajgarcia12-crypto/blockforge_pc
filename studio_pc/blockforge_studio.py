@@ -1853,9 +1853,13 @@ class Studio(tk.Tk):
         self._sync_scripts_panel()
         name=obj.get("attached_script")
         if not name or name not in self.scripts:
-            name=self._script_name_for_object(obj)
-            self.scripts[name]="# Script propio de "+str(obj.get("name","Objeto"))+"\n# Escribe aquí el comportamiento. Actualizar(delta) se ejecuta cada frame.\n"
-            obj["attached_script"]=name;obj["script_enabled"]=True
+            drafts=getattr(self,"_object_script_drafts",{})
+            name=drafts.get(str(obj.get("name","")))
+            if not name or name not in self.scripts:
+                name=self._script_name_for_object(obj)
+                self.scripts[name]="# Script propio de "+str(obj.get("name","Objeto"))+"\\n# Escribe aquí el comportamiento. Actualizar(delta) se ejecuta cada frame.\\n"
+                drafts[str(obj.get("name",""))]=name
+                self._object_script_drafts=drafts
         self._script_object_context=str(obj.get("name",""))
         self.current_script=name
         source=self.scripts.get(name,"")
