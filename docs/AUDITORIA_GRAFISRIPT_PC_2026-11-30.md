@@ -1,35 +1,47 @@
-# Auditoría de Grafisript PC — 30/11/2026
+# Auditoría de Grafisript PC — 30/11/2026 (revisión y correcciones)
 
-Revisión de código de los intérpretes Python (Studio PC) y C++ (motor nativo). **14 hallazgos confirmados en esta pasada**: 8 defectos/limitaciones que afectan el comportamiento del runtime Python PC, y 6 discrepancias o defectos del runtime C++/paridad. No es un conteo de todos los errores posibles; es lo que quedó confirmado leyendo el código, no sospechas.
+Revisión de los runtimes Python PC y C++. La auditoría inicial registró **14 hallazgos**. Esta ronda implementó correcciones para 8 y mantiene 6 pendientes de paridad/funcionalidad nativa. Los resultados de CI se deben consultar antes de considerar la reparación cerrada.
 
-## Python PC — 8 hallazgos
+## Corregidos en código (8/14)
 
-1. **Variable desconocida se vuelve texto literal (impacto alto):** `eval_expr` devuelve el nombre como string si no existe en variables. Un typo en Mostrar/operaciones puede aparentar funcionar en vez de reportar variable no definida.
-2. **Límite de instrucciones se reinicia en cada función (impacto alto):** `_call` guarda y reinicia el contador. Código con muchas llamadas puede esquivar el presupuesto global de instrucciones.
-3. **Repeticiones no enteras se truncan (impacto medio):** `int(...)` convierte el conteo; un valor como 2.7 ejecuta 2 veces sin error.
-4. **Repeticiones negativas se aceptan como cero (impacto medio):** `max(0,count)` evita ejecutar, pero no avisa que el conteo es inválido.
-5. **Tipos de variables tipadas no se conservan al reasignar (impacto alto):** Crear numero/texto/etc. valida al inicio; Cambiar puede sustituir después por un valor de otro tipo.
-6. **Declaración tipada duplicada se ignora silenciosamente (impacto medio):** si el nombre ya existe, la inicialización no se aplica y tampoco hay diagnóstico.
-7. **La evaluación aritmética permite resultados no finitos fuera de los comandos que los validan (impacto medio):** expresiones con valores extremos pueden generar Infinity/NaN y propagarse por variables/mostrar.
-8. **El runtime Python y el C++ no comparten tabla de comandos ni pruebas de paridad (impacto alto):** cada implementación interpreta un subconjunto distinto; un script probado en un runtime puede fallar en otro.
+1. **Variables inexistentes ya no se convierten en texto literal:** se reporta variable no definida. También se valida interpolación `{Nombre}`.
+2. **Presupuesto de instrucciones compartido por llamadas anidadas:** funciones no reinician el contador interno; cada llamada externa de ciclo de vida recibe presupuesto nuevo.
+3. **Repeticiones decimales:** rechazadas, no truncadas.
+4. **Repeticiones negativas y fuera de rango:** rechazadas con mensaje que exige entero 0–10000.
+5. **Variables tipadas:** reasignaciones y operaciones Sumar/Restar respetan tipo y finitud.
+6. **Declaraciones tipadas duplicadas:** ahora producen diagnóstico en lugar de ignorarse.
+7. **Valores numéricos no finitos:** rechazados en expresiones, aritmética, coordenadas, tamaños, física, gravedad, aceleración, velocidad y salto; propiedades numéricas iniciales de escena también se validan.
+8. **Comentarios C++ `//` y bloques `/*...*/`:** reconocimiento corregido. Conteo de Repetir en C++ también exige entero finito en rango.
 
-## Runtime C++ — 6 hallazgos
+## Anti-fallas / recuperación segura
 
-9. **Funciones y retorno no están implementados en C++ (impacto alto):** la sintaxis Python `Funcion`, llamadas y `Retornar` no existe en el intérprete C++.
-10. **Constantes y declaraciones tipadas no están implementadas en C++ (impacto medio/alto):** `Crear constante` y `Crear numero/texto/booleano/diccionario` no tienen soporte equivalente.
-11. **Comentarios de línea con // no se reconocen de forma coherente (impacto medio):** la condición C++ exige que el primer y último carácter sean '/', por lo que `// comentario` normal no se salta.
-12. **Listas C++ solo guardan texto y separan por comas simples (impacto medio):** no equivalen a listas Python con números, valores mixtos o elementos que contienen comas.
-13. **Entrada del usuario C++ se guarda como texto sin un sistema equivalente de tipos (impacto medio):** resultados de scripts pueden divergir del runtime Python.
-14. **El runtime C++ carece de callbacks `Al_iniciar/Actualizar(delta)` (impacto alto para scripts por objeto):** la ejecución C++ es secuencial; no tiene host de scripts por objeto/frame comparable al PC Python.
+- **Rollback de escena** si un script falla al inicializar o durante un frame.
+- **Restauración de variables** al fallar una actualización.
+- **Aislamiento (quarantine):** se desactiva y retira el runtime defectuoso para que no se repita el crash cada frame.
+- **Scripts de otros objetos continúan** ejecutándose aunque uno falle.
+- **Referencias a scripts inexistentes se desactivan** para no generar el mismo error repetidamente.
+- **Registro de recuperación:** script, error, acción tomada y sugerencia de reparación.
+- **Mensajes de ayuda** para variables, tipos, operaciones, repeticiones y comandos desconocidos.
 
-## Qué se hizo en esta pasada
+No se reescribe el código del usuario automáticamente cuando no se conoce su intención. La autocorrección consiste en revertir el estado inestable, aislar el script y dejar diagnóstico; la corrección de código debe ser explícita y segura.
 
-- Añadido resaltado de sintaxis Grafisript al editor principal y al panel de script individual.
-- Colores diferenciados para eventos/funciones, movimiento, visuales, física, audio, lógica, variables, strings, números y comentarios.
-- Literales hexadecimales `#RRGGBB` reciben el propio color.
-- Ajustada la prioridad de tags para que los comandos no queden tapados por el color de variables.
-- Añadidos tests de sintaxis y checks de las dos instancias del editor y categorías de color.
+## Pendiente (6/14)
 
-## Pendiente
+9. Funciones y retorno equivalentes en C++.
+10. Constantes y declaraciones tipadas completas en C++.
+11. (Corregido arriba) Comentarios de línea C++ — falta que CI confirme pruebas.
+12. Listas C++ con tipos/elementos y parsing completo comparable a Python.
+13. Coerción y tipos de entrada del usuario consistentes entre runtimes.
+14. Host de scripts C++ con ciclo `Al_iniciar/Actualizar(delta)` y scripts adjuntos por objeto.
 
-La auditoría enumera hallazgos, no los oculta: el objetivo siguiente es corregirlos con pruebas de regresión y luego acercar los runtimes Python y C++ mediante una suite de comandos compartida/paridad. No se declara corregido ninguno de los 14 problemas solo por documentarlos.
+## Pruebas agregadas
+
+- Variables inexistentes y texto interpolado.
+- Tipos, duplicados, finitud y operaciones aritméticas.
+- Repeticiones decimales/negativas.
+- Presupuesto de instrucciones en llamadas anidadas.
+- Argumentos con comas en strings, nesting y delimitadores inválidos.
+- Rollback de inicialización y frame, quarantine, y scripts sanos que siguen funcionando.
+- C++: comentarios y conteos de repetición.
+
+**Estado de cierre:** correcciones subidas a la rama `feature/editor-ui-reference`; CI de Python, C++, Windows y Linux todavía debe completar con éxito para darlo por verificado.
