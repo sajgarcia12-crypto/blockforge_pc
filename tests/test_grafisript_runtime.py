@@ -103,12 +103,12 @@ class RuntimeTests(unittest.TestCase):
   with self.assertRaises(GrafisriptError):rt.run('Crear jugador Heroe\nMover Heroe a 1e309, 20')
  def test_function_local_constants_do_not_leak(self):
   rt=Runtime()
-  rt.run('Funcion Local()\\n Crear constante Temporal = 8\\n Retornar Temporal\\nFin_funcion\\nMostrar Local()')
+  rt.run('Funcion Local()\n Crear constante Temporal = 8\n Retornar Temporal\nFin_funcion\nMostrar Local()')
   self.assertNotIn("Temporal",rt.variables)
   self.assertNotIn("Temporal",rt.constants)
  def test_failed_function_rolls_back_mutable_global_values(self):
   rt=Runtime()
-  code='Crear variable Lista = [1, 2]\\nFuncion Fallar()\\n Añadir 3 a Lista\\n OrdenIncorrecta\\nFin_funcion\\nFallar()'
+  code='Crear variable Lista = [1, 2]\nFuncion Fallar()\n Añadir 3 a Lista\n OrdenIncorrecta\nFin_funcion\nFallar()'
   with self.assertRaises(GrafisriptError):rt.run(code)
   self.assertEqual(rt.variables["Lista"],[1,2])
  def test_function_scope_is_restored_after_runtime_error(self):
