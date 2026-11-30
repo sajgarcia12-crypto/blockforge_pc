@@ -150,12 +150,16 @@ class Studio(tk.Tk):
         # Layout de estudio acoplado inspirado en la referencia.
         menu=tk.Frame(self,bg="#10141c",height=30);menu.pack(fill="x")
         for title in ["Archivo","Editar","Proyecto","Escena","Objetos","Herramientas","Ventana","Ayuda"]:
-            tk.Button(menu,text=title,bg="#10141c",fg=TEXT,relief="flat",activebackground=PANEL2,
-                     font=("Segoe UI",9),command=lambda t=title:self.set_status(f"Menú {t} · opciones en desarrollo")).pack(side="left",padx=6)
+            if title=="Proyecto":
+                button=tk.Menubutton(menu,text=title,bg="#10141c",fg=TEXT,relief="flat",activebackground=PANEL2,font=("Segoe UI",9))
+                project_menu=tk.Menu(button,tearoff=0);project_menu.add_command(label="Exportar juego…",command=self.export_game);project_menu.add_command(label="Guardar proyecto",command=self.save_project);button.configure(menu=project_menu);button.pack(side="left",padx=6)
+            else:
+                tk.Button(menu,text=title,bg="#10141c",fg=TEXT,relief="flat",activebackground=PANEL2,
+                         font=("Segoe UI",9),command=lambda t=title:self.set_status(f"Menú {t} · opciones en desarrollo")).pack(side="left",padx=6)
         top=tk.Frame(self,bg="#10141c",height=44);top.pack(fill="x")
         tk.Label(top,text="◆ BLOCKFORGE",font=("Segoe UI",15,"bold"),bg="#10141c",fg=ACCENT).pack(side="left",padx=12)
         tk.Label(top,text="STUDIO PC",font=("Segoe UI",9,"bold"),bg="#10141c",fg=TEXT).pack(side="left",padx=2)
-        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Consola",self.run_code),("▶ Probar escena",self.start_scene_preview),("⬇ Exportar juego",self.export_game),("Controles",self.configure_controls),("Importar",self.import_asset),("Fondo",self.import_background),("🔊 Audio",self.open_audio_controls),("Código: mostrar/ocultar",self.toggle_code_dock),("Pantalla completa",self.toggle_fullscreen)]:
+        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Consola",self.run_code),("▶ Probar escena",self.start_scene_preview),("Controles",self.configure_controls),("Importar",self.import_asset),("Fondo",self.import_background),("🔊 Audio",self.open_audio_controls),("Código: mostrar/ocultar",self.toggle_code_dock),("Pantalla completa",self.toggle_fullscreen)]:
             tk.Button(top,text=label,command=cmd,bg=PANEL2,fg=TEXT,activebackground=ACCENT,relief="flat",
                      font=("Segoe UI",9),padx=10,pady=5).pack(side="left",padx=4,pady=4)
         self.modebar=tk.Frame(top,bg="#10141c");self.modebar.pack(side="right",padx=10)
