@@ -213,7 +213,7 @@ class ScriptSceneHost:
                 if now is not None:
                     runtime.variables["Tiempo"] = safe_now
                 if runtime.has_function("Actualizar"):
-                    self._invoke(runtime, "Actualizar", frame_delta
+                    self._invoke(runtime, "Actualizar", frame_delta)
                 self._sync_runtime_to_scene(runtime)
             except Exception as exc:
                 self.scene_objects[:] = scene_before
