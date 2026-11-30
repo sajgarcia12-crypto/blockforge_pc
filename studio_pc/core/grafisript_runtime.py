@@ -32,8 +32,14 @@ def eval_expr(text,variables):
         raise GrafisriptError(f"Expresión inválida: {text}") from exc
     def ev(n):
         if isinstance(n,ast.Constant):return n.value
-        if isinstance(n,ast.Name):return variables.get(n.id,n.id)
-        if isinstance(n,ast.BinOp) and type(n.op) in OPS:return OPS[type(n.op)](ev(n.left),ev(n.right))
+        if isinstance(n,ast.Name):
+            if n.id not in variables:raise GrafisriptError(f"Variable no definida: {n.id}")
+            return variables[n.id]
+        if isinstance(n,ast.BinOp) and type(n.op) in OPS:
+            try:value=OPS[type(n.op)](ev(n.left),ev(n.right))
+            except Exception as exc:raise GrafisriptError(f"Operación aritmética inválida: {exc}") from exc
+            if isinstance(value,float) and not math.isfinite(value):raise GrafisriptError("La operación produjo un número no finito.")
+            return value)
         if isinstance(n,ast.UnaryOp) and isinstance(n.op,(ast.USub,ast.UAdd,ast.Not)):return -ev(n.operand) if isinstance(n.op,ast.USub) else ev(n.operand) if isinstance(n.op,ast.UAdd) else not ev(n.operand)
         if isinstance(n,ast.Compare):
             left=ev(n.left)
@@ -55,10 +61,10 @@ class Runtime:
         self.project_root=os.getcwd();self.gravity=980.0;self.camera_target=None
         self.instruction_budget=max(100,int(instruction_budget));self._instruction_count=0
         self.initial_scene=str(initial_scene or "Principal")
-        self.variables={};self.constants=set();self.output=[];self.objects={};self.functions={};self.scene=self.initial_scene
+        self.variables={};self.constants=set();self.variable_types={};self.output=[];self.objects={};self.functions={};self.scene=self.initial_scene
     def run(self,source,initial_variables=None):
         self._instruction_count=0
-        self.variables=dict(initial_variables or {});self.constants=set();self.output=[]
+        self.variables=dict(initial_variables or {});self.constants=set();self.variable_types={};self.output=[]
         self.objects={}
         for i,obj in enumerate(self.scene_objects):
             name=str(obj.get("name") or f"Objeto {i+1}").strip()
@@ -77,7 +83,11 @@ class Runtime:
         while i<len(lines):
             line=lines[i].strip()
             if line.startswith("Funcion ") and line.endswith(")"):
-                nameargs=line[8:-1];name,args=nameargs.split("(",1);name=name.strip();params=[p.strip() for p in args.split(",") if p.strip()]
+                nameargs=line[8:-1]
+                if "(" not in nameargs:raise GrafisriptError(f"Línea {i+1}: definición de función inválida.")
+                name,args=nameargs.split("(",1);name=name.strip();params=[p.strip() for p in args.split(",") if p.strip()]
+                if not re.fullmatch(r"[A-Za-z_]\w*",name) or len(params)!=len(set(params)) or any(not re.fullmatch(r"[A-Za-z_]\w*",p) for p in params):raise GrafisriptError(f"Línea {i+1}: nombre o parámetros inválidos en función.")
+                if name in self.functions:raise GrafisriptError(f"Línea {i+1}: función duplicada: {name}")
                 end=self._find(lines,i+1,len(lines),("Fin_funcion",))
                 self.functions[name]=(params,lines[i+1:end]);i=end+1
             else:i+=1
@@ -96,8 +106,7 @@ class Runtime:
         params,body=self.functions[name]
         if len(args)!=len(params):raise GrafisriptError(f"{name}: se esperaban {len(params)} argumentos.")
         original=self.variables.copy()
-        previous_instruction_count=self._instruction_count
-        self._instruction_count=0
+        original_types=self.variable_types.copy()
         for p,v in zip(params,args):self.variables[p]=v
         value=None
         try:
@@ -107,6 +116,7 @@ class Runtime:
                 value=ret.value
         except Exception:
             self.variables=original
+            self.variable_types=original_types
             raise
         else:
             # Las variables globales existentes conservan sus cambios; los
@@ -117,13 +127,23 @@ class Runtime:
                 if p in original:self.variables[p]=original[p]
                 else:self.variables.pop(p,None)
         finally:
-            self._instruction_count=previous_instruction_count
+
         return value
+
+    def _validate_assignment(self,name,value,line):
+        typ=self.variable_types.get(name)
+        if not typ:return
+        expected={"numero":(int,float),"texto":(str,),"booleano":(bool,),"lista":(list,),"diccionario":(dict,)}[typ]
+        if not isinstance(value,expected) or (typ=="numero" and isinstance(value,bool)):
+            raise GrafisriptError(f"Línea {line}: {name} conserva el tipo {typ}; valor incompatible.")
+        if typ=="numero" and not math.isfinite(float(value)):
+            raise GrafisriptError(f"Línea {line}: {name} requiere un número finito.")
 
     def has_function(self,name):
         return name in self.functions
 
     def call_function(self,name,*args):
+        self._instruction_count=0
         if name not in self.functions:
             raise GrafisriptError("Función desconocida: "+name)
         return self._call(name,list(args),0)
@@ -169,21 +189,27 @@ class Runtime:
                 typ,rest=line.split(" ",2)[1:];name,expr=rest.split("=",1);name=name.strip();value=self._eval(expr,depth)
                 expected={"numero":(int,float),"texto":(str,),"booleano":(bool,),"lista":(list,),"diccionario":(dict,)}[typ]
                 if not isinstance(value,expected) or (typ=="numero" and isinstance(value,bool)):raise GrafisriptError(f"Línea {ln}: valor incompatible para tipo {typ}.")
-                if name not in self.variables:self.variables[name]=value
+                if name in self.variables:raise GrafisriptError(f"Línea {ln}: variable ya declarada: {name}")
+                if typ=="numero" and not math.isfinite(float(value)):raise GrafisriptError(f"Línea {ln}: número debe ser finito.")
+                self.variables[name]=value;self.variable_types[name]=typ
                 i+=1;continue
             if line.startswith("Cambiar ") and "=" in line:
                 name,expr=line[8:].split("=",1);name=name.strip()
                 if name in self.constants:raise GrafisriptError(f"Línea {ln}: no se puede cambiar la constante {name}.")
-                self.variables[name]=self._eval(expr,depth)
+                value=self._eval(expr,depth)
+                self._validate_assignment(name,value,ln)
+                self.variables[name]=value
                 i+=1;continue
             if line.startswith("Sumar ") and " a " in line:
                 n,name=line[6:].split(" a ",1);name=name.strip()
                 if name in self.constants:raise GrafisriptError(f"Línea {ln}: constante inmutable.")
-                self.variables[name]=self.variables.get(name,0)+self._eval(n,depth);i+=1;continue
+                if name not in self.variables:raise GrafisriptError(f"Línea {ln}: variable no definida: {name}")
+                value=self.variables[name]+self._eval(n,depth);self._validate_assignment(name,value,ln);self.variables[name]=value;i+=1;continue
             if line.startswith("Restar ") and " a " in line:
                 n,name=line[6:].split(" a ",1);name=name.strip()
                 if name in self.constants:raise GrafisriptError(f"Línea {ln}: constante inmutable.")
-                self.variables[name]=self.variables.get(name,0)-self._eval(n,depth);i+=1;continue
+                if name not in self.variables:raise GrafisriptError(f"Línea {ln}: variable no definida: {name}")
+                value=self.variables[name]-self._eval(n,depth);self._validate_assignment(name,value,ln);self.variables[name]=value;i+=1;continue
             if line.startswith("Preguntar ") and " y guardar en " in line:
                 prompt,name=line[10:].split(" y guardar en ",1);self.variables[name.strip()]=self.input_provider(str(self._eval(prompt,depth)));i+=1;continue
             # API 2D en español, alineada con el runtime C++.
@@ -372,9 +398,10 @@ class Runtime:
                 elif elsepos<stop:self._block(lines,elsepos+1,stop,depth+1)
                 i=stop+1;continue
             if line.startswith("Repetir ") and line.endswith(" veces"):
-                stop=self._find(lines,i+1,end,("Fin_repetir",));count=int(self._eval(line[8:-6],depth))
-                if count>10000:raise GrafisriptError(f"Línea {ln}: máximo 10000 repeticiones.")
-                for _ in range(max(0,count)):self._block(lines,i+1,stop,depth+1)
+                stop=self._find(lines,i+1,end,("Fin_repetir",));raw_count=self._eval(line[8:-6],depth)
+                if isinstance(raw_count,bool) or not isinstance(raw_count,(int,float)) or not math.isfinite(float(raw_count)) or int(raw_count)!=raw_count or raw_count<0 or raw_count>10000:raise GrafisriptError(f"Línea {ln}: repeticiones debe ser un entero entre 0 y 10000.")
+                count=int(raw_count)
+                for _ in range(count):self._block(lines,i+1,stop,depth+1
                 i=stop+1;continue
             if line.startswith("Mientras "):
                 condition=line[len("Mientras "):]
