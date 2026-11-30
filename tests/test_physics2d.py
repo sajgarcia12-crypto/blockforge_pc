@@ -43,6 +43,18 @@ class Physics2DTests(unittest.TestCase):
         self.assertAlmostEqual(objects[0]["x"], 20)
         self.assertEqual(velocities[0][0], 0)
 
+    def test_rectangular_size_is_used_by_default_hitbox(self):
+        self.assertEqual(hitbox_rect({"x": 3, "y": 5, "size": [40, 20]}), (3, 5, 43, 25))
+
+    def test_rectangular_size_controls_floor_landing(self):
+        obj = {"x": 0, "y": 0, "size": [30, 20]}
+        velocities = {0: [0.0, 0.0]}
+        grounded = set()
+        for _ in range(60):
+            step_physics([obj], velocities, grounded, 1 / 60, ground_y=100)
+        self.assertAlmostEqual(obj["y"], 80)
+        self.assertIn(0, grounded)
+
     def test_custom_hitbox_offsets_and_size(self):
         obj = {"x": 10, "y": 20, "size": 64, "hitbox_enabled": True,
                "hitbox_offset_x": 8, "hitbox_offset_y": 12,
