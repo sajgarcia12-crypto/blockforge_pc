@@ -1,5 +1,5 @@
 """Grafisript PC experimental: fundamentals and small 2D-game API."""
-import ast, operator, re, math
+import ast, operator, re, math, os
 OPS={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:operator.truediv,ast.Mod:operator.mod,ast.Pow:operator.pow,ast.Eq:operator.eq,ast.NotEq:operator.ne,ast.Lt:operator.lt,ast.LtE:operator.le,ast.Gt:operator.gt,ast.GtE:operator.ge}
 class GrafisriptError(Exception): pass
 class _Return(Exception):
@@ -34,7 +34,7 @@ class Runtime:
     def __init__(self,input_provider=None,scene_objects=None,audio_player=None):
         self.input_provider=input_provider or (lambda prompt:"")
         self.audio_player=audio_player
-        self.scene_objects=[dict(obj) for obj in (scene_objects or [])]
+        self.scene_objects=[dict(obj) for obj in (scene_objects or [])]\n        self.project_root=os.getcwd();self.gravity=980.0;self.camera_target=None
         self.variables={};self.constants=set();self.output=[];self.objects={};self.functions={};self.scene="Principal"
     def run(self,source,initial_variables=None):
         self.variables=dict(initial_variables or {});self.constants=set();self.output=[]
@@ -248,7 +248,7 @@ class Runtime:
             if line.startswith("Crear objeto ") or line.startswith("Crear jugador "):
                 name=line.split(" ",2)[2].strip()
                 if name in self.objects:raise GrafisriptError(f"Línea {ln}: objeto duplicado: {name}")
-                self.objects[name]={"x":0.0,"y":0.0,"vx":0.0,"vy":0.0,"sprite":None,"visible":True};i+=1;continue
+                self.objects[name]={"name":name,"x":0.0,"y":0.0,"vx":0.0,"vy":0.0,"ax":0.0,"ay":0.0,"sprite":None,"visible":True,"size":[32.0,32.0],"color":"#50A0F0","physics":False,"collisions":True,"friction":0.0,"on_ground":False};i+=1;continue
             if line.startswith("Velocidad de ") and " = " in line:
                 target,expr=line[len("Velocidad de "):].split(" = ",1);parts=self._split_args(expr)
                 if len(parts)!=2 or target.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Velocidad requiere objeto y dos valores.")
