@@ -136,8 +136,6 @@ class Runtime:
                 else:self.variables.pop(p,None)
                 if p in original_types:self.variable_types[p]=original_types[p]
                 else:self.variable_types.pop(p,None)
-        finally:
-
         return value
 
     def _validate_assignment(self,name,value,line):
