@@ -113,7 +113,11 @@ class ScriptSceneHostTests(unittest.TestCase):
     def test_attached_script_changes_live_appearance_properties(self):
         scene = [{"name": "Heroe", "size": 32, "color": "#50A0F0",
                   "attached_script": "Apariencia", "script_enabled": True}]
-        source = "Tamaño Heroe = 60, 20\\nColor Heroe = \\"#FF0000\\\"\\nVisible Heroe = Falso"
+        source = (
+            "Tamaño Heroe = 60, 20\\n"
+            'Color Heroe = "#FF0000"\\n'
+            "Visible Heroe = Falso"
+        )
         host = ScriptSceneHost(scene, {"Apariencia": source})
         self.assertEqual(host.start(), [])
         self.assertEqual(scene[0]["size"], [60.0, 20.0])
