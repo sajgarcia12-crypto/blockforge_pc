@@ -443,14 +443,28 @@ class Runtime:
         return i
     @staticmethod
     def _split_args(text):
-        parts=[];current="";depth=0;quoted=False
+        parts=[];current="";stack=[];quoted=False;escaped=False
+        pairs={")":"(","]":"[","}":"{"}
         for ch in text:
-            if ch=='"':quoted=not quoted
-            elif not quoted and ch in "([{" :depth+=1
-            elif not quoted and ch in ")]}" :depth-=1
-            if ch=="," and not quoted and depth==0:parts.append(current.strip());current=""
+            if quoted:
+                if escaped:escaped=False
+                elif ch=="\\":escaped=True
+                elif ch=='"':quoted=False
+            else:
+                if ch=='"':quoted=True
+                elif ch in "([{":stack.append(ch)
+                elif ch in ")]}":
+                    if not stack or stack[-1]!=pairs[ch]:
+                        raise GrafisriptError("Paréntesis o delimitadores desbalanceados en argumentos.")
+                    stack.pop()
+            if ch=="," and not quoted and not stack:
+                parts.append(current.strip());current=""
             else:current+=ch
+        if quoted or stack:
+            raise GrafisriptError("Texto entre comillas o delimitadores sin cerrar.")
         if current.strip():parts.append(current.strip())
+        elif text.strip() and text.rstrip().endswith(","):
+            raise GrafisriptError("Argumento vacío al final.")
         return parts
     @staticmethod
     def _find_else(lines,start,end):
