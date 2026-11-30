@@ -1,6 +1,7 @@
 """Bridge between attached Grafisript programs and the live PC game scene."""
 from pathlib import Path
 from copy import deepcopy
+import math
 
 from .grafisript_runtime import Runtime, GrafisriptError
 
