@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <cmath>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -39,7 +40,7 @@ private:
  size_t close(const std::vector<std::string>&a,size_t from,size_t end,const std::string&o,const std::string&c){int d=0;for(size_t i=from;i<end;++i){auto s=trim(a[i]);if(starts(s,o))++d;if(starts(s,c)&&--d==0)return i;}throw Error(from+1,"Falta "+c);}
  void paso(const std::vector<std::string>&a,size_t b,size_t e,int depth){if(depth>32)throw Error(b+1,"Demasiados bloques anidados");for(size_t i=b;i<e;++i){if(++pasos_>100000)throw Error(i+1,"Límite de seguridad de instrucciones alcanzado");auto s=trim(a[i]);if(s.empty()||s[0]=='#'||(s.front()=='/'&&s.back()=='/'))continue;if(s=="{"||s=="}")continue;try{
  if(starts(s,"Si ")&&s.find(" entonces")!=s.npos){auto p=s.find(" entonces");auto c=close(a,i+1,e,"Si ","Fin_si");size_t mid=c;for(size_t j=i+1;j<c;++j)if(trim(a[j])=="Si_no"){mid=j;break;}if(cond(s.substr(3,p-3)))paso(a,i+1,mid,depth+1);else if(mid<c)paso(a,mid+1,c,depth+1);i=c;continue;}
- if(starts(s,"Repetir ")&&s.find(" veces")!=s.npos){auto p=s.find(" veces");int n=(int)num(valor(s.substr(8,p-8)));if(n<0||n>10000)throw std::runtime_error("Repeticiones fuera de rango");auto c=close(a,i+1,e,"Repetir ","Fin_repetir");for(int k=0;k<n;++k)paso(a,i+1,c,depth+1);i=c;continue;}
+ if(starts(s,"Repetir ")&&s.find(" veces")!=s.npos){auto p=s.find(" veces");double cantidad=num(valor(s.substr(8,p-8)));if(!std::isfinite(cantidad)||std::floor(cantidad)!=cantidad||cantidad<0||cantidad>10000)throw std::runtime_error("Repetir exige entero entre 0 y 10000");int n=(int)cantidad;auto c=close(a,i+1,e,"Repetir ","Fin_repetir");for(int k=0;k<n;++k)paso(a,i+1,c,depth+1);i=c;continue;}
  if(starts(s,"Mientras ")){auto c=close(a,i+1,e,"Mientras ","Fin_mientras");size_t n=0;while(cond(s.substr(9))){if(++n>10000)throw std::runtime_error("Bucle Mientras excedió el límite");paso(a,i+1,c,depth+1);}i=c;continue;}
  if(starts(s,"Crear variable ")||starts(s,"Cambiar ")){bool cr=starts(s,"Crear variable ");auto r=s.substr(cr?15:8);auto p=r.find('=');if(p==r.npos)throw std::runtime_error("Usa Nombre = valor");vars_[trim(r.substr(0,p))]=valor(r.substr(p+1));continue;}
  if(starts(s,"Sumar ")||starts(s,"Restar ")){bool add=starts(s,"Sumar ");auto r=s.substr(add?6:7);auto p=r.find(" a ");if(p==r.npos)throw std::runtime_error("Usa Sumar cantidad a Variable");auto k=trim(r.substr(p+3));auto it=vars_.find(k);if(it==vars_.end())throw std::runtime_error("Variable no definida: "+k);it->second=num(it->second)+(add?1:-1)*num(valor(r.substr(0,p)));continue;}
