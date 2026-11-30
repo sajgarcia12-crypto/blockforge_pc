@@ -18,8 +18,8 @@ class ScriptSceneHostTests(unittest.TestCase):
         self.assertTrue(first["script_enabled"])
         self.assertEqual(second["attached_script"], second_name)
         self.assertTrue(second["script_enabled"])
-        self.assertIn("\\n", scripts[first_name])
-        self.assertNotIn("\\\\n", scripts[first_name])
+        self.assertIn("\n", scripts[first_name])
+        self.assertNotIn("\\n", scripts[first_name])
         self.assertEqual(ensure_object_script(first, scripts), first_name)
         self.assertEqual(len(scripts), 3)
 
