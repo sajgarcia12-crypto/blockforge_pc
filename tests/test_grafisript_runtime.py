@@ -32,6 +32,13 @@ class RuntimeTests(unittest.TestCase):
   self.assertEqual(rt.objects["Heroe"]["x"],20)
   self.assertEqual(rt.objects["Heroe"]["y"],30)
   self.assertEqual(rt.objects["Heroe"]["size"],32)
+ def test_velocity_command_sets_object_velocity(self):
+  rt=Runtime(scene_objects=[{"name":"Heroe","x":0,"y":0}])
+  rt.run("Velocidad de Heroe = 120, -30")
+  self.assertEqual(rt.objects["Heroe"]["vx"],120)
+  self.assertEqual(rt.objects["Heroe"]["vy"],-30)
+ def test_velocity_rejects_nonfinite(self):
+  with self.assertRaises(GrafisriptError):Runtime(scene_objects=[{"name":"Heroe"}]).run("Velocidad de Heroe = 1e309, 0")
  def test_created_objects_are_exposed(self):
   rt=Runtime()
   rt.run('Crear jugador Heroe\nMover Heroe a 12, 34')
