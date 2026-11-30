@@ -423,7 +423,7 @@ class Runtime:
                 stop=self._find(lines,i+1,end,("Fin_repetir",));raw_count=self._eval(line[8:-6],depth)
                 if isinstance(raw_count,bool) or not isinstance(raw_count,(int,float)) or not math.isfinite(float(raw_count)) or int(raw_count)!=raw_count or raw_count<0 or raw_count>10000:raise GrafisriptError(f"Línea {ln}: repeticiones debe ser un entero entre 0 y 10000.")
                 count=int(raw_count)
-                for _ in range(count):self._block(lines,i+1,stop,depth+1
+                for _ in range(count):self._block(lines,i+1,stop,depth+1)
                 i=stop+1;continue
             if line.startswith("Mientras "):
                 condition=line[len("Mientras "):]
