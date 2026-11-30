@@ -1612,17 +1612,7 @@ class Studio(tk.Tk):
 
     def run_script_panel(self):
         self._sync_scripts_panel()
-        try:
-            runtime=Runtime(scene_objects=self.scene_objects,audio_player=self._play_audio_from_script)
-            result=runtime.run(self.scripts.get(self.current_script,""))
-            for obj in self.scene_objects:
-                state=runtime.objects.get(str(obj.get("name","")))
-                if state:
-                    for key in ("x","y","sprite","visible","vx","vy","size","color","physics","collisions","gravity","friction"):
-                        if key in state:obj[key]=state[key]
-            self.draw_scene()
-            messagebox.showinfo("Grafisript","Script ejecutado correctamente.\n\n"+(result or "Sin salida de Mostrar."))
-        except Exception as exc:messagebox.showerror("Grafisript",str(exc))
+        self.execute_script_console(self.scripts.get(self.current_script,""),self.current_script)
 
     def open_object_scripts(self):
         self.tabs.select(self.scripts_tab);self.refresh_scripts_panel()
