@@ -45,9 +45,20 @@ def step_physics(objects,velocities,grounded,dt,ground_y=600.0):
     if not objects or dt<=0:return set()
     active=[i for i,o in enumerate(objects) if o.get("physics",True)]
     grounded.difference_update(active)
-    max_speed=max((max(abs(_number(v,0.0)) for v in velocities.get(i,(0.0,0.0))) for i in active),default=0.0)
+    # Estimate displacement including acceleration/gravity, not only the
+    # current velocity. This reduces tunneling for bodies starting at rest.
+    max_displacement=0.0
     min_extent=min((max(1.0,min(hitbox_rect(objects[i])[2]-hitbox_rect(objects[i])[0],hitbox_rect(objects[i])[3]-hitbox_rect(objects[i])[1])) for i in active),default=48.0)
-    steps=max(1,min(24,int(math.ceil(max_speed*dt/max(4.0,min_extent*0.20)))))
+    for i in active:
+        obj=objects[i];vel=velocities.get(i,(0.0,0.0))
+        vx=_number(vel[0] if len(vel)>0 else 0.0,0.0);vy=_number(vel[1] if len(vel)>1 else 0.0,0.0)
+        ax=_number(obj.get("ax",0.0),0.0);ay=_number(obj.get("ay",0.0),0.0)
+        if obj.get("gravity_enabled",True):ay+=max(0.0,_number(obj.get("gravity",980.0),980.0))
+        displacement=max(math.hypot(vx,vy)*dt+0.5*math.hypot(ax,ay)*dt*dt,
+                        abs(vx)*dt+0.5*abs(ax)*dt*dt,
+                        abs(vy)*dt+0.5*abs(ay)*dt*dt)
+        max_displacement=max(max_displacement,displacement)
+    steps=max(1,min(128,int(math.ceil(max_displacement/max(2.0,min_extent*0.20)))))
     h=dt/steps;contacts=set()
     for _ in range(steps):
         for i in active:
