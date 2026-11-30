@@ -375,10 +375,17 @@ class Studio(tk.Tk):
         image_path=scene.get("background_image")
         if image_path and Image is not None and ImageTk is not None:
             try:
-                image=Image.open(image_path).convert("RGBA")
-                image.thumbnail((w,h),Image.Resampling.LANCZOS)
-                self._scene_bg_photo=ImageTk.PhotoImage(image)
-                c.create_image(w/2,h/2,image=self._scene_bg_photo,tags="background_image")
+                file_stat=Path(image_path).stat()
+                cache=getattr(self,"_scene_bg_cache",{})
+                key=(str(image_path),file_stat.st_mtime_ns,file_stat.st_size,w,h)
+                photo=cache.get(key)
+                if photo is None:
+                    image=Image.open(image_path).convert("RGBA")
+                    image.thumbnail((w,h),Image.Resampling.LANCZOS)
+                    photo=ImageTk.PhotoImage(image)
+                    cache.clear();cache[key]=photo;self._scene_bg_cache=cache
+                self._scene_bg_photo=photo
+                c.create_image(w/2,h/2,image=photo,tags="background_image")
             except (OSError,ValueError):
                 self._scene_bg_photo=None
         for x in range(0,w,32):c.create_line(x,0,x,h,fill="#273244")
@@ -534,8 +541,17 @@ class Studio(tk.Tk):
             background_path=runtime_scene.get("background_image")
             if background_path and Image is not None and ImageTk is not None:
                 try:
-                    bg_image=Image.open(background_path).convert("RGBA");bg_image.thumbnail((w,h),Image.Resampling.LANCZOS)
-                    self._preview_bg_photo=ImageTk.PhotoImage(bg_image);canvas.create_image(w/2,h/2,image=self._preview_bg_photo)
+                    file_stat=Path(background_path).stat()
+                    cache=getattr(self,"_preview_bg_cache",{})
+                    key=(str(background_path),file_stat.st_mtime_ns,file_stat.st_size,w,h)
+                    photo=cache.get(key)
+                    if photo is None:
+                        bg_image=Image.open(background_path).convert("RGBA")
+                        bg_image.thumbnail((w,h),Image.Resampling.LANCZOS)
+                        photo=ImageTk.PhotoImage(bg_image)
+                        cache.clear();cache[key]=photo;self._preview_bg_cache=cache
+                    self._preview_bg_photo=photo
+                    canvas.create_image(w/2,h/2,image=photo)
                 except (OSError,ValueError,tk.TclError):self._preview_bg_photo=None
             origin_x=w/2-camera_x*camera_zoom;origin_y=h*.45-camera_y*camera_zoom
             step=max(8,int(32*camera_zoom))
