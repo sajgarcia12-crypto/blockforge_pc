@@ -18,7 +18,7 @@ def ensure_object_script(obj, scripts):
     while name in scripts:
         name = base + "_" + str(suffix)
         suffix += 1
-    scripts[name] = "# Script propio de " + str(obj.get("name", "Objeto")) + "\\n# Escribe aquí el comportamiento. Actualizar(delta) se ejecuta cada frame.\\n"
+    scripts[name] = "# Script propio de " + str(obj.get("name", "Objeto")) + "\n# Escribe aquí el comportamiento. Actualizar(delta) se ejecuta cada frame.\n"
     obj["attached_script"] = name
     obj["script_enabled"] = True
     return name
