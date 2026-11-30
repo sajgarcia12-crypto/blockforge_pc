@@ -26,6 +26,7 @@ def eval_expr(text,variables):
     text=re.sub(r'\b y \b',' and ',text);text=re.sub(r'\b o \b',' or ',text);text=re.sub(r'\b no \b',' not ',text)
     text=re.sub(r"\bverdadero\b","True",text,flags=re.I);text=re.sub(r"\bfalso\b","False",text,flags=re.I);text=re.sub(r"\bnada\b","None",text,flags=re.I)
     text=re.sub(r'\{([A-Za-z_][\w]*)\}',r'\1',text)
+    if re.fullmatch(r"#[0-9A-Fa-f]{6}",text):return text
     try:node=ast.parse(text,mode="eval").body
     except SyntaxError as exc:
         raise GrafisriptError(f"Expresión inválida: {text}") from exc
