@@ -213,7 +213,7 @@ Actualizar fisica = 0.5
     assert(salidas_funciones[2]=="2");
 
     Runtime matematica("test-project", [&](const std::string& value) { output.push_back(value); });
-    matematica.ejecutar("Mostrar 1e3 + 2\\nMostrar 2.5e-2 * 100");
+    matematica.ejecutar("Mostrar 1e3 + 2\nMostrar 2.5e-2 * 100");
     assert(output[output.size()-2] == "1002");
     assert(output.back() == "2.5");
 
