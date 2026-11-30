@@ -338,5 +338,13 @@ class ScriptSceneHostTests(unittest.TestCase):
         self.assertEqual(len(first),1)
         self.assertEqual(len(second),1)
 
+    def test_transition_request_is_exposed_and_consumed_once(self):
+        scene=[{"name":"Player","attached_script":"T","script_enabled":True}]
+        scripts={"T":'Transicion a "Nivel 2"'}
+        host=ScriptSceneHost(scene,scripts,scene_name="Inicio")
+        self.assertEqual(host.start(),[])
+        self.assertEqual(host.requested_transition,{"scene":"Nivel 2","fade_seconds":0.35})
+        self.assertIsNone(host.requested_transition)
+
 if __name__ == "__main__":
     unittest.main()
