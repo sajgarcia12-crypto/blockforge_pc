@@ -389,7 +389,7 @@ class Runtime:
             t=lines[j].strip()
             if t.startswith("Si ") and t.endswith(" entonces"):stack.append("Si")
             elif t.startswith("Repetir ") and t.endswith(" veces"):stack.append("Repetir")
-            elif t.startswith("Mientras ") and t.endswith(" hacer"):stack.append("Mientras")
+            elif t.startswith("Mientras "):stack.append("Mientras")
             elif t.startswith("Funcion ") and t.endswith(")"):stack.append("Funcion")
             elif t in close:
                 if stack:
