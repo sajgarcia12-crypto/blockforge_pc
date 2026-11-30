@@ -185,7 +185,9 @@ class Runtime:
             if line.startswith("Velocidad ") and " = " in line:
                 target,expr=line[len("Velocidad "):].split(" = ",1);target=target.strip();target=target[3:].strip() if target.startswith("de ") else target;parts=self._split_args(expr)
                 if len(parts)!=2 or target not in self.objects:raise GrafisriptError(f"Línea {ln}: Velocidad requiere objeto y X, Y.")
-                self.objects[target.strip()]["vx"],self.objects[target.strip()]["vy"]=(float(self._eval(p,depth)) for p in parts);i+=1;continue
+                vx,vy=(float(self._eval(p,depth)) for p in parts)
+                if not math.isfinite(vx) or not math.isfinite(vy):raise GrafisriptError(f"Línea {ln}: velocidad debe contener números finitos.")
+                self.objects[target]["vx"],self.objects[target]["vy"]=vx,vy;i+=1;continue
             if line.startswith("Actualizar fisica ="):
                 dt=float(self._eval(line.split("=",1)[1],depth))
                 if not 0<=dt<=10:raise GrafisriptError(f"Línea {ln}: intervalo de física fuera de rango.")
