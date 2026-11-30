@@ -396,7 +396,8 @@ class Studio(tk.Tk):
                 try:
                     cache=getattr(self,"_scene_sprite_cache",{})
                     angle=int(round(math.degrees(float(obj.get("rotation",0.0)))))%360
-                    key=(str(sprite_path),size_x,size_y,angle);photo=cache.get(key)
+                    file_stat=Path(sprite_path).stat()
+                    key=(str(sprite_path),file_stat.st_mtime_ns,file_stat.st_size,size_x,size_y,angle);photo=cache.get(key)
                     if photo is None:
                         image=Image.open(sprite_path).convert("RGBA").resize((size_x,size_y),Image.Resampling.NEAREST)
                         if angle:image=image.rotate(-angle,resample=Image.Resampling.NEAREST,expand=False)
@@ -585,7 +586,8 @@ class Studio(tk.Tk):
                 if not image_drawn and obj.get("sprite") and Image is not None and ImageTk is not None:
                     try:
                         angle=int(round(math.degrees(float(obj.get("rotation",0.0)))))%360
-                        cache=getattr(self,"_preview_sprite_cache",{});key=(str(obj["sprite"]),render_width,render_height,angle)
+                        cache=getattr(self,"_preview_sprite_cache",{});file_stat=Path(obj["sprite"]).stat()
+                        key=(str(obj["sprite"]),file_stat.st_mtime_ns,file_stat.st_size,render_width,render_height,angle)
                         photo=cache.get(key)
                         if photo is None:
                             image=Image.open(obj["sprite"]).convert("RGBA").resize((render_width,render_height),Image.Resampling.NEAREST)
