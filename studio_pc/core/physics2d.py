@@ -1,93 +1,87 @@
-"""Solucionador de física 2D con hitboxes AABB personalizadas."""
+"""Física 2D de BlockForge: AABB, gravedad, fricción, rebote y substeps."""
 import math
 
 
 def _number(value, default):
     try:
-        result = float(value)
-    except (TypeError, ValueError):
+        result=float(value)
+    except (TypeError,ValueError):
         return default
     return result if math.isfinite(result) else default
 
 
 def hitbox_rect(obj):
-    """Hitbox en coordenadas del mundo; admite offset y dimensiones independientes."""
-    x = _number(obj.get("x"), 0.0)
-    y = _number(obj.get("y"), 0.0)
-    size = max(1.0, _number(obj.get("size"), 48.0))
-    if obj.get("hitbox_enabled", False):
-        ox = _number(obj.get("hitbox_offset_x"), 0.0)
-        oy = _number(obj.get("hitbox_offset_y"), 0.0)
-        width = max(1.0, _number(obj.get("hitbox_width"), size))
-        height = max(1.0, _number(obj.get("hitbox_height"), size))
-    else:
-        ox = oy = 0.0
-        width = height = size
-    return x + ox, y + oy, x + ox + width, y + oy + height
+    x=_number(obj.get("x"),0.0);y=_number(obj.get("y"),0.0)
+    size=max(1.0,_number(obj.get("size"),48.0))
+    if obj.get("hitbox_enabled",False):
+        ox=_number(obj.get("hitbox_offset_x"),0.0);oy=_number(obj.get("hitbox_offset_y"),0.0)
+        width=max(1.0,_number(obj.get("hitbox_width"),size));height=max(1.0,_number(obj.get("hitbox_height"),size))
+    else:ox=oy=0.0;width=height=size
+    return x+ox,y+oy,x+ox+width,y+oy+height
 
 
-def _rect(obj):
-    return hitbox_rect(obj)
+def _overlap(a,b):
+    return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
 
 
-def _overlap(a, b):
-    return a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
+def _apply_friction(v, coefficient, dt):
+    coefficient=max(0.0,_number(coefficient,0.0))
+    return v*math.exp(-coefficient*dt)
 
 
-def step_physics(objects, velocities, grounded, dt, ground_y=600.0):
-    """Simula gravedad y resolución por ejes usando hitboxes; retorna pares de contacto."""
-    dt = max(0.0, min(_number(dt, 0.0), 0.04))
-    ground_y = _number(ground_y, 600.0)
-    if not objects or dt == 0:
-        return set()
-    active = [i for i, obj in enumerate(objects) if obj.get("physics", True)]
+def step_physics(objects,velocities,grounded,dt,ground_y=600.0):
+    """Avanza cuerpos dinámicos con substeps adaptativos y contactos AABB."""
+    dt=max(0.0,min(_number(dt,0.0),0.04));ground_y=_number(ground_y,600.0)
+    if not objects or dt<=0:return set()
+    active=[i for i,o in enumerate(objects) if o.get("physics",True)]
     grounded.difference_update(active)
-    max_speed = max((max(abs(_number(v, 0.0)) for v in velocities.get(i, (0.0, 0.0))) for i in active), default=0.0)
-    min_hitbox = min((max(1.0, _rect(objects[i])[2]-_rect(objects[i])[0], _rect(objects[i])[3]-_rect(objects[i])[1]) for i in active), default=48.0)
-    steps = max(1, min(12, int(math.ceil(max_speed * dt / max(8.0, min_hitbox * 0.35)))))
-    sub_dt = dt / steps
-    contacts = set()
+    max_speed=max((max(abs(_number(v,0.0)) for v in velocities.get(i,(0.0,0.0))) for i in active),default=0.0)
+    min_extent=min((max(1.0,min(hitbox_rect(objects[i])[2]-hitbox_rect(objects[i])[0],hitbox_rect(objects[i])[3]-hitbox_rect(objects[i])[1])) for i in active),default=48.0)
+    steps=max(1,min(24,int(math.ceil(max_speed*dt/max(4.0,min_extent*0.20)))))
+    h=dt/steps;contacts=set()
     for _ in range(steps):
         for i in active:
-            obj = objects[i]
-            velocity = velocities.setdefault(i, [0.0, 0.0])
-            if len(velocity) < 2: velocity.extend([0.0] * (2-len(velocity)))
-            vx, vy = _number(velocity[0], 0.0), _number(velocity[1], 0.0)
-            gravity = _number(obj.get("gravity"), 980.0)
-            vy += gravity * sub_dt
-            # Movimiento horizontal y resolución de hitboxes.
-            obj["x"] = _number(obj.get("x"), 0.0) + vx * sub_dt
-            landed = False
-            for j, other in enumerate(objects):
-                if i == j or not obj.get("collisions", True) or not other.get("collisions", True): continue
-                a, b = _rect(obj), _rect(other)
-                if _overlap(a, b):
-                    if vx > 0: obj["x"] -= a[2] - b[0]
-                    elif vx < 0: obj["x"] += b[2] - a[0]
-                    vx = 0.0
-                    contacts.add(tuple(sorted((i, j))))
-            # Movimiento vertical con detección de cruce de plataforma.
-            before = _rect(obj)
-            prev_y = _number(obj.get("y"), 0.0)
-            obj["y"] = prev_y + vy * sub_dt
-            for j, other in enumerate(objects):
-                if i == j or not obj.get("collisions", True) or not other.get("collisions", True): continue
-                b = _rect(other); a = _rect(obj)
-                if a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]:
-                    if vy >= 0 and before[3] <= b[1] + 0.001:
-                        obj["y"] -= a[3] - b[1]
-                        vy = 0.0; landed = True
-                        contacts.add(tuple(sorted((i, j))))
-                    elif vy < 0 and before[1] >= b[3] - 0.001:
-                        obj["y"] += b[3] - a[1]
-                        vy = 0.0
-                        contacts.add(tuple(sorted((i, j))))
-            # El suelo del mundo también usa el borde inferior de la hitbox.
-            a = _rect(obj)
-            if a[3] >= ground_y:
-                obj["y"] -= a[3] - ground_y
-                if vy >= 0: landed = True
-                vy = 0.0
-            if landed: grounded.add(i)
-            velocity[0], velocity[1] = vx, vy
+            obj=objects[i];vel=velocities.setdefault(i,[0.0,0.0])
+            if len(vel)<2:vel.extend([0.0]*(2-len(vel)))
+            vx=_number(vel[0],0.0);vy=_number(vel[1],0.0)
+            gravity=max(0.0,_number(obj.get("gravity",980.0),980.0)) if obj.get("gravity_enabled",True) else 0.0
+            terminal=max(0.0,_number(obj.get("terminal_velocity",2400.0),2400.0))
+            vy=min(terminal,vy+gravity*h)
+            obj["x"]=_number(obj.get("x"),0.0)+vx*h
+            # Resuelve lado a lado para conservar precisión con hitbox desplazada.
+            for j,other in enumerate(objects):
+                if i==j or not obj.get("collisions",True) or not other.get("collisions",True):continue
+                a=hitbox_rect(obj);b=hitbox_rect(other)
+                if _overlap(a,b):
+                    if vx>0:obj["x"]-=a[2]-b[0]
+                    elif vx<0:obj["x"]+=b[2]-a[0]
+                    restitution=max(0.0,min(1.0,_number(obj.get("restitution",0.0),0.0)))
+                    vx=-vx*restitution if abs(vx)>30 and restitution>0 else 0.0
+                    contacts.add(tuple(sorted((i,j))))
+            before=hitbox_rect(obj);old_y=_number(obj.get("y"),0.0);obj["y"]=old_y+vy*h;landed=False
+            for j,other in enumerate(objects):
+                if i==j or not obj.get("collisions",True) or not other.get("collisions",True):continue
+                b=hitbox_rect(other);a=hitbox_rect(obj)
+                if a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]:
+                    rest=max(0.0,min(1.0,_number(obj.get("restitution",0.0),0.0)))
+                    if vy>=0 and before[3]<=b[1]+0.001:
+                        obj["y"]-=a[3]-b[1];vy=-vy*rest if vy>40 and rest>0 else 0.0;landed=vy==0
+                        contacts.add(tuple(sorted((i,j))))
+                    elif vy<0 and before[1]>=b[3]-0.001:
+                        obj["y"]+=b[3]-a[1];vy=-vy*rest if abs(vy)>40 and rest>0 else 0.0
+                        contacts.add(tuple(sorted((i,j))))
+            a=hitbox_rect(obj)
+            if a[3]>=ground_y:
+                obj["y"]-=a[3]-ground_y
+                rest=max(0.0,min(1.0,_number(obj.get("restitution",0.0),0.0)))
+                if vy>40 and rest>0:vy=-vy*rest
+                else:vy=0.0;landed=True
+            if landed:
+                grounded.add(i)
+                vx=_apply_friction(vx,obj.get("ground_friction",obj.get("friction",5.0)),h)
+            else:
+                vx=_apply_friction(vx,obj.get("air_drag",0.0),h)
+            if abs(vx)<0.05:vx=0.0
+            if abs(vy)<0.05:vy=0.0
+            vel[0],vel[1]=vx,vy
     return contacts
