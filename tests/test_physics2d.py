@@ -97,6 +97,16 @@ class Physics2DTests(unittest.TestCase):
         self.assertAlmostEqual(hitbox_rect(obj)[3], 100, places=3)
         self.assertIn(0, grounded)
 
+    def test_acceleration_estimate_prevents_gravity_tunneling_from_rest(self):
+        objects=[{"x":0,"y":0,"size":8,"gravity":100000,"physics":True},
+                 {"x":-100,"y":12,"size":200,"physics":False}]
+        velocities={0:[0.0,0.0]};grounded=set()
+        for _ in range(8):
+            contacts=step_physics(objects,velocities,grounded,0.04,ground_y=1000)
+        self.assertLessEqual(objects[0]["y"]+8,12.01)
+        self.assertIn(0,grounded)
+        self.assertIn((0,1),contacts)
+
     def test_high_speed_body_does_not_pass_through_thin_platform(self):
         objects = [
             {"x": 20, "y": 0, "size": 16},
