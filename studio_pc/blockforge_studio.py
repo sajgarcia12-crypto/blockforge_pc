@@ -1965,7 +1965,8 @@ class Studio(tk.Tk):
                     tag = "grafi_hex_" + color
                     widget.tag_configure(tag, foreground=color)
                     widget.tag_add(tag, "1.0+" + str(match.start()) + "c", "1.0+" + str(match.end()) + "c")
-                for tag in ("comments", "strings", "event", "movement", "visual", "physics", "audio", "logic", "variables", "numbers"):
+                # Tk tags later in this order have higher priority: identifiers first, then command groups, then literal/comment tags.
+                for tag in ("variables", "numbers", "event", "movement", "visual", "physics", "audio", "logic", "strings", "comments"):
                     widget.tag_raise("grafi_" + tag)
             except tk.TclError:
                 return
