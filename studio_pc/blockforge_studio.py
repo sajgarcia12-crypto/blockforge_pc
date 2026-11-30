@@ -1860,7 +1860,7 @@ class Studio(tk.Tk):
         name=obj.get("attached_script")
         if not name or name not in self.scripts:
             name=self._script_name_for_object(obj)
-            self.scripts[name]="# Script propio de "+str(obj.get("name","Objeto"))+"\\n# Escribe aquí el comportamiento. Actualizar(delta) se ejecuta cada frame.\\n"
+            self.scripts[name]="# Script propio de "+str(obj.get("name","Objeto"))+"\n# Escribe aquí el comportamiento. Actualizar(delta) se ejecuta cada frame.\n"
             # Asignarlo de inmediato evita que el script propio sea un borrador
             # temporal: el proyecto serializa attached_script y scripts.
             obj["attached_script"]=name
