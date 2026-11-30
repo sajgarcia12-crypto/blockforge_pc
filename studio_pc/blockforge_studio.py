@@ -572,14 +572,21 @@ class Studio(tk.Tk):
             player_velocity=velocities.setdefault(player_index,[0.0,0.0])
             direction=(1 if keys.intersection(right_keys) else 0)-(1 if keys.intersection(left_keys) else 0)
             if p.get("physics",True):
-                if direction:player_velocity[0]=direction*speed
+                max_speed=max(40.0,min(1200.0,float(p.get("move_speed",speed))))
+                accel=max(50.0,min(5000.0,float(p.get("move_acceleration",1800.0))))
+                if direction:
+                    player_velocity[0]+=direction*accel*dt
+                    player_velocity[0]=max(-max_speed,min(max_speed,player_velocity[0]))
                 else:
-                    friction=max(0.0,float(p.get("friction",5.0)))
-                    player_velocity[0]*=max(0.0,1.0-friction*dt)
-                    if abs(player_velocity[0])<2:player_velocity[0]=0.0
+                    braking=max(50.0,min(5000.0,float(p.get("move_braking",2200.0))))
+                    if player_index in grounded:
+                        player_velocity[0]=max(0.0,abs(player_velocity[0])-braking*dt)*(1 if player_velocity[0]>=0 else -1)
+                    else:
+                        player_velocity[0]*=max(0.0,1.0-float(p.get("air_control_drag",0.15))*dt)
+                    if abs(player_velocity[0])<3.0:player_velocity[0]=0.0
                 if jump_pressed[0]:
                     if player_index in grounded:
-                        player_velocity[1]=-430.0;grounded.discard(player_index)
+                        player_velocity[1]=-max(100.0,min(1200.0,float(p.get("jump_force",430.0))));grounded.discard(player_index)
                     jump_pressed[0]=False
             else:
                 player_velocity[:]=[0.0,0.0]
