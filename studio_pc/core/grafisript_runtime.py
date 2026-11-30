@@ -90,7 +90,7 @@ class Runtime:
         if name not in self.functions:raise GrafisriptError("Función desconocida: "+name)
         params,body=self.functions[name]
         if len(args)!=len(params):raise GrafisriptError(f"{name}: se esperaban {len(params)} argumentos.")
-        old=self.variables.copy()
+        original=self.variables.copy()
         for p,v in zip(params,args):self.variables[p]=v
         value=None
         try:
@@ -98,10 +98,26 @@ class Runtime:
                 self._block(body,0,len(body),depth+1)
             except _Return as ret:
                 value=ret.value
-        finally:
-            # Restaurar siempre el ámbito de la función, incluso si falla.
-            self.variables=old
+        except Exception:
+            self.variables=original
+            raise
+        else:
+            # Las variables globales existentes conservan sus cambios; los
+            # parámetros y nombres locales no escapan del ámbito de función.
+            for key in list(self.variables):
+                if key not in original:self.variables.pop(key,None)
+            for p in params:
+                if p in original:self.variables[p]=original[p]
+                else:self.variables.pop(p,None)
         return value
+
+    def has_function(self,name):
+        return name in self.functions
+
+    def call_function(self,name,*args):
+        if name not in self.functions:
+            raise GrafisriptError("Función desconocida: "+name)
+        return self._call(name,list(args),0)
     def _block(self,lines,start,end,depth,skip_functions=False):
         if depth>32:raise GrafisriptError("Límite de profundidad de bloques/llamadas.")
         i=start
