@@ -90,9 +90,8 @@ class RuntimeTests(unittest.TestCase):
 
  def test_grafisript_lists_normalize_values_to_text(self):
   rt=Runtime()
-  rt.run('Crear lista Datos = [1, 2.5, Verdadero, "texto"]')
-  self.assertEqual(rt.variables["Datos"],["1","2.5","Verdadero","texto"])
-  rt.run('Añadir 7 a Datos')
+  rt.run('Crear lista Datos = [1, 2.5, Verdadero, "texto"]\nAñadir 7 a Datos')
+  self.assertEqual(rt.variables["Datos"],["1","2.5","Verdadero","texto","7"])
   self.assertEqual(rt.variables["Datos"][-1],"7")
  def test_constant_list_cannot_be_mutated(self):
   with self.assertRaisesRegex(GrafisriptError,"constante inmutable"):
