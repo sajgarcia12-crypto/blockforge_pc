@@ -33,16 +33,17 @@ class ScriptSceneHostTests(unittest.TestCase):
             "attached_script": "Control", "script_enabled": True,
         }]
         source = (
+            "Crear variable Posicion = 0\n"
             "Funcion Actualizar(delta)\n"
             " Si Tecla_Derecha entonces\n"
-            "  Cambiar Heroe_x = Delta * 100\n"
+            "  Cambiar Posicion = Delta * 100\n"
             " Fin_si\n"
             "Fin_funcion"
         )
         host = ScriptSceneHost(scene, {"Control": source})
         self.assertEqual(host.start(), [])
         host.update(0.25, {"Tecla_Derecha": True})
-        self.assertEqual(host.runtimes["Control"].variables["Heroe_x"], 25)
+        self.assertEqual(host.runtimes["Control"].variables["Posicion"], 25)
 
     def test_script_created_objects_are_added_to_live_scene(self):
         scene = [{
