@@ -82,7 +82,7 @@ class Runtime:
         self.project_root=os.getcwd();self.gravity=980.0;self.camera_target=None
         self.instruction_budget=max(100,int(instruction_budget));self._instruction_count=0
         self.initial_scene=str(initial_scene or "Principal")
-        self.variables={};self.constants=set();self.variable_types={};self.output=[];self.objects={};self.functions={};self.scene=self.initial_scene
+        self.variables={};self.constants=set();self.variable_types={};self.output=[];self.objects={};self.functions={};self.scene=self.initial_scene;self.transition_request=None
     def run(self,source,initial_variables=None):
         self._instruction_count=0
         self.variables=dict(initial_variables or {});self.constants=set();self.variable_types={};self.output=[]
@@ -109,7 +109,7 @@ class Runtime:
             if any(not isinstance(group,str) for group in state["groups"]):
                 raise GrafisriptError(f"Los grupos de {name} deben ser texto.")
             self.objects[name]=state
-        self.functions={};self.scene=self.initial_scene;self.gravity=980.0;self.camera_target=None
+        self.functions={};self.scene=self.initial_scene;self.transition_request=None;self.gravity=980.0;self.camera_target=None
         lines=source.splitlines()
         # Register functions first; function bodies are skipped during top-level pass.
         i=0
@@ -468,6 +468,11 @@ class Runtime:
                 name=line.split("Mostrar posición de ",1)[1].strip()
                 if name not in self.objects:raise GrafisriptError(f"Línea {ln}: objeto inexistente.")
                 obj=self.objects[name];self.output.append(f"{name}: ({obj['x']}, {obj['y']})");i+=1;continue
+            if line.startswith("Transicion a "):
+                target=str(self._eval(line[len("Transicion a "):],depth)).strip()
+                if not target:raise GrafisriptError(f"Línea {ln}: destino de transición vacío.")
+                self.transition_request={"scene":target,"fade_seconds":0.35}
+                i+=1;continue
             if line.startswith("Cambiar escena a "):self.scene=str(self._eval(line.split("Cambiar escena a ",1)[1],depth));i+=1;continue
             if line.startswith("Si ") and line.endswith(" entonces"):
                 stop=self._find(lines,i+1,end,("Fin_si",));elsepos=self._find_else(lines,i+1,stop)
