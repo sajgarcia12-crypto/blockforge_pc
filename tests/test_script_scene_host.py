@@ -114,8 +114,8 @@ class ScriptSceneHostTests(unittest.TestCase):
         scene = [{"name": "Heroe", "size": 32, "color": "#50A0F0",
                   "attached_script": "Apariencia", "script_enabled": True}]
         source = (
-            "Tamaño Heroe = 60, 20\\n"
-            'Color Heroe = "#FF0000"\\n'
+            "Tamaño Heroe = 60, 20\n"
+            'Color Heroe = "#FF0000"\n'
             "Visible Heroe = Falso"
         )
         host = ScriptSceneHost(scene, {"Apariencia": source})
