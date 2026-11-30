@@ -21,7 +21,7 @@ class GrafisriptHighlightingTests(unittest.TestCase):
         highlighter = source[source.index("def _setup_grafisript_highlighting"):source.index("def build_nodes")]
         self.assertIn('for tag in ("variables", "numbers", "event", "movement', highlighter)
         self.assertIn('widget.bind("<KeyRelease>"', highlighter)
-        self.assertIn('widget.bind("<Paste>"', highlighter)
+        self.assertIn('widget.bind("<<Paste>>"', highlighter)
 
 if __name__ == "__main__":
     unittest.main()
