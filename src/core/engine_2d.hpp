@@ -22,13 +22,13 @@ public:
  Objeto&crear(const std::string&n){if(n.empty())throw std::runtime_error("Nombre de objeto vacío");if(buscar(n))throw std::runtime_error("Ya existe el objeto: "+n);objetos.emplace_back();objetos.back().nombre=n;return objetos.back();}
  Objeto*buscar(const std::string&n){auto i=std::find_if(objetos.begin(),objetos.end(),[&](const Objeto&o){return o.nombre==n;});return i==objetos.end()?nullptr:&*i;}
  const Objeto*buscar(const std::string&n)const{auto i=std::find_if(objetos.begin(),objetos.end(),[&](const Objeto&o){return o.nombre==n;});return i==objetos.end()?nullptr:&*i;}
- void posicion(const std::string&n,double x,double y){exigir(n).posicion={x,y};}
- void tamano(const std::string&n,double w,double h){if(w<=0||h<=0||w>8192||h>8192)throw std::runtime_error("Tamaño 2D fuera de rango");exigir(n).tamano={w,h};}
- void velocidad(const std::string&n,double x,double y){exigir(n).velocidad={x,y};}
+ void posicion(const std::string&n,double x,double y){if(!std::isfinite(x)||!std::isfinite(y))throw std::runtime_error("Posición debe ser finita");exigir(n).posicion={x,y};}
+ void tamano(const std::string&n,double w,double h){if(!std::isfinite(w)||!std::isfinite(h)||w<=0||h<=0||w>8192||h>8192)throw std::runtime_error("Tamaño 2D fuera de rango");exigir(n).tamano={w,h};}
+ void velocidad(const std::string&n,double x,double y){if(!std::isfinite(x)||!std::isfinite(y))throw std::runtime_error("Velocidad debe ser finita");exigir(n).velocidad={x,y};}
  void mover_horizontal(const std::string&n,int direccion){if(direccion<-1||direccion>1)throw std::runtime_error("Dirección horizontal fuera de rango");auto&o=exigir(n);o.velocidad.x=direccion*o.velocidad_control;}
- void saltar(const std::string&n,double fuerza=-1){auto&o=exigir(n);if(!o.suelo)return;double impulso=fuerza<0?o.fuerza_salto:fuerza;if(impulso<=0||impulso>5000)throw std::runtime_error("Fuerza de salto fuera de rango");o.velocidad.y=-impulso;o.suelo=false;}
- void aceleracion(const std::string&n,double x,double y){exigir(n).aceleracion={x,y};}
- void friccion(const std::string&n,double f){if(f<0||f>10000)throw std::runtime_error("Fricción fuera de rango");exigir(n).friccion=f;}
+ void saltar(const std::string&n,double fuerza=-1){auto&o=exigir(n);if(!o.suelo)return;double impulso=fuerza<0?o.fuerza_salto:fuerza;if(!std::isfinite(impulso)||impulso<=0||impulso>5000)throw std::runtime_error("Fuerza de salto fuera de rango");o.velocidad.y=-impulso;o.suelo=false;}
+ void aceleracion(const std::string&n,double x,double y){if(!std::isfinite(x)||!std::isfinite(y))throw std::runtime_error("Aceleración debe ser finita");exigir(n).aceleracion={x,y};}
+ void friccion(const std::string&n,double f){if(!std::isfinite(f)||f<0||f>10000)throw std::runtime_error("Fricción fuera de rango");exigir(n).friccion=f;}
  void color(const std::string&n,Color c){exigir(n).color=c;}
  void sprite(const std::string&n,const std::string&r){exigir(n).sprite=r;}
  void activar_fisica(const std::string&n,bool v=true){exigir(n).fisica=v;}
@@ -42,7 +42,7 @@ public:
  const std::string&objetivo_camara()const{return objetivoCamara;}
  bool colisionan(const Objeto&a,const Objeto&b)const{return a.visible&&b.visible&&a.posicion.x<b.posicion.x+b.tamano.x&&a.posicion.x+a.tamano.x>b.posicion.x&&a.posicion.y<b.posicion.y+b.tamano.y&&a.posicion.y+a.tamano.y>b.posicion.y;}
  std::vector<Colision>detectar_colisiones()const{std::vector<Colision>r;for(size_t i=0;i<objetos.size();++i)for(size_t j=i+1;j<objetos.size();++j)if(objetos[i].solido&&objetos[j].solido&&colisionan(objetos[i],objetos[j]))r.push_back({objetos[i].nombre,objetos[j].nombre});return r;}
- void paso(double dt){dt=std::clamp(dt,0.0,0.05);if(dt==0)return;
+ void paso(double dt){if(!std::isfinite(dt))throw std::runtime_error("Delta física no finito");dt=std::clamp(dt,0.0,0.05);if(dt==0)return;
   for(auto&o:objetos){o.suelo=false;if(!o.visible||!o.fisica)continue;
    const double oldX=o.posicion.x,oldY=o.posicion.y;
    o.velocidad.x+=o.aceleracion.x*dt;o.velocidad.y+=(o.aceleracion.y+gravedad)*dt;
