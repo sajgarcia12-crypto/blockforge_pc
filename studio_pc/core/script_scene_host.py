@@ -43,6 +43,28 @@ class ScriptSceneHost:
         self.project_root = str(Path(project_root or Path.cwd()).resolve())
         self.runtimes = {}
         self.errors = []
+        self.recovery_events = []
+
+    @staticmethod
+    def _repair_hint(error):
+        message=str(error)
+        if "Variable no definida" in message:
+            return "Revisa el nombre o declara la variable antes de usarla."
+        if "conserva el tipo" in message or "valor incompatible" in message:
+            return "Asigna un valor del tipo declarado para esa variable."
+        if "repeticiones debe ser un entero" in message:
+            return "Usa un entero de 0 a 10000 en Repetir."
+        if "Operación aritmética inválida" in message:
+            return "Revisa división por cero, operadores y valores de entrada."
+        if "no reconocido" in message:
+            return "Comprueba la escritura del comando y consulta los comandos disponibles."
+        if "no existe en el proyecto" in message:
+            return "Vuelve a enlazar el script existente o crea el script que falta."
+        return "Corrige el error indicado; el código no se reescribe automáticamente para evitar cambiar su intención."
+
+    @property
+    def recovery_summary(self):
+        return f"{len(self.recovery_events)} incidente(s) recuperado(s); scripts defectuosos aislados y escena protegida."
 
     @property
     def requested_scene(self):
@@ -121,7 +143,12 @@ class ScriptSceneHost:
         names = dict.fromkeys(name for name in attached if name in self.scripts)
         missing = dict.fromkeys(name for name in attached if name not in self.scripts)
         for script_name in missing:
-            self.errors.append(f"Script {script_name}: no existe en el proyecto.")
+            for obj in self.scene_objects:
+                if obj.get("attached_script") == script_name:
+                    obj["script_enabled"] = False
+            message = f"Script {script_name}: no existe en el proyecto."
+            self.errors.append(message + " | Auto-recuperación: vínculo desactivado para evitar un error repetido.")
+            self.recovery_events.append({"script":script_name,"error":"referencia ausente","action":"desactivar enlace","hint":self._repair_hint("no existe en el proyecto")})
         for script_name in names:
             scene_before = deepcopy(self.scene_objects)
             try:
@@ -142,7 +169,9 @@ class ScriptSceneHost:
                 for obj in self.scene_objects:
                     if obj.get("attached_script") == script_name:
                         obj["script_enabled"] = False
-                self.errors.append(f"Script {script_name}: {exc} | Auto-recuperación: se revirtió la escena y se desactivó el script fallido.")
+                hint = self._repair_hint(exc)
+                self.errors.append(f"Script {script_name}: {exc} | Auto-recuperación: se revirtió la escena y se desactivó el script fallido. Sugerencia: {hint}")
+                self.recovery_events.append({"script":script_name,"error":str(exc),"action":"rollback scene + quarantine script","hint":hint})
         return list(self.errors)
     def update(self, delta, inputs=None, now=None):
         """Run frame callbacks and apply their object changes to the live scene."""
@@ -162,7 +191,9 @@ class ScriptSceneHost:
             except Exception as exc:
                 self.scene_objects[:] = scene_before
                 runtime.variables = runtime_before
-                self.errors.append(f"Script {script_name}: {exc} | Auto-recuperación: se revirtió el último frame, se restauraron variables y se desactivó el script.")
+                hint = self._repair_hint(exc)
+                self.errors.append(f"Script {script_name}: {exc} | Auto-recuperación: se revirtió el último frame, se restauraron variables y se desactivó el script. Sugerencia: {hint}")
+                self.recovery_events.append({"script":script_name,"error":str(exc),"action":"rollback frame + restore variables + quarantine script","hint":hint})
                 self.runtimes.pop(script_name, None)
                 for obj in self.scene_objects:
                     if obj.get("attached_script") == script_name:
