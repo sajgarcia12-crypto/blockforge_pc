@@ -51,7 +51,7 @@ class Game:
   self.win=tk.Tk();self.win.title(data.get("name","Juego"));self.win.geometry("960x600");self.win.minsize(480,320)
   self.canvas=tk.Canvas(self.win,bg="#18202c",highlightthickness=0);self.canvas.pack(fill="both",expand=True)
   self.keys=set();self.win.bind("<KeyPress>",lambda e:self.keys.add(e.keysym.lower()));self.win.bind("<KeyRelease>",lambda e:self.keys.discard(e.keysym.lower()));self.win.bind("<Escape>",lambda e:self.win.destroy())
-  self.objects=[];self.velocities={};self.grounded=set();self.pairs=set();self.particles=[];self.last=time.perf_counter();self.fps_time=self.last;self.fps_count=0;self.fps=0;self.scenehost=None
+  self.objects=[];self.velocities={};self.grounded=set();self.pairs=set();self.particles=[];self.transition_state=None;self.last=time.perf_counter();self.fps_time=self.last;self.fps_count=0;self.fps=0;self.scenehost=None
   if not self.scenes:raise ValueError('El juego exportado no contiene escenas.')
   self.load_scene(0);self.win.after(16,self.tick)
  def scene_index_by_name(self,name):
