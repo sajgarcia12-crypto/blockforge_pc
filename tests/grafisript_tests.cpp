@@ -1,6 +1,7 @@
 #include "../src/core/grafisript.hpp"
 #include <cassert>
 #include <vector>
+#include <limits>
 
 int main() {
     using namespace blockforge::grafisript;
@@ -202,4 +203,26 @@ Actualizar fisica = 0.5
     assert(salidas_funciones[0]=="10");
     assert(salidas_funciones[1]=="2");
     assert(salidas_funciones[2]=="2");
+
+    Runtime overflow("test-project");
+    overflow.ejecutar("Crear variable X = 1e308");
+    bool suma_overflow_rechazada=false;
+    try { overflow.ejecutar("Sumar 1e308 a X"); }
+    catch (const Error&) { suma_overflow_rechazada=true; }
+    assert(suma_overflow_rechazada);
+
+    blockforge::dosd::Mundo validaciones;
+    validaciones.crear("Objeto");
+    bool nan_posicion=false;
+    try { validaciones.posicion("Objeto",std::numeric_limits<double>::quiet_NaN(),0); }
+    catch (const std::runtime_error&) { nan_posicion=true; }
+    assert(nan_posicion);
+    bool tamano_infinito=false;
+    try { validaciones.tamano("Objeto",std::numeric_limits<double>::infinity(),10); }
+    catch (const std::runtime_error&) { tamano_infinito=true; }
+    assert(tamano_infinito);
+    bool friccion_nan=false;
+    try { validaciones.friccion("Objeto",std::numeric_limits<double>::quiet_NaN()); }
+    catch (const std::runtime_error&) { friccion_nan=true; }
+    assert(friccion_nan);
 }
