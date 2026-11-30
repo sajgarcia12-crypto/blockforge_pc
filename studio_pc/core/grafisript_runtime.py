@@ -226,7 +226,8 @@ class Runtime:
             if line.startswith("Aceleracion "):
                 target,expr=line[len("Aceleracion "):].split("=",1);parts=self._split_args(expr)
                 if len(parts)!=2 or target.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Aceleracion requiere objeto y X, Y.")
-                self.objects[target.strip()]["ax"],self.objects[target.strip()]["ay"]=(float(self._eval(p,depth)) for p in parts);i+=1;continue
+                self.objects[target.strip()]["ax"],self.objects[target.strip()]["ay"]=(float(self._eval(p,depth)) for p in parts)
+                self.objects[target.strip()]["physics"]=True;i+=1;continue
             if line.startswith("Friccion "):
                 target,expr=line[len("Friccion "):].split("=",1);value=float(self._eval(expr,depth))
                 if target.strip() not in self.objects or not 0<=value<=10000:raise GrafisriptError(f"Línea {ln}: fricción u objeto inválido.")
@@ -236,7 +237,8 @@ class Runtime:
                 if len(parts)!=2 or target not in self.objects:raise GrafisriptError(f"Línea {ln}: Velocidad requiere objeto y X, Y.")
                 vx,vy=(float(self._eval(p,depth)) for p in parts)
                 if not math.isfinite(vx) or not math.isfinite(vy):raise GrafisriptError(f"Línea {ln}: velocidad debe contener números finitos.")
-                self.objects[target]["vx"],self.objects[target]["vy"]=vx,vy;i+=1;continue
+                self.objects[target]["vx"],self.objects[target]["vy"]=vx,vy
+                self.objects[target]["physics"]=True;i+=1;continue
             if line.startswith("Actualizar fisica ="):
                 dt=float(self._eval(line.split("=",1)[1],depth))
                 if not 0<=dt<=10:raise GrafisriptError(f"Línea {ln}: intervalo de física fuera de rango.")
@@ -272,13 +274,15 @@ class Runtime:
             if line.startswith("Mover ") and " = " in line:
                 target,direction=line[len("Mover "):].split("=",1);target=target.strip();direction=direction.strip()
                 if target not in self.objects or direction not in ("Izquierda","Derecha","Quieto"):raise GrafisriptError(f"Línea {ln}: Mover acepta Izquierda, Derecha o Quieto.")
-                self.objects[target]["vx"]={"Izquierda":-250.0,"Derecha":250.0,"Quieto":0.0}[direction];i+=1;continue
+                self.objects[target]["vx"]={"Izquierda":-250.0,"Derecha":250.0,"Quieto":0.0}[direction]
+                self.objects[target]["physics"]=True;i+=1;continue
             if line.startswith("Saltar "):
                 target,sep,force=line[len("Saltar "):].partition("=");target=target.strip()
                 if target not in self.objects:raise GrafisriptError(f"Línea {ln}: objeto inexistente.")
                 impulse=float(self._eval(force,depth)) if sep else 420.0
                 if not 0<impulse<=5000:raise GrafisriptError(f"Línea {ln}: fuerza de salto fuera de rango.")
                 obj=self.objects[target]
+                obj["physics"]=True
                 if obj.get("on_ground",False):obj["vy"]=-impulse;obj["on_ground"]=False
                 i+=1;continue
             if line.startswith("Camara seguir "):
@@ -344,7 +348,8 @@ class Runtime:
                 if len(parts)!=2 or target.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Velocidad requiere objeto y dos valores.")
                 vx,vy=(self._eval(part,depth) for part in parts)
                 if any(isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v) for v in (vx,vy)):raise GrafisriptError(f"Línea {ln}: velocidad debe ser numérica y finita.")
-                self.objects[target.strip()]["vx"]=vx;self.objects[target.strip()]["vy"]=vy;i+=1;continue
+                self.objects[target.strip()]["vx"]=vx;self.objects[target.strip()]["vy"]=vy
+                self.objects[target.strip()]["physics"]=True;i+=1;continue
             if line.startswith("Mover ") and " a " in line:
                 name,coords=line[6:].split(" a ",1);parts=[p.strip() for p in coords.split(",")]
                 if len(parts)!=2 or name.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Mover requiere objeto existente y X, Y.")
