@@ -103,6 +103,7 @@ class Studio(tk.Tk):
         self.project = Path(carpeta)
         self.preparar_estructura_proyecto(self.project)
         self.registrar_proyecto_reciente(self.project)
+        self._saved_snapshot=self._snapshot_signature()
         self.set_status("Proyecto creado · " + str(self.project))
         self._entrar_al_editor()
 
@@ -2067,6 +2068,7 @@ class Studio(tk.Tk):
         if not self._confirm_unsaved_changes("crear un proyecto nuevo"):return
         self.project=Path(folder);self.preparar_estructura_proyecto(self.project)
         self.registrar_proyecto_reciente(self.project)
+        self._saved_snapshot=self._snapshot_signature()
         self.set_status("Proyecto creado en "+folder)
     def open_project(self):
         folder=filedialog.askdirectory(title="Abrir carpeta de proyecto")
