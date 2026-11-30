@@ -217,13 +217,10 @@ Actualizar fisica = 0.5
     assert(output[output.size()-2] == "1002");
     assert(output.back() == "2.5");
 
-    Runtime comparaciones("test-project");
-    comparaciones.ejecutar("Crear variable Numero = 12\\nCrear variable Texto = \\"12\\"");
-    bool tipos_distintos=false;
-    try { comparaciones.ejecutar("Si Numero == Texto entonces\\n Mostrar \\"incorrecto\\"\\nFin_si"); }
-    catch (const Error&) { tipos_distintos=true; }
-    // Typed equality should evaluate false without coercing unlike types.
-    assert(!tipos_distintos);
+    std::vector<std::string> salidas_comparacion;
+    Runtime comparaciones("test-project", [&](const std::string& value) { salidas_comparacion.push_back(value); });
+    comparaciones.ejecutar("Crear variable Numero = 12\\nCrear variable Texto = \\"12\\"\\nSi Numero == Texto entonces\\n Mostrar \\"incorrecto\\"\\nFin_si");
+    assert(salidas_comparacion.empty());
 
     bool parametros_duplicados=false;
     try { Runtime invalid("test-project"); invalid.ejecutar("Funcion Doble(x, x)\\n Retornar x\\nFin_funcion"); }
