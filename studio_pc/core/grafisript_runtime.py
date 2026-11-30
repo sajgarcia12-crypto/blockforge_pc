@@ -22,7 +22,11 @@ def _size_xy(value, default=32.0):
 def eval_expr(text,variables):
     text=text.strip()
     if text.startswith('"') and text.endswith('"'):
-        return re.sub(r'\{([A-Za-z_][\w]*)\}',lambda m:str(variables.get(m.group(1),m.group(0))),text[1:-1])
+        def replace_var(match):
+            key=match.group(1)
+            if key not in variables:raise GrafisriptError(f"Variable no definida en texto: {key}")
+            return str(variables[key])
+        return re.sub(r'\{([A-Za-z_][\w]*)\}',replace_var,text[1:-1])
     text=re.sub(r'\b y \b',' and ',text);text=re.sub(r'\b o \b',' or ',text);text=re.sub(r'\b no \b',' not ',text)
     text=re.sub(r"\bverdadero\b","True",text,flags=re.I);text=re.sub(r"\bfalso\b","False",text,flags=re.I);text=re.sub(r"\bnada\b","None",text,flags=re.I)
     text=re.sub(r'\{([A-Za-z_][\w]*)\}',r'\1',text)
@@ -31,7 +35,9 @@ def eval_expr(text,variables):
     except SyntaxError as exc:
         raise GrafisriptError(f"Expresión inválida: {text}") from exc
     def ev(n):
-        if isinstance(n,ast.Constant):return n.value
+        if isinstance(n,ast.Constant):
+            if isinstance(n.value,float) and not math.isfinite(n.value):raise GrafisriptError("Número no finito no permitido.")
+            return n.value
         if isinstance(n,ast.Name):
             if n.id not in variables:raise GrafisriptError(f"Variable no definida: {n.id}")
             return variables[n.id]
