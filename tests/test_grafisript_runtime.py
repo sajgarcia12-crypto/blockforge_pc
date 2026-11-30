@@ -88,6 +88,12 @@ class RuntimeTests(unittest.TestCase):
   with self.assertRaisesRegex(GrafisriptError,"Número no finito"):
    Runtime(scene_objects=[{"name":"Heroe"}]).run("Tamaño Heroe = 1e309, 20")
 
+ def test_grafisript_lists_normalize_values_to_text(self):
+  rt=Runtime()
+  rt.run('Crear lista Datos = [1, 2.5, Verdadero, "texto"]')
+  self.assertEqual(rt.variables["Datos"],["1","2.5","Verdadero","texto"])
+  rt.run('Añadir 7 a Datos')
+  self.assertEqual(rt.variables["Datos"][-1],"7")
  def test_constant_list_cannot_be_mutated(self):
   with self.assertRaisesRegex(GrafisriptError,"constante inmutable"):
    Runtime().run('Crear constante Items = ["a"]\nAñadir "b" a Items')
@@ -123,7 +129,7 @@ Fin_funcion
 Fallar()
 """
   with self.assertRaises(GrafisriptError):rt.run(code)
-  self.assertEqual(rt.variables["Lista"],[1,2])
+  self.assertEqual(rt.variables["Lista"],["1","2"])
  def test_function_scope_is_restored_after_runtime_error(self):
   rt=Runtime()
   code='Crear variable Global = 1\nFuncion Fallar()\n Cambiar Global = 2\n OrdenIncorrecta\nFin_funcion\nFallar()'
