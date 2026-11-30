@@ -101,6 +101,25 @@ class RuntimeTests(unittest.TestCase):
  def test_move_rejects_infinite_coordinates(self):
   rt=Runtime()
   with self.assertRaises(GrafisriptError):rt.run('Crear jugador Heroe\nMover Heroe a 1e309, 20')
+ def test_function_local_constants_do_not_leak(self):
+  rt=Runtime()
+  rt.run('Funcion Local()
+ Crear constante Temporal = 8
+ Retornar Temporal
+Fin_funcion
+Mostrar Local()')
+  self.assertNotIn("Temporal",rt.variables)
+  self.assertNotIn("Temporal",rt.constants)
+ def test_failed_function_rolls_back_mutable_global_values(self):
+  rt=Runtime()
+  code='Crear variable Lista = [1, 2]
+Funcion Fallar()
+ Añadir 3 a Lista
+ OrdenIncorrecta
+Fin_funcion
+Fallar()'
+  with self.assertRaises(GrafisriptError):rt.run(code)
+  self.assertEqual(rt.variables["Lista"],[1,2])
  def test_function_scope_is_restored_after_runtime_error(self):
   rt=Runtime()
   code='Crear variable Global = 1\nFuncion Fallar()\n Cambiar Global = 2\n OrdenIncorrecta\nFin_funcion\nFallar()'
