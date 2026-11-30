@@ -36,8 +36,8 @@ class Runtime:
         self.audio_player=audio_player
         self.scene_objects=[dict(obj) for obj in (scene_objects or [])]
         self.variables={};self.constants=set();self.output=[];self.objects={};self.functions={};self.scene="Principal"
-    def run(self,source):
-        self.variables={};self.constants=set();self.output=[]
+    def run(self,source,initial_variables=None):
+        self.variables=dict(initial_variables or {});self.constants=set();self.output=[]
         self.objects={}
         for i,obj in enumerate(self.scene_objects):
             name=str(obj.get("name") or f"Objeto {i+1}").strip()
