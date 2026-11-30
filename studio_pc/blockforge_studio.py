@@ -1841,8 +1841,14 @@ class Studio(tk.Tk):
         if self.selected_object is not None and 0<=self.selected_object<len(self.scene_objects):
             self.script_object_tree.selection_set(str(self.selected_object));self.script_object_tree.see(str(self.selected_object))
 
+    def _script_draft_key(self,obj):
+        scene_name=str(self.scenes[self.current_scene].get("name","Escena")) if self.scenes else "Escena"
+        return scene_name+"::"+str(obj.get("name","Objeto"))
+
     def _script_name_for_object(self,obj):
-        base="Objeto_"+re.sub(r"[^A-Za-z0-9_-]+","_",str(obj.get("name","Objeto"))).strip("_") or "Objeto"
+        scene_name=str(self.scenes[self.current_scene].get("name","Escena")) if self.scenes else "Escena"
+        base="Objeto_"+re.sub(r"[^A-Za-z0-9_-]+","_",scene_name).strip("_")+"_"+re.sub(r"[^A-Za-z0-9_-]+","_",str(obj.get("name","Objeto"))).strip("_")
+        base=base or "Objeto"
         name=base;index=2
         while name in self.scripts and obj.get("attached_script")!=name:
             name=f"{base}_{index}";index+=1
@@ -1854,11 +1860,11 @@ class Studio(tk.Tk):
         name=obj.get("attached_script")
         if not name or name not in self.scripts:
             drafts=getattr(self,"_object_script_drafts",{})
-            name=drafts.get(str(obj.get("name","")))
+            name=drafts.get(self._script_draft_key(obj))
             if not name or name not in self.scripts:
                 name=self._script_name_for_object(obj)
                 self.scripts[name]="# Script propio de "+str(obj.get("name","Objeto"))+"\\n# Escribe aquí el comportamiento. Actualizar(delta) se ejecuta cada frame.\\n"
-                drafts[str(obj.get("name",""))]=name
+                drafts[self._script_draft_key(obj)]=name
                 self._object_script_drafts=drafts
         self._script_object_context=str(obj.get("name",""))
         self.current_script=name
