@@ -71,7 +71,9 @@ class ScriptSceneHost:
     def requested_transition(self):
         for runtime in self.runtimes.values():
             request=getattr(runtime,"transition_request",None)
-            if request:return dict(request)
+            if request:
+                runtime.transition_request=None
+                return dict(request)
         return None
 
     @property
