@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """BlockForge Studio PC — editor de prototipo en español. Requiere Python 3.11 y Pillow."""
-import json, ast, os, sys, subprocess, threading, time, math, re, tkinter as tk, zipfile
+import json, ast, os, sys, subprocess, threading, time, math, re, tkinter as tk, zipfile, copy
 from tkinter import ttk, filedialog, messagebox, colorchooser, simpledialog
 from pathlib import Path
 try:
@@ -1728,6 +1728,7 @@ class Studio(tk.Tk):
         self.script_console_name.set(script_name)
         self.script_console_output.configure(state="normal");self.script_console_output.delete("1.0","end")
         self.script_console_output.insert("end",f"> Ejecutando script: {script_name}\n")
+        scene_before=copy.deepcopy(self.scene_objects)
         try:
             runtime=Runtime(scene_objects=self.scene_objects,audio_player=self._play_audio_from_script)
             runtime.project_root=str(self.project or Path.cwd())
@@ -1761,10 +1762,15 @@ class Studio(tk.Tk):
             self.script_console_output.configure(fg=GREEN)
             self.set_status("Grafisript ejecutado · consola abierta con variables")
         except Exception as ex:
-            self.script_console_output.insert("end",f"\n✗ Error de Grafisript: {ex}")
+            self.scene_objects[:]=scene_before
+            try:
+                self.refresh_object_hierarchy();self.draw_scene()
+            except Exception:
+                pass
+            self.script_console_output.insert("end",f"\n✗ Error de Grafisript: {ex}\nAuto-recuperación: escena restaurada; no se aplicaron cambios parciales.")
             self.script_console_variables=dict(initial_variables or {});self.console_render_variables()
             self.script_console_output.configure(fg="#ff7979")
-            self.set_status("Grafisript · error de ejecución")
+            self.set_status("Grafisript · error de ejecución, escena recuperada")
         self.script_console_output.configure(state="disabled");self.script_console_output.see("end")
 
     def console_render_variables(self):
