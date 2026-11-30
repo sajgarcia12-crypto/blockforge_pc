@@ -78,11 +78,26 @@ def build_game(project_root,snapshot,output_dir,target=None,progress=None):
         prepare_bundle(project_root,snapshot,stage,target)
         script=Path(__file__).resolve().parent/"runtime_juego.py"
         if progress:progress("Preparando runtime y recursos…")
-        try:import PyInstaller.__main__
-        except ImportError as exc:raise RuntimeError("Falta PyInstaller. Instálalo con: python -m pip install pyinstaller") from exc
+        # Use a system Python for building exported games.
+        python_cmd=[sys.executable]
+        if getattr(sys,"frozen",False):
+            python_cmd=None
+            candidates=[shutil.which("python"),shutil.which("python3")]
+            if target=="windows" and shutil.which("py"):candidates.append(shutil.which("py"))
+            for candidate in candidates:
+                if not candidate:continue
+                cmd=[candidate,"-3"] if target=="windows" and Path(candidate).name.lower()=="py.exe" else [candidate]
+                probe=subprocess.run(cmd+["-c","import PyInstaller"],capture_output=True,text=True)
+                if probe.returncode==0:python_cmd=cmd;break
+            if python_cmd is None:
+                raise RuntimeError("Exportar desde la versión empaquetada requiere Python 3 y PyInstaller instalados. Instala Python y ejecuta: python -m pip install pyinstaller")
+        else:
+            probe=subprocess.run(python_cmd+["-c","import PyInstaller"],capture_output=True,text=True)
+            if probe.returncode!=0:raise RuntimeError("Falta PyInstaller. Instálalo con: python -m pip install pyinstaller")
         args=["--noconfirm","--clean","--onefile","--windowed","--name",name,"--collect-all","PIL","--add-data",str(stage/"game.json")+os.pathsep+"game_data",str(script),"--distpath",str(output),"--workpath",str(stage/"build"),"--specpath",str(stage)]
         if (stage/"Recursos").exists():args.extend(["--add-data",str(stage/"Recursos")+os.pathsep+"Recursos"])
-        PyInstaller.__main__.run(args)
+        result=subprocess.run(python_cmd+["-m","PyInstaller"]+args,capture_output=True,text=True)
+        if result.returncode!=0:raise RuntimeError("PyInstaller falló:\\n"+(result.stderr or result.stdout)[-6000:])
         artifact=output/(name+".exe" if target=="windows" else name)
         if not artifact.exists() or artifact.stat().st_size<100000:raise RuntimeError("PyInstaller terminó pero el ejecutable no apareció o parece incompleto.")
         if progress:progress("Compilación finalizada.")
