@@ -76,7 +76,7 @@ def build_game(project_root,snapshot,output_dir,target=None,progress=None):
     stage=Path(tempfile.mkdtemp(prefix="blockforge-export-"))
     try:
         prepare_bundle(project_root,snapshot,stage,target)
-        script=Path(__file__).resolve().parent/"runtime_juego.py"
+        script=Path(__file__).resolve().parent.parent/"runtime_juego.py"
         if progress:progress("Preparando runtime y recursos…")
         # Use a system Python for building exported games.
         python_cmd=[sys.executable]
