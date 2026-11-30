@@ -114,7 +114,8 @@ class Runtime:
             if line.startswith("Cambiar ") and "=" in line:
                 name,expr=line[8:].split("=",1);name=name.strip()
                 if name in self.constants:raise GrafisriptError(f"Línea {ln}: no se puede cambiar la constante {name}.")
-                self.variables[name]=self._eval(expr,depth);i+=1;continue
+                if name not in self.variables:self.variables[name]=self._eval(expr,depth)
+                i+=1;continue
             if line.startswith("Sumar ") and " a " in line:
                 n,name=line[6:].split(" a ",1);name=name.strip()
                 if name in self.constants:raise GrafisriptError(f"Línea {ln}: constante inmutable.")
