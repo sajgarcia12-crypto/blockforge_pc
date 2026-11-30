@@ -2,11 +2,27 @@ import unittest
 import tempfile
 from pathlib import Path
 
-from studio_pc.core.script_scene_host import ScriptSceneHost
+from studio_pc.core.script_scene_host import ScriptSceneHost, ensure_object_script
 from studio_pc.core.physics2d import step_physics
 
 
 class ScriptSceneHostTests(unittest.TestCase):
+    def test_object_scripts_are_uniquely_bound_and_persisted(self):
+        scripts = {"Objeto_Heroe": "# existing script"}
+        first = {"name": "Heroe"}
+        second = {"name": "Moneda"}
+        first_name = ensure_object_script(first, scripts)
+        second_name = ensure_object_script(second, scripts)
+        self.assertNotEqual(first_name, second_name)
+        self.assertEqual(first["attached_script"], first_name)
+        self.assertTrue(first["script_enabled"])
+        self.assertEqual(second["attached_script"], second_name)
+        self.assertTrue(second["script_enabled"])
+        self.assertIn("\\n", scripts[first_name])
+        self.assertNotIn("\\\\n", scripts[first_name])
+        self.assertEqual(ensure_object_script(first, scripts), first_name)
+        self.assertEqual(len(scripts), 3)
+
     def test_attached_script_initializes_once_and_updates_live_scene(self):
         scene = [{
             "name": "Heroe", "x": 0, "y": 0, "size": 32,
