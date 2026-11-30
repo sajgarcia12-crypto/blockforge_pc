@@ -129,6 +129,122 @@ class Runtime:
                 self.variables[name]=self.variables.get(name,0)-self._eval(n,depth);i+=1;continue
             if line.startswith("Preguntar ") and " y guardar en " in line:
                 prompt,name=line[10:].split(" y guardar en ",1);self.variables[name.strip()]=self.input_provider(str(self._eval(prompt,depth)));i+=1;continue
+            # API 2D en español, alineada con el runtime C++.
+            if line.startswith("Crear escena "):
+                self.scene=str(self._eval(line[len("Crear escena "):],depth));i+=1;continue
+            if line.startswith("Posicion "):
+                target,expr=line[len("Posicion "):].split("=",1);parts=self._split_args(expr)
+                if len(parts)!=2 or target.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Posicion requiere objeto y X, Y.")
+                self.objects[target.strip()]["x"],self.objects[target.strip()]["y"]=(float(self._eval(p,depth)) for p in parts);i+=1;continue
+            if line.startswith("Tamaño "):
+                target,expr=line[len("Tamaño "):].split("=",1);parts=self._split_args(expr)
+                if len(parts)!=2 or target.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Tamaño requiere objeto y ancho, alto.")
+                w,h=(float(self._eval(p,depth)) for p in parts)
+                if min(w,h)<=0 or max(w,h)>8192:raise GrafisriptError(f"Línea {ln}: tamaño fuera de rango.")
+                self.objects[target.strip()]["size"]=[w,h];i+=1;continue
+            if line.startswith("Color "):
+                target,expr=line[len("Color "):].split("=",1);value=str(self._eval(expr,depth)).strip()
+                if target.strip() not in self.objects or not re.fullmatch(r"#[0-9A-Fa-f]{6}",value):raise GrafisriptError(f"Línea {ln}: objeto o color #RRGGBB inválido.")
+                self.objects[target.strip()]["color"]=value;i+=1;continue
+            if line.startswith("Visible "):
+                target,expr=line[len("Visible "):].split("=",1);value=self._eval(expr,depth)
+                if target.strip() not in self.objects or not isinstance(value,bool):raise GrafisriptError(f"Línea {ln}: Visible requiere objeto y Verdadero/Falso.")
+                self.objects[target.strip()]["visible"]=value;i+=1;continue
+            if line.startswith("Sprite "):
+                target,expr=line[len("Sprite "):].split("=",1)
+                if target.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: objeto inexistente.")
+                self.objects[target.strip()]["sprite"]=str(self._eval(expr,depth));i+=1;continue
+            if line.startswith("Fisica "):
+                target,expr=line[len("Fisica "):].split("=",1);value=self._eval(expr,depth)
+                if target.strip() not in self.objects or not isinstance(value,bool):raise GrafisriptError(f"Línea {ln}: Fisica requiere objeto y Verdadero/Falso.")
+                self.objects[target.strip()]["physics"]=value;i+=1;continue
+            if line.startswith("Solido "):
+                target,expr=line[len("Solido "):].split("=",1);value=self._eval(expr,depth)
+                if target.strip() not in self.objects or not isinstance(value,bool):raise GrafisriptError(f"Línea {ln}: Solido requiere objeto y Verdadero/Falso.")
+                self.objects[target.strip()]["collisions"]=value;i+=1;continue
+            if line.startswith("Gravedad ="):
+                value=float(self._eval(line.split("=",1)[1],depth))
+                if not 0<=value<=5000:raise GrafisriptError(f"Línea {ln}: gravedad fuera de rango.")
+                self.gravity=value;i+=1;continue
+            if line.startswith("Aceleracion "):
+                target,expr=line[len("Aceleracion "):].split("=",1);parts=self._split_args(expr)
+                if len(parts)!=2 or target.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Aceleracion requiere objeto y X, Y.")
+                self.objects[target.strip()]["ax"],self.objects[target.strip()]["ay"]=(float(self._eval(p,depth)) for p in parts);i+=1;continue
+            if line.startswith("Friccion "):
+                target,expr=line[len("Friccion "):].split("=",1);value=float(self._eval(expr,depth))
+                if target.strip() not in self.objects or not 0<=value<=10000:raise GrafisriptError(f"Línea {ln}: fricción u objeto inválido.")
+                self.objects[target.strip()]["friction"]=value;i+=1;continue
+            if line.startswith("Velocidad ") and " = " in line:
+                target,expr=line[len("Velocidad "):].split(" = ",1);parts=self._split_args(expr)
+                if len(parts)!=2 or target.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Velocidad requiere objeto y X, Y.")
+                self.objects[target.strip()]["vx"],self.objects[target.strip()]["vy"]=(float(self._eval(p,depth)) for p in parts);i+=1;continue
+            if line.startswith("Actualizar fisica ="):
+                dt=float(self._eval(line.split("=",1)[1],depth))
+                if not 0<=dt<=10:raise GrafisriptError(f"Línea {ln}: intervalo de física fuera de rango.")
+                remaining=dt
+                while remaining>0:
+                    step=min(remaining,1/60)
+                    for obj in self.objects.values():
+                        if not obj.get("physics") or not obj.get("visible"):continue
+                        obj["vx"]+=obj.get("ax",0)*step;obj["vy"]+=(obj.get("ay",0)+getattr(self,"gravity",980.0))*step
+                        drop=obj.get("friction",0)*step
+                        if drop:obj["vx"]=0.0 if abs(obj["vx"])<=drop else obj["vx"]-math.copysign(drop,obj["vx"])
+                        obj["x"]+=obj["vx"]*step;obj["y"]+=obj["vy"]*step
+                    remaining-=step
+                i+=1;continue
+            if line.startswith("Mover ") and " = " in line:
+                target,direction=line[len("Mover "):].split("=",1);target=target.strip();direction=direction.strip()
+                if target not in self.objects or direction not in ("Izquierda","Derecha","Quieto"):raise GrafisriptError(f"Línea {ln}: Mover acepta Izquierda, Derecha o Quieto.")
+                self.objects[target]["vx"]={"Izquierda":-250.0,"Derecha":250.0,"Quieto":0.0}[direction];i+=1;continue
+            if line.startswith("Saltar "):
+                target,sep,force=line[len("Saltar "):].partition("=");target=target.strip()
+                if target not in self.objects:raise GrafisriptError(f"Línea {ln}: objeto inexistente.")
+                impulse=float(self._eval(force,depth)) if sep else 420.0
+                if not 0<impulse<=5000:raise GrafisriptError(f"Línea {ln}: fuerza de salto fuera de rango.")
+                obj=self.objects[target]
+                if obj.get("on_ground",False):obj["vy"]=-impulse;obj["on_ground"]=False
+                i+=1;continue
+            if line.startswith("Camara seguir "):
+                target=line[len("Camara seguir "):].strip()
+                if target not in self.objects:raise GrafisriptError(f"Línea {ln}: objeto de cámara inexistente.")
+                self.camera_target=target;i+=1;continue
+            if line.startswith("Usar modulo "):
+                module=line[len("Usar modulo "):].strip()
+                if module not in ("Matematicas","Archivos","Datos"):raise GrafisriptError(f"Línea {ln}: módulo no disponible: {module}")
+                i+=1;continue
+            if line.startswith("Crear lista ") and "=" in line:
+                name,expr=line[len("Crear lista "):].split("=",1);value=self._eval(expr,depth)
+                if not isinstance(value,list):raise GrafisriptError(f"Línea {ln}: se esperaba una lista.")
+                self.variables[name.strip()]=value;i+=1;continue
+            if line.startswith("Añadir ") and " a " in line:
+                value,target=line[len("Añadir "):].split(" a ",1);target=target.strip()
+                if target not in self.variables or not isinstance(self.variables[target],list):raise GrafisriptError(f"Línea {ln}: destino no es una lista.")
+                self.variables[target].append(self._eval(value,depth));i+=1;continue
+            if line.startswith("Quitar ") and " de " in line:
+                value,target=line[len("Quitar "):].split(" de ",1);target=target.strip()
+                if target not in self.variables or not isinstance(self.variables[target],list):raise GrafisriptError(f"Línea {ln}: destino no es una lista.")
+                item=self._eval(value,depth)
+                if item in self.variables[target]:self.variables[target].remove(item)
+                i+=1;continue
+            if line.startswith("Crear carpeta "):
+                import pathlib
+                root=pathlib.Path(getattr(self,"project_root",".")).resolve();dest=(root/str(self._eval(line[len("Crear carpeta "):],depth))).resolve()
+                if root not in dest.parents:raise GrafisriptError(f"Línea {ln}: ruta fuera del proyecto.")
+                dest.mkdir(parents=True,exist_ok=True);i+=1;continue
+            if line.startswith("Guardar "):
+                import pathlib
+                name,sep,filename=line[len("Guardar "):].partition(" en ")
+                if not sep or name.strip() not in self.variables:raise GrafisriptError(f"Línea {ln}: usa Guardar Variable en archivo.")
+                root=pathlib.Path(getattr(self,"project_root",".")).resolve();dest=(root/str(self._eval(filename,depth))).resolve()
+                if root not in dest.parents:raise GrafisriptError(f"Línea {ln}: ruta fuera del proyecto.")
+                dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(str(self.variables[name.strip()]),encoding="utf-8");i+=1;continue
+            if line.startswith("Leer "):
+                import pathlib
+                filename,sep,name=line[len("Leer "):].partition(" y guardar en ")
+                if not sep:raise GrafisriptError(f"Línea {ln}: usa Leer archivo y guardar en Variable.")
+                root=pathlib.Path(getattr(self,"project_root",".")).resolve();dest=(root/str(self._eval(filename,depth))).resolve()
+                if root not in dest.parents or not dest.is_file():raise GrafisriptError(f"Línea {ln}: archivo inválido o fuera del proyecto.")
+                self.variables[name.strip()]=dest.read_text(encoding="utf-8");i+=1;continue
             if line.startswith("Crear objeto ") or line.startswith("Crear jugador "):
                 name=line.split(" ",2)[2].strip()
                 if name in self.objects:raise GrafisriptError(f"Línea {ln}: objeto duplicado: {name}")
@@ -165,9 +281,11 @@ class Runtime:
                 if count>10000:raise GrafisriptError(f"Línea {ln}: máximo 10000 repeticiones.")
                 for _ in range(max(0,count)):self._block(lines,i+1,stop,depth+1)
                 i=stop+1;continue
-            if line.startswith("Mientras ") and line.endswith(" hacer"):
+            if line.startswith("Mientras "):
+                condition=line[len("Mientras "):]
+                if condition.endswith(" hacer"):condition=condition[:-6].rstrip()
                 stop=self._find(lines,i+1,end,("Fin_mientras",));guard=0
-                while self._eval(line[9:-6],depth):
+                while self._eval(condition,depth):
                     guard+=1
                     if guard>10000:raise GrafisriptError(f"Línea {ln}: límite de seguridad de bucle.")
                     self._block(lines,i+1,stop,depth+1)
