@@ -19,6 +19,12 @@ def _size_xy(value, default=32.0):
     if not all(math.isfinite(v) and 0 < v <= 8192 for v in (width, height)):
         raise GrafisriptError("El tamaño del objeto está fuera de rango.")
     return width, height
+def _finite_tree(value):
+    if isinstance(value,float):return math.isfinite(value)
+    if isinstance(value,(list,tuple)):return all(_finite_tree(v) for v in value)
+    if isinstance(value,dict):return all(_finite_tree(k) and _finite_tree(v) for k,v in value.items())
+    return True
+
 def eval_expr(text,variables):
     text=text.strip()
     if text.startswith('"') and text.endswith('"'):
@@ -73,6 +79,8 @@ class Runtime:
     def run(self,source,initial_variables=None):
         self._instruction_count=0
         self.variables=dict(initial_variables or {});self.constants=set();self.variable_types={};self.output=[]
+        for key,value in self.variables.items():
+            if not _finite_tree(value):raise GrafisriptError(f"Variable inicial {key} contiene números no finitos.")
         self.objects={}
         for i,obj in enumerate(self.scene_objects):
             name=str(obj.get("name") or f"Objeto {i+1}").strip()
@@ -172,12 +180,7 @@ class Runtime:
         return raw
 
     def _validate_assignment(self,name,value,line):
-        def finite_tree(item):
-            if isinstance(item,float):return math.isfinite(item)
-            if isinstance(item,(list,tuple)):return all(finite_tree(x) for x in item)
-            if isinstance(item,dict):return all(finite_tree(k) and finite_tree(v) for k,v in item.items())
-            return True
-        if not finite_tree(value):raise GrafisriptError(f"Línea {line}: el valor contiene números no finitos.")
+        if not _finite_tree(value):raise GrafisriptError(f"Línea {line}: el valor contiene números no finitos.")
         typ=self.variable_types.get(name)
         if not typ:return
         expected={"numero":(int,float),"texto":(str,),"booleano":(bool,),"lista":(list,),"diccionario":(dict,)}[typ]
