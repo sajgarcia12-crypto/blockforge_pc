@@ -949,6 +949,8 @@ class Studio(tk.Tk):
         self.selected_object=index
         obj=self.scene_objects[index]
         self.load_object_inspector(obj)
+        self.load_object_script_context(obj)
+        self.refresh_scripts_panel()
         self.draw_scene()
         self.set_status("Objeto seleccionado: "+str(obj.get("name","Objeto")))
 
@@ -1088,7 +1090,7 @@ class Studio(tk.Tk):
             if inside:
                 self.selected_object=i
                 self.drag_node=None if obj.get("locked",False) else ("scene",i,e.x-x,e.y-y)
-                self.load_object_inspector(obj);self.refresh_object_hierarchy();self.draw_scene();return
+                self.load_object_inspector(obj);self.load_object_script_context(obj);self.refresh_object_hierarchy();self.draw_scene();return
         self.selected_object=None;self.drag_node=None;self.refresh_object_hierarchy();self.draw_scene()
 
     def scene_move(self,e):
@@ -1660,6 +1662,11 @@ class Studio(tk.Tk):
 
     def save_script(self):
         self._sync_active_script_editor()
+        obj=self.get_selected_object()
+        if obj is not None and self.current_script in self.scripts:
+            obj["attached_script"]=self.current_script;obj["script_enabled"]=True
+            self._script_object_context=str(obj.get("name",""))
+            self.refresh_scripts_panel()
         if not self.project:
             messagebox.showinfo("Guardar script","Primero crea o abre un proyecto.");return
         folder=self.project/"Scripts";folder.mkdir(parents=True,exist_ok=True)
@@ -1803,21 +1810,22 @@ class Studio(tk.Tk):
     def build_scripts_panel(self):
         outer=tk.Frame(self.scripts_tab,bg=BG);outer.pack(fill="both",expand=True,padx=8,pady=8)
         header=tk.Frame(outer,bg=PANEL);header.pack(fill="x")
-        tk.Label(header,text="GRAFISRIPT · SCRIPTS DE OBJETOS",bg=PANEL,fg=ACCENT,font=("Segoe UI",11,"bold")).pack(side="left",padx=10,pady=7)
+        tk.Label(header,text="GRAFISRIPT · SCRIPT DEL OBJETO SELECCIONADO",bg=PANEL,fg=ACCENT,font=("Segoe UI",11,"bold")).pack(side="left",padx=10,pady=7)
         self.object_script_choice=tk.StringVar(value="Principal")
         self.object_script_combo=ttk.Combobox(header,textvariable=self.object_script_choice,state="readonly",width=24)
         self.object_script_combo.pack(side="left",padx=5);self.object_script_combo.bind("<<ComboboxSelected>>",lambda e:self.load_scripts_panel())
-        for label,command in [("+ Crear",self.new_script),("Guardar",self.save_script),("Asignar al objeto",self.assign_script_to_object),("Quitar del objeto",self.remove_script_from_object),("▶ Ejecutar",self.run_script_panel)]:
+        for label,command in [("+ Crear script",self.new_script),("Guardar",self.save_script),("Asignar",self.assign_script_to_object),("Quitar",self.remove_script_from_object),("▶ Ejecutar",self.run_script_panel)]:
             tk.Button(header,text=label,command=command,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=3,pady=4)
         body=tk.PanedWindow(outer,orient="horizontal",bg=BG,sashwidth=5);body.pack(fill="both",expand=True,pady=5)
         listframe=tk.Frame(body,bg=PANEL,width=210);editframe=tk.Frame(body,bg="#10141c")
         body.add(listframe,minsize=190);body.add(editframe)
-        tk.Label(listframe,text="OBJETOS / SCRIPT ASIGNADO",bg=PANEL,fg=ACCENT).pack(anchor="w",padx=7,pady=5)
+        tk.Label(listframe,text="OBJETOS · script individual",bg=PANEL,fg=ACCENT).pack(anchor="w",padx=7,pady=5)
         self.script_object_tree=ttk.Treeview(listframe,show="tree",selectmode="browse");self.script_object_tree.pack(fill="both",expand=True,padx=5,pady=4)
         self.script_object_tree.bind("<<TreeviewSelect>>",self.select_script_object)
-        tk.Label(editframe,text="EDITOR GRAFISRIPT · selecciona un script y asigna al objeto",bg=PANEL,fg=MUTED).pack(anchor="w",padx=6,pady=4)
+        tk.Label(editframe,text="El script mostrado pertenece al objeto seleccionado. Guarda antes de cambiar de objeto.",bg=BG,fg=MUTED).pack(anchor="w",padx=6,pady=4)
         self.script_panel_editor=tk.Text(editframe,bg="#10141c",fg="#d8e4f2",insertbackground="white",font=("Consolas",12),wrap="none",undo=True)
         self.script_panel_editor.pack(fill="both",expand=True,padx=5,pady=5);self.script_panel_editor.insert("1.0",START_CODE)
+        self._script_object_context=None
         self.refresh_scripts_panel()
 
     def refresh_scripts_panel(self):
@@ -1830,6 +1838,31 @@ class Studio(tk.Tk):
             attached=obj.get("attached_script","")
             role=" ★ JUGADOR" if obj.get("is_player") else ""
             self.script_object_tree.insert("", "end",iid=str(index),text=f"{obj.get('name','Objeto')} · {attached or 'sin script'}{role}")
+        if self.selected_object is not None and 0<=self.selected_object<len(self.scene_objects):
+            self.script_object_tree.selection_set(str(self.selected_object));self.script_object_tree.see(str(self.selected_object))
+
+    def _script_name_for_object(self,obj):
+        base="Objeto_"+re.sub(r"[^A-Za-z0-9_-]+","_",str(obj.get("name","Objeto"))).strip("_") or "Objeto"
+        name=base;index=2
+        while name in self.scripts and obj.get("attached_script")!=name:
+            name=f"{base}_{index}";index+=1
+        return name
+
+    def load_object_script_context(self,obj):
+        if obj is None or not hasattr(self,"script_panel_editor"):return
+        self._sync_scripts_panel()
+        name=obj.get("attached_script")
+        if not name or name not in self.scripts:
+            name=self._script_name_for_object(obj)
+            self.scripts[name]="# Script propio de "+str(obj.get("name","Objeto"))+"\n# Escribe aquí el comportamiento. Actualizar(delta) se ejecuta cada frame.\n"
+            obj["attached_script"]=name;obj["script_enabled"]=True
+        self._script_object_context=str(obj.get("name",""))
+        self.current_script=name
+        source=self.scripts.get(name,"")
+        self.script_panel_editor.delete("1.0","end");self.script_panel_editor.insert("1.0",source)
+        if hasattr(self,"code"):
+            self.code.delete("1.0","end");self.code.insert("1.0",source)
+        self.refresh_script_selector();self.refresh_scripts_panel()
 
     def load_scripts_panel(self):
         target=self.object_script_choice.get()
@@ -1843,36 +1876,46 @@ class Studio(tk.Tk):
         if not selection:return
         try:self.selected_object=int(selection[0])
         except (ValueError,TypeError):return
-        obj=self.scene_objects[self.selected_object];self.load_object_inspector(obj);self.refresh_object_hierarchy();self.draw_scene()
+        obj=self.scene_objects[self.selected_object]
+        self.load_object_inspector(obj);self.load_object_script_context(obj);self.refresh_object_hierarchy();self.draw_scene()
 
     def assign_script_to_object(self):
         obj=self.get_selected_object()
         if obj is None:
             messagebox.showinfo("Scripts","Selecciona primero un objeto.");return
         self._sync_scripts_panel();obj["attached_script"]=self.object_script_choice.get();obj["script_enabled"]=True
+        self._script_object_context=str(obj.get("name",""))
         self.refresh_scripts_panel();self.set_status("Script "+obj["attached_script"]+" asignado a "+str(obj.get("name","objeto")))
 
     def remove_script_from_object(self):
         obj=self.get_selected_object()
         if obj is None:return
-        obj.pop("attached_script",None);obj["script_enabled"]=False
+        self._sync_scripts_panel();obj.pop("attached_script",None);obj["script_enabled"]=False
         self.refresh_scripts_panel();self.set_status("Script retirado del objeto")
 
     def _sync_scripts_panel(self):
         if hasattr(self,"script_panel_editor") and self.current_script in self.scripts:
-            self.scripts[self.current_script]=self.script_panel_editor.get("1.0","end-1c")
+            source=self.script_panel_editor.get("1.0","end-1c")
+            self.scripts[self.current_script]=source
             if hasattr(self,"code"):
-                self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[self.current_script])
+                current=self.code.get("1.0","end-1c")
+                if current!=source:
+                    self.code.delete("1.0","end");self.code.insert("1.0",source)
 
     def run_script_panel(self):
         self._sync_scripts_panel()
+        obj=self.get_selected_object()
+        if obj is not None and obj.get("attached_script")==self.current_script:obj["script_enabled"]=True
         self.execute_script_console(self.scripts.get(self.current_script,""),self.current_script)
 
     def open_object_scripts(self):
         self._sync_current_script()
         self.tabs.select(self.scripts_tab);self.refresh_scripts_panel()
-        self.script_panel_editor.delete("1.0","end")
-        self.script_panel_editor.insert("1.0",self.scripts.get(self.current_script,""))
+        obj=self.get_selected_object()
+        if obj is not None:self.load_object_script_context(obj)
+        else:
+            self.script_panel_editor.delete("1.0","end")
+            self.script_panel_editor.insert("1.0",self.scripts.get(self.current_script,""))
 
     def build_nodes(self):
         head=tk.Frame(self.nodes_tab,bg=PANEL);head.pack(fill="x")
