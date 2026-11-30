@@ -185,11 +185,29 @@ class Runtime:
                 while remaining>0:
                     step=min(remaining,1/60)
                     for obj in self.objects.values():
+                        obj["on_ground"]=False
                         if not obj.get("physics") or not obj.get("visible"):continue
                         obj["vx"]+=obj.get("ax",0)*step;obj["vy"]+=(obj.get("ay",0)+getattr(self,"gravity",980.0))*step
                         drop=obj.get("friction",0)*step
                         if drop:obj["vx"]=0.0 if abs(obj["vx"])<=drop else obj["vx"]-math.copysign(drop,obj["vx"])
-                        obj["x"]+=obj["vx"]*step;obj["y"]+=obj["vy"]*step
+                        old_x,old_y=obj["x"],obj["y"]
+                        obj["x"]+=obj["vx"]*step
+                        ow,oh=obj.get("size",[32.0,32.0])
+                        if obj.get("collisions",True):
+                            for other in self.objects.values():
+                                if other is obj or not other.get("visible",True) or not other.get("collisions",True):continue
+                                ox,oy=other.get("x",0),other.get("y",0);sw,sh=other.get("size",[32.0,32.0])
+                                overlap_y=obj["y"]<oy+sh and obj["y"]+oh>oy
+                                if overlap_y and obj["vx"]>0 and old_x+ow<=ox and obj["x"]+ow>ox:obj["x"]=ox-ow;obj["vx"]=0
+                                elif overlap_y and obj["vx"]<0 and old_x>=ox+sw and obj["x"]<ox+sw:obj["x"]=ox+sw;obj["vx"]=0
+                        obj["y"]+=obj["vy"]*step
+                        if obj.get("collisions",True):
+                            for other in self.objects.values():
+                                if other is obj or not other.get("visible",True) or not other.get("collisions",True):continue
+                                ox,oy=other.get("x",0),other.get("y",0);sw,sh=other.get("size",[32.0,32.0])
+                                overlap_x=obj["x"]<ox+sw and obj["x"]+ow>ox
+                                if overlap_x and obj["vy"]>0 and old_y+oh<=oy and obj["y"]+oh>=oy:obj["y"]=oy-oh;obj["vy"]=0;obj["on_ground"]=True
+                                elif overlap_x and obj["vy"]<0 and old_y>=oy+sh and obj["y"]<=oy+sh:obj["y"]=oy+sh;obj["vy"]=0
                     remaining-=step
                 i+=1;continue
             if line.startswith("Mover ") and " = " in line:
