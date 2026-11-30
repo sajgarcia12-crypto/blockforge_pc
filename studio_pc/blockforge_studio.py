@@ -185,7 +185,7 @@ class Studio(tk.Tk):
         right=tk.Frame(right_canvas,bg=PANEL);right_canvas_window=right_canvas.create_window((0,0),window=right,anchor="nw")
         right.bind("<Configure>",lambda _e:right_canvas.configure(scrollregion=right_canvas.bbox("all")))
         right_canvas.bind("<Configure>",lambda e:right_canvas.itemconfigure(right_canvas_window,width=e.width))
-        right_canvas.bind_all("<MouseWheel>",lambda e:right_canvas.yview_scroll(int(-e.delta/120),"units"),add="+")
+        right_canvas.bind("<MouseWheel>",lambda e:right_canvas.yview_scroll(int(-e.delta/120),"units"))
         self.left_tabs=ttk.Notebook(left);self.left_tabs.pack(fill="both",expand=True,padx=5,pady=5)
         resource_tab=tk.Frame(self.left_tabs,bg=PANEL);hierarchy_tab=tk.Frame(self.left_tabs,bg=PANEL)
         self.left_tabs.add(resource_tab,text="Recursos");self.left_tabs.add(hierarchy_tab,text="Jerarquía")
