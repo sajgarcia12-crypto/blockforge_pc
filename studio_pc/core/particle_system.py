@@ -39,9 +39,14 @@ def advance_particles(emitters, particles, clock, dt, rng=None):
         if not preset or not emitter.get("enabled", True):
             continue
         burst = int(_number(preset["burst"], 0, 0, 100))
-        count = burst if burst else int(preset["rate"] * dt)
-        if burst and clock - int(clock) > dt + 1e-9:
-            count = 0
+        if burst:
+            count = burst if not emitter.get("_burst_emitted", False) else 0
+            emitter["_burst_emitted"] = True
+        else:
+            rate = int(_number(preset["rate"], 0, 0, 1000))
+            accumulator = _number(emitter.get("_particle_accumulator"), 0, 0, 1000) + rate * dt
+            count = int(accumulator)
+            emitter["_particle_accumulator"] = accumulator - count
         for _ in range(min(count, 100)):
             angle = -math.pi / 2 + rng.uniform(-preset["spread"], preset["spread"])
             speed = preset["speed"] * rng.uniform(0.65, 1.25)
