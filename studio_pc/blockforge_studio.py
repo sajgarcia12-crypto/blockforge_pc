@@ -633,6 +633,8 @@ class Studio(tk.Tk):
             if not win.winfo_exists():return
             now=time.time();dt=min(now-last,.04);last=now
             collision_pairs=set();issues=[]
+            for index,obj in enumerate(objects):
+                obj["on_ground"]=index in grounded
             script_errors=script_host.update(dt,{
                 "Tecla_Izquierda":bool(keys.intersection(left_keys)),
                 "Tecla_Derecha":bool(keys.intersection(right_keys)),
@@ -646,7 +648,11 @@ class Studio(tk.Tk):
             p=objects[player_index]
             player_velocity=velocities.setdefault(player_index,[0.0,0.0])
             direction=(1 if keys.intersection(right_keys) else 0)-(1 if keys.intersection(left_keys) else 0)
-            if p.get("physics",True):
+            script_controls_player=(
+                p.get("script_enabled",True)
+                and p.get("attached_script") in script_host.runtimes
+            )
+            if p.get("physics",True) and not script_controls_player:
                 max_speed=max(40.0,min(1200.0,float(p.get("move_speed",speed))))
                 accel=max(50.0,min(5000.0,float(p.get("move_acceleration",1800.0))))
                 if direction:
@@ -663,13 +669,17 @@ class Studio(tk.Tk):
                     if player_index in grounded:
                         player_velocity[1]=-max(100.0,min(1200.0,float(p.get("jump_force",430.0))));grounded.discard(player_index)
                     jump_pressed[0]=False
-            else:
+            elif not script_controls_player:
                 player_velocity[:]=[0.0,0.0]
+                jump_pressed[0]=False
+            else:
+                # El script controla este jugador; no mezclar el controlador nativo.
                 jump_pressed[0]=False
             collision_pairs=step_physics(objects,velocities,grounded,dt,world_ground)
             for index,obj in enumerate(objects):
                 vel=velocities.setdefault(index,[0.0,0.0])
                 obj["vx"],obj["vy"]=vel[0],vel[1]
+                obj["on_ground"]=index in grounded
             from studio_pc.core.particle_system import advance_particles
             _,particles=advance_particles(particle_emitters,particles,0,dt)
             if len(objects)>0:
