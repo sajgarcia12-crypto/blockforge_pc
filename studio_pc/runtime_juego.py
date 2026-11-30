@@ -124,6 +124,12 @@ class Game:
    before_errors=len(self.host.errors)
    self.host.update(dt,{"Tecla_Izquierda":bool(self.keys&left),"Tecla_Derecha":bool(self.keys&right),"Tecla_Saltar":bool(self.keys&jump)},now)
    self.errors.extend(self.host.errors[before_errors:])
+   transition=self.host.requested_transition or self.transition_zone_request()
+   if transition and not self.transition_state:
+    try:duration=max(0.05,min(5.0,float(transition.get("fade_seconds",0.35))))
+    except (TypeError,ValueError):duration=0.35
+    self.transition_state={"phase":"fade_out","elapsed":0.0,"duration":duration,"alpha":0.0,"scene":str(transition.get("scene","")),"spawn":transition.get("spawn")}
+    self.draw();self.win.after(16,self.tick);return
    requested=self.host.requested_scene
    if requested:
     target=self.scene_index_by_name(requested)
