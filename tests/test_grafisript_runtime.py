@@ -124,7 +124,6 @@ Fallar()
 """
   with self.assertRaises(GrafisriptError):rt.run(code)
   self.assertEqual(rt.variables["Lista"],[1,2])
-  self.assertEqual(rt.variables["Lista"],[1,2])
  def test_function_scope_is_restored_after_runtime_error(self):
   rt=Runtime()
   code='Crear variable Global = 1\nFuncion Fallar()\n Cambiar Global = 2\n OrdenIncorrecta\nFin_funcion\nFallar()'
