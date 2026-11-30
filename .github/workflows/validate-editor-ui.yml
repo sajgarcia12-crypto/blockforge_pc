@@ -21,5 +21,11 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Comprobar sintaxis de Python
         run: python -m compileall -q studio_pc
-      - name: Ejecutar pruebas Grafisript
-        run: python -m unittest discover -s tests -v
+      - name: Ejecutar pruebas Grafisript Python
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+      - name: Configurar pruebas del motor C++
+        run: cmake -S . -B build
+      - name: Compilar pruebas C++ de Grafisript y física
+        run: cmake --build build --target grafisript_tests --parallel 2
+      - name: Ejecutar pruebas C++ del motor
+        run: ctest --test-dir build --output-on-failure
