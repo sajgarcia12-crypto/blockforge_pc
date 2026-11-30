@@ -1,0 +1,84 @@
+"""Standalone runtime used by exported BlockForge games."""
+import json, os, sys, time, math
+from pathlib import Path
+import tkinter as tk
+try:
+ from PIL import Image,ImageTk
+except ImportError: Image=ImageTk=None
+from core.script_scene_host import ScriptSceneHost
+from core.physics2d import step_physics,hitbox_rect
+
+def bundle_path(rel):
+ base=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parent))
+ return base/rel
+
+class Game:
+ def __init__(self):
+  data=json.loads(bundle_path("game_data/game.json").read_text(encoding="utf-8"))
+  self.data=data;self.scenes=data.get("scenes",[]);self.scene_index=0;self.scripts=data.get("scripts",{})
+  self.win=tk.Tk();self.win.title(data.get("name","Juego"));self.win.geometry("960x600");self.win.minsize(480,320)
+  self.canvas=tk.Canvas(self.win,bg="#18202c",highlightthickness=0);self.canvas.pack(fill="both",expand=True)
+  self.keys=set();self.win.bind("<KeyPress>",lambda e:self.keys.add(e.keysym.lower()));self.win.bind("<KeyRelease>",lambda e:self.keys.discard(e.keysym.lower()));self.win.bind("<Escape>",lambda e:self.win.destroy())
+  self.objects=[];self.velocities={};self.grounded=set();self.pairs=set();self.particles=[];self.last=time.perf_counter();self.fps_time=self.last;self.fps_count=0;self.fps=0;self.scenehost=None
+  self.load_scene(0);self.win.after(16,self.tick)
+ def load_scene(self,index):
+  self.scene_index=index;scene=self.scenes[index];self.objects=[dict(o) for o in scene.get("objects",[])];self.player=next((i for i,o in enumerate(self.objects) if o.get("is_player") or o.get("sprite_role")=="Jugador"),0)
+  self.velocities={i:[float(o.get("vx",0)),float(o.get("vy",0))] for i,o in enumerate(self.objects)};self.grounded=set();self.pairs=set()
+  self.cfg=scene.get("camera",{});self.zoom=max(.5,min(3,float(self.cfg.get("zoom",1))));self.world_w=max(1,float(self.cfg.get("world_width",2000)));self.world_h=max(1,float(self.cfg.get("world_height",600)));self.cx=self.cy=0
+  if self.objects:
+   o=self.objects[self.player];size=o.get("size",48);sx,sy=size if isinstance(size,(list,tuple)) else (size,size);self.cx=float(o.get("x",0))+sx/2;self.cy=float(o.get("y",0))+sy/2
+  self.host=ScriptSceneHost(self.objects,self.scripts,project_root=str(bundle_path("")),scene_name=scene.get("name","Principal"));self.errors=self.host.start()
+ def draw(self):
+  c=self.canvas;c.delete("all");w=max(1,c.winfo_width());h=max(1,c.winfo_height());scene=self.scenes[self.scene_index]
+  c.configure(bg=scene.get("background_color","#18202c"))
+  bg=scene.get("background_image")
+  if bg and Image and ImageTk:
+   try:
+    p=bundle_path(bg);im=Image.open(p).convert("RGBA");im.thumbnail((w,h));self.bgphoto=ImageTk.PhotoImage(im);c.create_image(w/2,h/2,image=self.bgphoto)
+   except Exception:pass
+  ox=w/2-self.cx*self.zoom;oy=h*.45-self.cy*self.zoom;ground=float(self.cfg.get("world_height",600))
+  for i,o in enumerate(self.objects):
+   if not o.get("visible",True):continue
+   size=o.get("size",48);sx,sy=size if isinstance(size,(list,tuple)) else (size,size);x=ox+float(o.get("x",0))*self.zoom;y=oy+float(o.get("y",0))*self.zoom;rw=max(1,sx*self.zoom);rh=max(1,sy*self.zoom)
+   drawn=False
+   sprite=o.get("sprite")
+   if sprite and Image and ImageTk:
+    try:
+     path=bundle_path(sprite);stat=path.stat();key=(str(path),stat.st_mtime_ns,rw,rh,float(o.get("rotation",0)))
+     if not hasattr(self,"cache"):self.cache={}
+     photo=self.cache.get(key)
+     if photo is None:
+      im=Image.open(path).convert("RGBA").resize((int(rw),int(rh)))
+      rot=float(o.get("rotation",0))
+      if rot:im=im.rotate(-rot,expand=False)
+      photo=ImageTk.PhotoImage(im);self.cache[key]=photo
+     c.create_image(x+rw/2,y+rh/2,image=photo);drawn=True
+    except Exception:pass
+   color="#ffe66d" if i==self.player else o.get("color","#4777b6")
+   c.create_rectangle(x,y,x+rw,y+rh,outline=color,width=2,fill="" if drawn else color)
+   c.create_text(x+rw/2,y-8,text=o.get("name","Objeto"),fill="white")
+  c.create_text(10,10,anchor="nw",fill="#b7f36b",text=f"{self.data.get('name','Juego')}   FPS {self.fps}")
+ def tick(self):
+  if not self.win.winfo_exists():return
+  now=time.perf_counter();dt=min(.04,max(0,now-self.last));self.last=now;self.pairs=set()
+  if self.objects:
+   for i,o in enumerate(self.objects):o["on_ground"]=i in self.grounded
+   ctl=self.data.get("controls",{});left=set(str(x).lower() for x in ctl.get("left",["a","left"]));right=set(str(x).lower() for x in ctl.get("right",["d","right"]));jump=set(str(x).lower() for x in ctl.get("jump",["space","w","up"]))
+   self.errors.extend(self.host.update(dt,{"Tecla_Izquierda":bool(self.keys&left),"Tecla_Derecha":bool(self.keys&right),"Tecla_Saltar":bool(self.keys&jump)},now))
+   p=self.objects[self.player];v=self.velocities.setdefault(self.player,[0.,0.]);direction=int(bool(self.keys&right))-int(bool(self.keys&left))
+   if p.get("physics",True) and not p.get("attached_script"):
+    accel=max(50,float(p.get("move_acceleration",1800)));speed=max(40,float(p.get("move_speed",260)));v[0]=max(-speed,min(speed,v[0]+direction*accel*dt))
+    if not direction:v[0]*=max(0,1-float(p.get("move_braking",2200))*dt)
+    if self.keys&jump and self.player in self.grounded:v[1]=-float(p.get("jump_force",430));self.grounded.discard(self.player)
+   self.pairs=step_physics(self.objects,self.velocities,self.grounded,dt,self.world_h)
+   for i,o in enumerate(self.objects):
+    vv=self.velocities.get(i,[0,0]);o["vx"],o["vy"]=vv;o["on_ground"]=i in self.grounded
+   if self.cfg.get("follow",True):
+    o=p;size=o.get("size",48);sx,sy=size if isinstance(size,(list,tuple)) else (size,size);tx=float(o.get("x",0))+sx/2+float(self.cfg.get("offset_x",0));ty=float(o.get("y",0))+sy/2+float(self.cfg.get("offset_y",0));dzx=float(self.cfg.get("deadzone_x",0));dzy=float(self.cfg.get("deadzone_y",0))
+    if abs(tx-self.cx)>dzx:self.cx+=(tx-self.cx-(dzx if tx>self.cx else -dzx))*min(1,float(self.cfg.get("smooth",8))*dt)
+    if abs(ty-self.cy)>dzy:self.cy+=(ty-self.cy-(dzy if ty>self.cy else -dzy))*min(1,float(self.cfg.get("smooth",8))*dt)
+  self.fps_count+=1
+  if now-self.fps_time>=1:self.fps=self.fps_count;self.fps_count=0;self.fps_time=now
+  self.draw();self.win.after(16,self.tick)
+ def run(self):self.win.mainloop()
+if __name__=="__main__":Game().run()
