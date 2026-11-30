@@ -596,14 +596,22 @@ class Studio(tk.Tk):
                 if next_objects:
                     transition_overlay=True;draw()
                     def switch_scene():
-                        nonlocal objects,originals,player_index,velocities,camera_cfg,camera_zoom,camera_x,camera_y,world_width,world_height,world_ground,transition_overlay
+                        nonlocal objects,originals,player_index,velocities,camera_cfg,camera_zoom,camera_x,camera_y,world_width,world_height,world_ground,transition_overlay,script_host,issues
                         if not win.winfo_exists():return
-                        objects=next_objects;originals=[dict(o) for o in next_objects];player_index=0;velocities={i:[0.0,0.0] for i in range(len(objects))};grounded.clear()
+                        objects=next_objects;originals=[dict(o) for o in next_objects]
+                        player_index=next((i for i,o in enumerate(objects) if o.get("is_player")),0)
+                        velocities={i:[float(o.get("vx",0)),float(o.get("vy",0))] for i,o in enumerate(objects)};grounded.clear()
                         camera_cfg=dict(self.scenes[target].get("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True,"world_width":2000.0,"world_height":600.0}))
                         camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
                         world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
                         camera_x=objects[0].get("x",0)+objects[0].get("size",48)/2;camera_y=objects[0].get("y",0)+objects[0].get("size",48)/2
                         runtime_scene_index[0]=target
+                        script_host=ScriptSceneHost(
+                            objects,self.scripts,audio_player=self._play_audio_from_script,
+                            project_root=self.project or Path.cwd(),
+                            scene_name=self.scenes[target].get("name","Principal")
+                        )
+                        issues=script_host.start()
                         draw()
                         def reveal():
                             nonlocal transition_overlay
@@ -624,12 +632,13 @@ class Studio(tk.Tk):
 
         script_host=ScriptSceneHost(
             objects,self.scripts,audio_player=self._play_audio_from_script,
-            project_root=self.project or Path.cwd()
+            project_root=self.project or Path.cwd(),
+            scene_name=self.scenes[self.current_scene].get("name","Principal")
         )
         issues.extend(script_host.start())
 
         def tick():
-            nonlocal velocities,last,collision_pairs,issues,frame_count,fps_value,fps_epoch,camera_x,camera_y,particles
+            nonlocal objects,originals,player_index,velocities,last,collision_pairs,issues,frame_count,fps_value,fps_epoch,camera_x,camera_y,particles,particle_emitters,script_host,camera_cfg,camera_zoom,world_width,world_height,world_ground
             if not win.winfo_exists():return
             now=time.time();dt=min(now-last,.04);last=now
             collision_pairs=set();issues=[]
@@ -641,6 +650,32 @@ class Studio(tk.Tk):
                 "Tecla_Saltar":bool(keys.intersection(jump_keys)),
             },now)
             issues.extend(error for error in script_errors if error not in issues)
+            requested_scene=script_host.requested_scene
+            if requested_scene:
+                target_scene=next((i for i,item in enumerate(self.scenes) if item.get("name")==requested_scene),None)
+                next_objects=[dict(o) for o in self.scenes[target_scene].get("objects",[])] if target_scene is not None else []
+                if target_scene is not None and next_objects and target_scene!=runtime_scene_index[0]:
+                    objects=next_objects;originals=[dict(o) for o in next_objects]
+                    player_index=next((i for i,o in enumerate(objects) if o.get("is_player")),0)
+                    velocities={i:[float(o.get("vx",0)),float(o.get("vy",0))] for i,o in enumerate(objects)}
+                    grounded.clear();particles=[]
+                    particle_emitters=[dict(e) for e in self.scenes[target_scene].get("particle_emitters",[])]
+                    camera_cfg=dict(self.scenes[target_scene].get("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True,"world_width":2000.0,"world_height":600.0}))
+                    camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
+                    world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))))
+                    world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
+                    camera_x=objects[player_index].get("x",0)+objects[player_index].get("size",48)/2
+                    camera_y=objects[player_index].get("y",0)+objects[player_index].get("size",48)/2
+                    runtime_scene_index[0]=target_scene
+                    script_host=ScriptSceneHost(
+                        objects,self.scripts,audio_player=self._play_audio_from_script,
+                        project_root=self.project or Path.cwd(),
+                        scene_name=self.scenes[target_scene].get("name","Principal")
+                    )
+                    issues.extend(script_host.start())
+                elif target_scene is None or not next_objects:
+                    issues.append(f"No se pudo cambiar a la escena: {requested_scene}")
+                    for runtime in script_host.runtimes.values():runtime.scene=script_host.scene_name
             for index,obj in enumerate(objects):
                 vel=velocities.setdefault(index,[0.0,0.0])
                 vel[0]=float(obj.get("vx",vel[0]))
