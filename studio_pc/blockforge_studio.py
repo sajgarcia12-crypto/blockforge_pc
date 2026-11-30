@@ -483,9 +483,11 @@ class Studio(tk.Tk):
                                     rgba=tuple(bytes.fromhex(col[1:]))+(255,) if isinstance(col,str) and col.startswith("#") and len(col)==7 else (0,0,0,0)
                                     pixels.putpixel((px,py),rgba)
                         if pixels.getbbox():
-                            pixels=pixels.resize((max(1,int(size*camera_zoom)),max(1,int(size*camera_zoom))),Image.Resampling.NEAREST)
+                            render_size=max(1,int(size*camera_zoom));angle=int(round(math.degrees(float(obj.get("rotation",0.0)))))%360
+                            pixels=pixels.resize((render_size,render_size),Image.Resampling.NEAREST)
+                            if angle:pixels=pixels.rotate(-angle,resample=Image.Resampling.NEAREST,expand=False)
                             cache=getattr(self,"_preview_frame_cache",{})
-                            cache_key=(animation_name,frame_index,int(size*camera_zoom))
+                            cache_key=(animation_name,frame_index,render_size,angle)
                             photo=cache.get(cache_key)
                             if photo is None:
                                 photo=ImageTk.PhotoImage(pixels);cache[cache_key]=photo;self._preview_frame_cache=cache
@@ -493,16 +495,21 @@ class Studio(tk.Tk):
                     except (ValueError,TypeError,tk.TclError):image_drawn=False
                 if not image_drawn and obj.get("sprite") and Image is not None and ImageTk is not None:
                     try:
-                        cache=getattr(self,"_preview_sprite_cache",{});key=(str(obj["sprite"]),int(size*camera_zoom))
+                        angle=int(round(math.degrees(float(obj.get("rotation",0.0)))))%360;render_size=max(1,int(size*camera_zoom))
+                        cache=getattr(self,"_preview_sprite_cache",{});key=(str(obj["sprite"]),render_size,angle)
                         photo=cache.get(key)
                         if photo is None:
-                            image=Image.open(obj["sprite"]).convert("RGBA").resize((max(1,int(size*camera_zoom)),max(1,int(size*camera_zoom))),Image.Resampling.NEAREST)
+                            image=Image.open(obj["sprite"]).convert("RGBA").resize((render_size,render_size),Image.Resampling.NEAREST)
+                            if angle:image=image.rotate(-angle,resample=Image.Resampling.NEAREST,expand=False)
                             photo=ImageTk.PhotoImage(image);cache[key]=photo;self._preview_sprite_cache=cache
-                        canvas.create_image(sx,sy,image=photo,anchor="nw");image_drawn=True
+                        canvas.create_image(sx+render_size/2,sy+render_size/2,image=photo);image_drawn=True
                     except (OSError,ValueError,tk.TclError):image_drawn=False
-                if not image_drawn:
-                    canvas.create_rectangle(sx,sy,origin_x+(bx+size)*camera_zoom,origin_y+(by+size)*camera_zoom,fill=obj.get("color","#4777b6"),outline=outline,width=3 if i==player_index or is_touch else 1)
-                else:canvas.create_rectangle(sx,sy,origin_x+(bx+size)*camera_zoom,origin_y+(by+size)*camera_zoom,outline=outline,width=3 if i==player_index or is_touch else 1)
+                angle=float(obj.get("rotation",0.0));cx=sx+size*camera_zoom/2;cy=sy+size*camera_zoom/2;render_size=size*camera_zoom
+                corners=[(-render_size/2,-render_size/2),(render_size/2,-render_size/2),(render_size/2,render_size/2),(-render_size/2,render_size/2)]
+                rotated=[(cx+px*math.cos(angle)-py*math.sin(angle),cy+px*math.sin(angle)+py*math.cos(angle)) for px,py in corners]
+                outline_points=[coordinate for pair in rotated for coordinate in pair]
+                if not image_drawn:canvas.create_polygon(*outline_points,fill=obj.get("color","#4777b6"),outline=outline,width=3 if i==player_index or is_touch else 1)
+                else:canvas.create_polygon(*outline_points,fill="",outline=outline,width=3 if i==player_index or is_touch else 1)
                 if obj.get("hitbox_enabled",False):
                     hx,hy,hr,hb=hitbox_rect(obj)
                     canvas.create_rectangle(origin_x+hx*camera_zoom,origin_y+hy*camera_zoom,origin_x+hr*camera_zoom,origin_y+hb*camera_zoom,outline="#ff9f43",width=2,dash=(5,3))
