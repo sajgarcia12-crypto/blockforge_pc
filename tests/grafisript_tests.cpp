@@ -156,4 +156,10 @@ Actualizar fisica = 0.5
         repeticion_negativa_rechazada = true;
     }
     assert(repeticion_negativa_rechazada);
+
+    Runtime presupuesto("test-project");
+    presupuesto.ejecutar("Crear variable X = 0");
+    const std::string carga = "Repetir 10000 veces\\n Cambiar X = X\\n Cambiar X = X\\n Cambiar X = X\\n Cambiar X = X\\n Cambiar X = X\\n Cambiar X = X\\n Cambiar X = X\\n Cambiar X = X\\n Cambiar X = X\\nFin_repetir";
+    presupuesto.ejecutar(carga);
+    presupuesto.ejecutar(carga);
 }
