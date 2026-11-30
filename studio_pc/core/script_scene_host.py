@@ -210,8 +210,10 @@ class ScriptSceneHost:
                 self._sync_scene_to_runtime(runtime)
                 runtime.variables.update(inputs)
                 runtime.variables["Delta"] = frame_delta
-                if now is not None:
+                if safe_now is not None:
                     runtime.variables["Tiempo"] = safe_now
+                else:
+                    runtime.variables.pop("Tiempo", None)
                 if runtime.has_function("Actualizar"):
                     self._invoke(runtime, "Actualizar", frame_delta)
                 self._sync_runtime_to_scene(runtime)
