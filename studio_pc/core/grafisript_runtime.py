@@ -48,13 +48,14 @@ def eval_expr(text,variables):
         raise GrafisriptError("Expresión no permitida: "+ast.dump(n))
     return ev(node)
 class Runtime:
-    def __init__(self,input_provider=None,scene_objects=None,audio_player=None,instruction_budget=100000):
+    def __init__(self,input_provider=None,scene_objects=None,audio_player=None,instruction_budget=100000,initial_scene="Principal"):
         self.input_provider=input_provider or (lambda prompt:"")
         self.audio_player=audio_player
         self.scene_objects=[dict(obj) for obj in (scene_objects or [])]
         self.project_root=os.getcwd();self.gravity=980.0;self.camera_target=None
         self.instruction_budget=max(100,int(instruction_budget));self._instruction_count=0
-        self.variables={};self.constants=set();self.output=[];self.objects={};self.functions={};self.scene="Principal"
+        self.initial_scene=str(initial_scene or "Principal")
+        self.variables={};self.constants=set();self.output=[];self.objects={};self.functions={};self.scene=self.initial_scene
     def run(self,source,initial_variables=None):
         self._instruction_count=0
         self.variables=dict(initial_variables or {});self.constants=set();self.output=[]
@@ -69,7 +70,7 @@ class Runtime:
             state.setdefault("groups",[])
             if not isinstance(state["groups"],list):raise GrafisriptError(f"Los grupos del objeto {name} deben ser una lista.")
             self.objects[name]=state
-        self.functions={};self.scene="Principal"
+        self.functions={};self.scene=self.initial_scene
         lines=source.splitlines()
         # Register functions first; function bodies are skipped during top-level pass.
         i=0
