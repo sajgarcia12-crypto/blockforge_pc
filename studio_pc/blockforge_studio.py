@@ -1672,8 +1672,11 @@ class Studio(tk.Tk):
         folder=self.project/"Scripts";folder.mkdir(parents=True,exist_ok=True)
         path=folder/(self.current_script+".grafi")
         path.write_text(self.scripts[self.current_script],encoding="utf-8")
-        self.set_status("Script guardado: "+str(path))
-
+        # Persistir también el vínculo del objeto y el contenido dentro del proyecto.
+        if self.save_project(auto=True):
+            self.set_status("Script y proyecto guardados · "+str(path))
+        else:
+            self.set_status("Script guardado en archivo, pero no se pudo guardar el proyecto · "+str(path))
     def toggle_terminal(self):
         if self.terminal_frame.winfo_manager():self.terminal_frame.pack_forget()
         else:self.terminal_frame.pack(fill="x")
