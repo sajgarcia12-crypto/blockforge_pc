@@ -111,4 +111,8 @@ Actualizar fisica = 0.5
     assert(!jugador->suelo);
     assert(jugador->velocidad.x == 250);
     assert(jugador->velocidad.y < 0);
+    const double velocidad_salto = jugador->velocidad.y;
+    controles.ejecutar("Saltar Jugador");
+    jugador = controles.mundo_2d().buscar("Jugador");
+    assert(jugador->velocidad.y == velocidad_salto);
 }
