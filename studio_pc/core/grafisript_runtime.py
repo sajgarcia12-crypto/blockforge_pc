@@ -47,6 +47,8 @@ class Runtime:
             state.setdefault("x",0.0);state.setdefault("y",0.0);state.setdefault("vx",0.0);state.setdefault("vy",0.0)
             state.setdefault("ax",0.0);state.setdefault("ay",0.0);state.setdefault("size",[32.0,32.0]);state.setdefault("color","#50A0F0")
             state.setdefault("visible",True);state.setdefault("physics",False);state.setdefault("collisions",True);state.setdefault("friction",0.0)
+            state.setdefault("groups",[])
+            if not isinstance(state["groups"],list):raise GrafisriptError(f"Los grupos del objeto {name} deben ser una lista.")
             self.objects[name]=state
         self.functions={};self.scene="Principal"
         lines=source.splitlines()
@@ -106,6 +108,10 @@ class Runtime:
                 text=line[len("Poner_texto:"):].strip()
                 if text.startswith("(") and text.endswith(")"):text=text[1:-1].strip()
                 self.output.append(self._eval(text,depth));i+=1;continue
+            if line.startswith("Mostrar grupo "):
+                group=str(self._eval(line[len("Mostrar grupo "):],depth))
+                members=[name for name,obj in self.objects.items() if group in obj.get("groups",[])]
+                self.output.append(", ".join(members));i+=1;continue
             if line.startswith("Mostrar ") and not line.startswith("Mostrar posición de "):
                 self.output.append(self._eval(line[8:],depth));i+=1;continue
             if line.startswith("Crear constante ") and "=" in line:
@@ -244,6 +250,19 @@ class Runtime:
                 name,expr=line[len("Crear lista "):].split("=",1);value=self._eval(expr,depth)
                 if not isinstance(value,list):raise GrafisriptError(f"Línea {ln}: se esperaba una lista.")
                 self.variables[name.strip()]=value;i+=1;continue
+            if line.startswith("Añadir ") and " al grupo " in line:
+                target,group=line[len("Añadir "):].split(" al grupo ",1);target=target.strip();group=str(self._eval(group,depth))
+                if target not in self.objects:raise GrafisriptError(f"Línea {ln}: objeto inexistente: {target}")
+                if not group:raise GrafisriptError(f"Línea {ln}: el grupo necesita un nombre.")
+                groups=self.objects[target].setdefault("groups",[])
+                if group not in groups:groups.append(group)
+                i+=1;continue
+            if line.startswith("Quitar ") and " del grupo " in line:
+                target,group=line[len("Quitar "):].split(" del grupo ",1);target=target.strip();group=str(self._eval(group,depth))
+                if target not in self.objects:raise GrafisriptError(f"Línea {ln}: objeto inexistente: {target}")
+                groups=self.objects[target].setdefault("groups",[])
+                if group in groups:groups.remove(group)
+                i+=1;continue
             if line.startswith("Añadir ") and " a " in line:
                 value,target=line[len("Añadir "):].split(" a ",1);target=target.strip()
                 if target not in self.variables or not isinstance(self.variables[target],list):raise GrafisriptError(f"Línea {ln}: destino no es una lista.")
@@ -276,7 +295,7 @@ class Runtime:
             if line.startswith("Crear objeto ") or line.startswith("Crear jugador "):
                 name=line.split(" ",2)[2].strip()
                 if name in self.objects:raise GrafisriptError(f"Línea {ln}: objeto duplicado: {name}")
-                self.objects[name]={"name":name,"x":0.0,"y":0.0,"vx":0.0,"vy":0.0,"ax":0.0,"ay":0.0,"sprite":None,"visible":True,"size":[32.0,32.0],"color":"#50A0F0","physics":False,"collisions":True,"friction":0.0,"on_ground":False};i+=1;continue
+                self.objects[name]={"name":name,"x":0.0,"y":0.0,"vx":0.0,"vy":0.0,"ax":0.0,"ay":0.0,"sprite":None,"visible":True,"size":[32.0,32.0],"color":"#50A0F0","physics":False,"collisions":True,"friction":0.0,"on_ground":False,"groups":[]};i+=1;continue
             if line.startswith("Velocidad de ") and " = " in line:
                 target,expr=line[len("Velocidad de "):].split(" = ",1);parts=self._split_args(expr)
                 if len(parts)!=2 or target.strip() not in self.objects:raise GrafisriptError(f"Línea {ln}: Velocidad requiere objeto y dos valores.")
