@@ -179,6 +179,11 @@ Actualizar fisica = 0.5
     try { constantes.ejecutar("Cambiar Maximo = 11"); }
     catch (const Error&) { constante_rechazada = true; }
     assert(constante_rechazada);
+    constantes.ejecutar("Crear lista Items = [\"a\"]");
+    bool lista_constante_rechazada = false;
+    try { constantes.ejecutar("Añadir \"b\" a Items"); }
+    catch (const Error&) { lista_constante_rechazada = true; }
+    assert(lista_constante_rechazada);
 
     Runtime entradas("test-project");
     std::vector<std::string> respuestas={"27.5","si"};
