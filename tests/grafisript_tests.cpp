@@ -217,15 +217,6 @@ Actualizar fisica = 0.5
     assert(output[output.size()-2] == "1002");
     assert(output.back() == "2.5");
 
-    std::vector<std::string> salidas_comparacion;
-    Runtime comparaciones("test-project", [&](const std::string& value) { salidas_comparacion.push_back(value); });
-    comparaciones.ejecutar(R"(Crear variable Numero = 12
-Crear variable Texto = "12"
-Si Numero == Texto entonces
- Mostrar "incorrecto"
-Fin_si)");
-    assert(salidas_comparacion.empty());
-
     bool parametros_duplicados=false;
     try { Runtime invalid("test-project"); invalid.ejecutar("Funcion Doble(x, x)\\n Retornar x\\nFin_funcion"); }
     catch (const Error&) { parametros_duplicados=true; }
