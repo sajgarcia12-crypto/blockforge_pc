@@ -105,12 +105,15 @@ class Runtime:
                 if name in self.variables:raise GrafisriptError(f"Línea {ln}: nombre ya definido: {name}")
                 self.variables[name]=self._eval(expr,depth);self.constants.add(name);i+=1;continue
             if line.startswith("Crear variable ") and "=" in line:
-                name,expr=line[14:].split("=",1);name=name.strip();self.variables[name]=self._eval(expr,depth);i+=1;continue
+                name,expr=line[14:].split("=",1);name=name.strip()
+                if name not in self.variables:self.variables[name]=self._eval(expr,depth)
+                i+=1;continue
             if line.startswith(("Crear numero ","Crear texto ","Crear booleano ","Crear lista ","Crear diccionario ")) and "=" in line:
                 typ,rest=line.split(" ",2)[1:];name,expr=rest.split("=",1);name=name.strip();value=self._eval(expr,depth)
                 expected={"numero":(int,float),"texto":(str,),"booleano":(bool,),"lista":(list,),"diccionario":(dict,)}[typ]
                 if not isinstance(value,expected) or (typ=="numero" and isinstance(value,bool)):raise GrafisriptError(f"Línea {ln}: valor incompatible para tipo {typ}.")
-                self.variables[name]=value;i+=1;continue
+                if name not in self.variables:self.variables[name]=value
+                i+=1;continue
             if line.startswith("Cambiar ") and "=" in line:
                 name,expr=line[8:].split("=",1);name=name.strip()
                 if name in self.constants:raise GrafisriptError(f"Línea {ln}: no se puede cambiar la constante {name}.")
