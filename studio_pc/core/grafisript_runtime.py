@@ -19,6 +19,13 @@ def _size_xy(value, default=32.0):
     if not all(math.isfinite(v) and 0 < v <= 8192 for v in (width, height)):
         raise GrafisriptError("El tamaño del objeto está fuera de rango.")
     return width, height
+def _list_item_text(value):
+    """Grafisript lists use text entries in both the Python and C++ runtimes."""
+    if isinstance(value,bool):return "Verdadero" if value else "Falso"
+    if isinstance(value,(list,tuple)):return ", ".join(_list_item_text(item) for item in value)
+    if isinstance(value,dict):return ", ".join(f"{_list_item_text(k)}: {_list_item_text(v)}" for k,v in value.items())
+    return str(value)
+
 def _finite_tree(value):
     if isinstance(value,float):return math.isfinite(value)
     if isinstance(value,(list,tuple)):return all(_finite_tree(v) for v in value)
@@ -183,7 +190,7 @@ class Runtime:
             try:value=ast.literal_eval(str(raw))
             except (ValueError,SyntaxError) as exc:raise GrafisriptError(f"Línea {line}: entrada para {name} no es un literal válido.") from exc
             self._validate_assignment(name,value,line)
-            return value
+            return [_list_item_text(item) for item in value] if typ=="lista" else value
         return raw
 
     def _validate_assignment(self,name,value,line):
@@ -237,7 +244,9 @@ class Runtime:
             if line.startswith("Crear constante ") and "=" in line:
                 name,expr=line[15:].split("=",1);name=name.strip()
                 if name in self.variables:raise GrafisriptError(f"Línea {ln}: nombre ya definido: {name}")
-                self.variables[name]=self._eval(expr,depth);self.constants.add(name);i+=1;continue
+                value=self._eval(expr,depth)
+                if isinstance(value,list):value=[_list_item_text(item) for item in value]
+                self.variables[name]=value;self.constants.add(name);i+=1;continue
             if line.startswith("Crear variable ") and "=" in line:
                 name,expr=line[14:].split("=",1);name=name.strip()
                 if name not in self.variables:self.variables[name]=self._eval(expr,depth)
@@ -248,6 +257,7 @@ class Runtime:
                 if not isinstance(value,expected) or (typ=="numero" and isinstance(value,bool)):raise GrafisriptError(f"Línea {ln}: valor incompatible para tipo {typ}.")
                 if name in self.variables:raise GrafisriptError(f"Línea {ln}: variable ya declarada: {name}")
                 if typ=="numero" and not math.isfinite(float(value)):raise GrafisriptError(f"Línea {ln}: número debe ser finito.")
+                if typ=="lista":value=[_list_item_text(item) for item in value]
                 self.variables[name]=value;self.variable_types[name]=typ
                 i+=1;continue
             if line.startswith("Cambiar ") and "=" in line:
@@ -387,7 +397,7 @@ class Runtime:
             if line.startswith("Crear lista ") and "=" in line:
                 name,expr=line[len("Crear lista "):].split("=",1);value=self._eval(expr,depth)
                 if not isinstance(value,list):raise GrafisriptError(f"Línea {ln}: se esperaba una lista.")
-                self.variables[name.strip()]=value;i+=1;continue
+                self.variables[name.strip()]=[_list_item_text(item) for item in value];i+=1;continue
             if line.startswith("Añadir ") and " al grupo " in line:
                 target,group=line[len("Añadir "):].split(" al grupo ",1);target=target.strip();group=str(self._eval(group,depth))
                 if target not in self.objects:raise GrafisriptError(f"Línea {ln}: objeto inexistente: {target}")
@@ -405,12 +415,12 @@ class Runtime:
                 value,target=line[len("Añadir "):].split(" a ",1);target=target.strip()
                 if target in self.constants:raise GrafisriptError(f"Línea {ln}: constante inmutable: {target}")
                 if target not in self.variables or not isinstance(self.variables[target],list):raise GrafisriptError(f"Línea {ln}: destino no es una lista.")
-                self.variables[target].append(self._eval(value,depth));i+=1;continue
+                self.variables[target].append(_list_item_text(self._eval(value,depth)));i+=1;continue
             if line.startswith("Quitar ") and " de " in line:
                 value,target=line[len("Quitar "):].split(" de ",1);target=target.strip()
                 if target in self.constants:raise GrafisriptError(f"Línea {ln}: constante inmutable: {target}")
                 if target not in self.variables or not isinstance(self.variables[target],list):raise GrafisriptError(f"Línea {ln}: destino no es una lista.")
-                item=self._eval(value,depth)
+                item=_list_item_text(self._eval(value,depth))
                 if item in self.variables[target]:self.variables[target].remove(item)
                 i+=1;continue
             if line.startswith("Crear carpeta "):
