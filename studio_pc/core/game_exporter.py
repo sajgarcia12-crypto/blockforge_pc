@@ -24,6 +24,14 @@ def prepare_bundle(project_root, snapshot, output_dir, target=None):
     for scene in scenes:
         if not isinstance(scene,dict) or not isinstance(scene.get("objects",[]),list):
             raise ValueError("Hay una escena con formato inválido.")
+    from .script_scene_host import ScriptSceneHost
+    script_errors=[]
+    for scene in scenes:
+        check_objects=[dict(o) for o in scene.get("objects",[])]
+        check=ScriptSceneHost(check_objects,scripts,project_root=str(root),scene_name=scene.get("name","Principal"))
+        script_errors.extend(check.start())
+    if script_errors:
+        raise ValueError("Errores de scripts detectados antes de exportar:\\n"+"\\n".join(script_errors))
     missing=[]
     resources=root/"Recursos"
     def copy_resources():
