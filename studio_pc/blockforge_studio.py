@@ -750,7 +750,10 @@ class Studio(tk.Tk):
             if len(objects)>0:
                 for idx,o in enumerate(objects):
                     if not isinstance(o.get("x"),(int,float)) or not isinstance(o.get("y"),(int,float)):issues.append(f"Objeto {idx+1}: posición inválida")
-                    if o.get("size",48)<=0:issues.append(f"Objeto {idx+1}: tamaño no válido")
+                    raw_size=o.get("size",48)
+                    dimensions=raw_size if isinstance(raw_size,(list,tuple)) else (raw_size,raw_size)
+                    if len(dimensions)!=2 or any(isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) or value<=0 for value in dimensions):
+                        issues.append(f"Objeto {idx+1}: tamaño no válido")
             if camera_cfg.get("follow",True):
                 camera_target_name=next((runtime.camera_target for runtime in script_host.runtimes.values() if runtime.camera_target),None)
                 camera_target=next((obj for obj in objects if str(obj.get("name",""))==camera_target_name),p)
