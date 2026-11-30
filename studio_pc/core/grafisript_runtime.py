@@ -103,6 +103,10 @@ class Runtime:
             if line=="Detener sonido":
                 if self.audio_player:self.audio_player(None)
                 i+=1;continue
+            if line.startswith("Poner_texto:"):
+                text=line[len("Poner_texto:"):].strip()
+                if text.startswith("(") and text.endswith(")"):text=text[1:-1].strip()
+                self.output.append(self._eval(text,depth));i+=1;continue
             if line.startswith("Mostrar ") and not line.startswith("Mostrar posición de "):
                 self.output.append(self._eval(line[8:],depth));i+=1;continue
             if line.startswith("Crear constante ") and "=" in line:
