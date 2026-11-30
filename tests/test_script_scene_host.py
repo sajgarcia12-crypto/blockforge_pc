@@ -1,4 +1,6 @@
 import unittest
+import tempfile
+from pathlib import Path
 
 from studio_pc.core.script_scene_host import ScriptSceneHost
 
@@ -44,6 +46,22 @@ class ScriptSceneHostTests(unittest.TestCase):
         self.assertEqual(host.start(), [])
         host.update(0.25, {"Tecla_Derecha": True})
         self.assertEqual(host.runtimes["Control"].variables["Posicion"], 25)
+
+    def test_relative_sprite_path_resolves_inside_project_resources(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sprite = Path(folder) / "Recursos" / "Sprites" / "hero.png"
+            sprite.parent.mkdir(parents=True)
+            sprite.write_bytes(b"sprite-placeholder")
+            scene = [{
+                "name": "Heroe", "attached_script": "Sprite",
+                "script_enabled": True,
+            }]
+            host = ScriptSceneHost(
+                scene, {"Sprite": 'Cambiar sprite de Heroe a "hero.png"'},
+                project_root=folder,
+            )
+            self.assertEqual(host.start(), [])
+            self.assertEqual(scene[0]["sprite"], str(sprite.resolve()))
 
     def test_camera_follow_target_is_exposed_to_preview(self):
         scene = [
