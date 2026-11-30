@@ -1,0 +1,25 @@
+name: Probar exportación de juego Linux
+
+on:
+  push:
+    branches:
+      - feature/editor-ui-reference
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalar Tk y entorno de pruebas
+        run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb
+      - name: Instalar dependencias de exportación
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Compilar y abrir juego de prueba Linux
+        run: xvfb-run -a python tools/smoke_export_game.py
