@@ -77,6 +77,27 @@ class ScriptSceneHostTests(unittest.TestCase):
         self.assertEqual(len(scene), 2)
         self.assertEqual((scene[1]["name"], scene[1]["x"], scene[1]["y"]), ("Moneda", 40, 50))
 
+    def test_live_input_can_control_scene_object_velocity(self):
+        scene = [{
+            "name": "Heroe", "vx": 0, "vy": 0,
+            "attached_script": "Control", "script_enabled": True,
+        }]
+        source = (
+            "Funcion Actualizar(delta)\n"
+            " Si Tecla_Derecha entonces\n"
+            "  Velocidad Heroe = 220, 0\n"
+            " Si_no\n"
+            "  Velocidad Heroe = 0, 0\n"
+            " Fin_si\n"
+            "Fin_funcion"
+        )
+        host = ScriptSceneHost(scene, {"Control": source})
+        self.assertEqual(host.start(), [])
+        host.update(1 / 60, {"Tecla_Derecha": True})
+        self.assertEqual(scene[0]["vx"], 220)
+        host.update(1 / 60, {"Tecla_Derecha": False})
+        self.assertEqual(scene[0]["vx"], 0)
+
     def test_script_can_jump_using_grounded_state_and_live_input(self):
         scene = [{
             "name": "Heroe", "x": 0, "y": 0, "vx": 0, "vy": 0,
