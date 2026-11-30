@@ -269,4 +269,13 @@ Fallar()
   with self.assertRaisesRegex(GrafisriptError,"no finito"):
    Runtime().run("Mostrar 1e308 * 1e308")
 
+ def test_scene_transition_request_command(self):
+  rt=Runtime(initial_scene="Inicio")
+  rt.run('Transicion a "Nivel 2"')
+  self.assertEqual(rt.transition_request,{"scene":"Nivel 2","fade_seconds":0.35})
+
+ def test_scene_transition_request_rejects_empty_destination(self):
+  with self.assertRaisesRegex(GrafisriptError,"destino de transición vacío"):
+   Runtime().run('Transicion a ""')
+
  if __name__=='__main__':unittest.main()
