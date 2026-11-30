@@ -53,6 +53,24 @@ class RuntimeTests(unittest.TestCase):
  def test_scene_object_groups_are_preserved_and_removable(self):
   rt=Runtime(scene_objects=[{"name":"Heroe","groups":["Jugadores"]}])
   self.assertEqual(rt.run('Mostrar grupo "Jugadores"\nQuitar Heroe del grupo "Jugadores"\nMostrar grupo "Jugadores"'),"Heroe\n")
+ def test_scene_initial_numeric_properties_must_be_finite(self):
+  scene=[{"name":"Bad","x":float("nan")}]
+  with self.assertRaisesRegex(GrafisriptError,"número finito"):
+   Runtime(scene_objects=scene).run("")
+
+ def test_scene_initial_size_is_validated(self):
+  scene=[{"name":"Bad","size":[float("inf"),32]}]
+  with self.assertRaisesRegex(GrafisriptError,"fuera de rango"):
+   Runtime(scene_objects=scene).run("")
+
+ def test_gravity_rejects_infinity(self):
+  with self.assertRaisesRegex(GrafisriptError,"Número no finito"):
+   Runtime().run("Gravedad = 1e309")
+
+ def test_size_rejects_infinity(self):
+  with self.assertRaisesRegex(GrafisriptError,"Número no finito"):
+   Runtime(scene_objects=[{"name":"Heroe"}]).run("Tamaño Heroe = 1e309, 20")
+
  def test_scene_duplicate_names_are_rejected(self):
   scene=[{"name":"Heroe","x":0,"y":0},{"name":"Heroe","x":10,"y":10}]
   with self.assertRaises(GrafisriptError):Runtime(scene_objects=scene).run("")
