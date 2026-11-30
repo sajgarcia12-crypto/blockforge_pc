@@ -1,5 +1,6 @@
 """Bridge between attached Grafisript programs and the live PC game scene."""
 from pathlib import Path
+from copy import deepcopy
 
 from .grafisript_runtime import Runtime, GrafisriptError
 
@@ -122,6 +123,7 @@ class ScriptSceneHost:
         for script_name in missing:
             self.errors.append(f"Script {script_name}: no existe en el proyecto.")
         for script_name in names:
+            scene_before = deepcopy(self.scene_objects)
             try:
                 runtime = Runtime(
                     scene_objects=self.scene_objects,
@@ -136,12 +138,18 @@ class ScriptSceneHost:
                 self._sync_runtime_to_scene(runtime)
             except Exception as exc:
                 self.runtimes.pop(script_name, None)
-                self.errors.append(f"Script {script_name}: {exc}")
+                self.scene_objects[:] = scene_before
+                for obj in self.scene_objects:
+                    if obj.get("attached_script") == script_name:
+                        obj["script_enabled"] = False
+                self.errors.append(f"Script {script_name}: {exc} | Auto-recuperación: se revirtió la escena y se desactivó el script fallido.")
         return list(self.errors)
     def update(self, delta, inputs=None, now=None):
         """Run frame callbacks and apply their object changes to the live scene."""
         inputs = dict(inputs or {})
         for script_name, runtime in list(self.runtimes.items()):
+            scene_before = deepcopy(self.scene_objects)
+            runtime_before = deepcopy(runtime.variables)
             try:
                 self._sync_scene_to_runtime(runtime)
                 runtime.variables.update(inputs)
@@ -152,6 +160,11 @@ class ScriptSceneHost:
                     self._invoke(runtime, "Actualizar", float(delta))
                 self._sync_runtime_to_scene(runtime)
             except Exception as exc:
-                self.errors.append(f"Script {script_name}: {exc}")
+                self.scene_objects[:] = scene_before
+                runtime.variables = runtime_before
+                self.errors.append(f"Script {script_name}: {exc} | Auto-recuperación: se revirtió el último frame, se restauraron variables y se desactivó el script.")
                 self.runtimes.pop(script_name, None)
+                for obj in self.scene_objects:
+                    if obj.get("attached_script") == script_name:
+                        obj["script_enabled"] = False
         return list(self.errors)
