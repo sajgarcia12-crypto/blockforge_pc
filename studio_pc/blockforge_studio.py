@@ -153,7 +153,7 @@ class Studio(tk.Tk):
         top=tk.Frame(self,bg="#10141c",height=44);top.pack(fill="x")
         tk.Label(top,text="◆ BLOCKFORGE",font=("Segoe UI",15,"bold"),bg="#10141c",fg=ACCENT).pack(side="left",padx=12)
         tk.Label(top,text="STUDIO PC",font=("Segoe UI",9,"bold"),bg="#10141c",fg=TEXT).pack(side="left",padx=2)
-        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Script",self.run_code),("▶ Probar escena",self.start_scene_preview),("Controles",self.configure_controls),("Importar",self.import_asset),("Fondo",self.import_background),("🔊 Audio",self.open_audio_controls),("Código: mostrar/ocultar",self.toggle_code_dock),("Pantalla completa",self.toggle_fullscreen)]:
+        for label,cmd in [("⌂ Inicio",self.volver_inicio),("Nuevo",self.new_project),("Abrir",self.open_project),("Guardar",self.save_project),("Autoguardar ahora",self.autosave_now),("▶ Consola",self.run_code),("▶ Probar escena",self.start_scene_preview),("Controles",self.configure_controls),("Importar",self.import_asset),("Fondo",self.import_background),("🔊 Audio",self.open_audio_controls),("Código: mostrar/ocultar",self.toggle_code_dock),("Pantalla completa",self.toggle_fullscreen)]:
             tk.Button(top,text=label,command=cmd,bg=PANEL2,fg=TEXT,activebackground=ACCENT,relief="flat",
                      font=("Segoe UI",9),padx=10,pady=5).pack(side="left",padx=4,pady=4)
         self.modebar=tk.Frame(top,bg="#10141c");self.modebar.pack(side="right",padx=10)
@@ -1817,7 +1817,7 @@ class Studio(tk.Tk):
         self.object_script_choice=tk.StringVar(value="Principal")
         self.object_script_combo=ttk.Combobox(header,textvariable=self.object_script_choice,state="readonly",width=24)
         self.object_script_combo.pack(side="left",padx=5);self.object_script_combo.bind("<<ComboboxSelected>>",lambda e:self.load_scripts_panel())
-        for label,command in [("+ Crear script",self.new_script),("Guardar",self.save_script),("Asignar",self.assign_script_to_object),("Quitar",self.remove_script_from_object),("▶ Ejecutar",self.run_script_panel)]:
+        for label,command in [("+ Crear script",self.new_script),("Guardar",self.save_script),("Asignar",self.assign_script_to_object),("Quitar",self.remove_script_from_object),("▶ Consola",self.run_script_panel),("▶ Probar escena",self.start_scene_preview)]:
             tk.Button(header,text=label,command=command,bg=PANEL2,fg=TEXT,relief="flat").pack(side="left",padx=3,pady=4)
         body=tk.PanedWindow(outer,orient="horizontal",bg=BG,sashwidth=5);body.pack(fill="both",expand=True,pady=5)
         listframe=tk.Frame(body,bg=PANEL,width=210);editframe=tk.Frame(body,bg="#10141c")
