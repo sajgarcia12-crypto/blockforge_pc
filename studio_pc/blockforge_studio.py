@@ -551,6 +551,21 @@ class Studio(tk.Tk):
             nonlocal velocities,last,collision_pairs,issues,frame_count,fps_value,fps_epoch,camera_x,camera_y,particles
             if not win.winfo_exists():return
             now=time.time();dt=min(now-last,.04);last=now
+            # Ejecuta el script asociado a cada objeto dentro de la prueba, actualizando estado del mundo.
+            for scripted_obj in objects:
+                script_name=scripted_obj.get("attached_script")
+                if scripted_obj.get("script_enabled",True) and script_name in self.scripts:
+                    try:
+                        script_runtime=Runtime(scene_objects=objects,audio_player=self._play_audio_from_script)
+                        script_runtime.run(self.scripts[script_name])
+                        state=script_runtime.objects.get(str(scripted_obj.get("name","")),{})
+                        for prop in ("x","y","vx","vy","sprite","visible","physics","collisions","gravity","friction","size","color"):
+                            if prop in state:scripted_obj[prop]=state[prop]
+                        vel=velocities.setdefault(objects.index(scripted_obj),[0.0,0.0])
+                        if "vx" in scripted_obj:vel[0]=float(scripted_obj.get("vx",0))
+                        if "vy" in scripted_obj:vel[1]=float(scripted_obj.get("vy",0))
+                    except Exception as script_error:
+                        issues.append(f"Script {script_name}: {script_error}")
             collision_pairs=set();issues=[];p=objects[player_index]
             player_velocity=velocities.setdefault(player_index,[0.0,0.0])
             direction=(1 if keys.intersection(right_keys) else 0)-(1 if keys.intersection(left_keys) else 0)
@@ -1499,7 +1514,8 @@ class Studio(tk.Tk):
     def _sync_scripts_panel(self):
         if hasattr(self,"script_panel_editor") and self.current_script in self.scripts:
             self.scripts[self.current_script]=self.script_panel_editor.get("1.0","end-1c")
-            if hasattr(self,"code"):self._sync_current_script()
+            if hasattr(self,"code"):
+                self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[self.current_script])
 
     def run_script_panel(self):
         self._sync_scripts_panel()
