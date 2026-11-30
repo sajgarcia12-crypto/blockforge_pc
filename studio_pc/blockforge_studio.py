@@ -2064,6 +2064,7 @@ class Studio(tk.Tk):
     def new_project(self):
         folder=filedialog.askdirectory(title="Selecciona la carpeta para tu proyecto")
         if not folder:return
+        if not self._confirm_unsaved_changes("crear un proyecto nuevo"):return
         self.project=Path(folder);self.preparar_estructura_proyecto(self.project)
         self.registrar_proyecto_reciente(self.project)
         self.set_status("Proyecto creado en "+folder)
@@ -2071,7 +2072,10 @@ class Studio(tk.Tk):
         folder=filedialog.askdirectory(title="Abrir carpeta de proyecto")
         if folder:self.abrir_proyecto_desde_ruta(folder)
     def abrir_proyecto_desde_ruta(self, folder):
-        self.project=Path(folder);self.project.mkdir(parents=True,exist_ok=True)
+        target=Path(folder).resolve()
+        if self.project is not None and Path(self.project).resolve()!=target:
+            if not self._confirm_unsaved_changes("abrir otro proyecto"):return False
+        self.project=target;self.project.mkdir(parents=True,exist_ok=True)
         self.set_status("Proyecto abierto: "+str(self.project))
         self.scene_objects=[];self.selected_object=None;self.assets=[];self.asset_tree.delete(*self.asset_tree.get_children())
         p=self.project/"Proyecto.blockforge.json"
@@ -2109,6 +2113,27 @@ class Studio(tk.Tk):
         self.registrar_proyecto_reciente(self.project)
         if recovery_selected:
             self.save_project(auto=False)
+        self._saved_snapshot=self._snapshot_signature()
+        return True
+    def _snapshot_signature(self):
+        return json.dumps(self._project_snapshot(),ensure_ascii=False,sort_keys=True)
+
+    def _confirm_unsaved_changes(self,action="continuar"):
+        if self.project is None or getattr(self,"_saved_snapshot",None) is None:
+            return True
+        try:current=self._snapshot_signature()
+        except Exception:return True
+        if current==self._saved_snapshot:return True
+        decision=messagebox.askyesnocancel(
+            "Cambios sin guardar",
+            f"Hay cambios desde el último guardado. ¿Quieres guardar antes de {action}?",
+            parent=self
+        )
+        if decision is None:return False
+        if decision:return bool(self.save_project())
+        self._saved_snapshot=current
+        return True
+
     def _project_snapshot(self):
         self.sprite_animations[self.current_animation]=self.frames
         self._store_current_scene()
@@ -2176,6 +2201,7 @@ class Studio(tk.Tk):
                 if script_name and not any(c in script_name for c in '/\\:*?"<>|'):
                     self._atomic_write(scripts_folder/(script_name+".grafi"),script_content)
             self.registrar_proyecto_reciente(self.project)
+            self._saved_snapshot=json.dumps(data,ensure_ascii=False,sort_keys=True)
             try:recovery_file.unlink()
             except OSError:pass
             self.set_status(("Autoguardado completado · " if auto else "Proyecto guardado · ")+str(self.project))
