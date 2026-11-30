@@ -168,6 +168,10 @@ class RuntimeTests(unittest.TestCase):
   with self.assertRaisesRegex(GrafisriptError,"conserva el tipo numero"):
    Runtime().run('Crear numero Vida = 3\nCambiar Vida = "mucho"')
 
+ def test_sum_rejects_overflow_in_untyped_variables(self):
+  with self.assertRaisesRegex(GrafisriptError,"números no finitos"):
+   Runtime().run("Crear variable X = 1e308\nSumar 1e308 a X")
+
  def test_typed_number_rejects_nonfinite_assignment(self):
   with self.assertRaises(GrafisriptError):
    Runtime().run("Crear numero Valor = 1e309")
