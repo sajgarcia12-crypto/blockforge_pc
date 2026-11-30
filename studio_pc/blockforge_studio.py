@@ -499,8 +499,23 @@ class Studio(tk.Tk):
         def rect(o):return hitbox_rect(o)
         def overlaps(a,b):return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
         def reset():
-            nonlocal objects,velocities,collision_pairs,issues
-            objects=[dict(o) for o in originals];velocities={i:[0.0,0.0] for i in range(len(objects))};grounded.clear();collision_pairs=set();issues=[];keys.clear();draw()
+            nonlocal objects,velocities,collision_pairs,issues,script_host,player_index,particles,particle_emitters,camera_x,camera_y
+            objects=[dict(o) for o in originals]
+            player_index=next((i for i,o in enumerate(objects) if o.get("is_player")),0)
+            velocities={i:[float(o.get("vx",0)),float(o.get("vy",0))] for i,o in enumerate(objects)}
+            grounded.clear();collision_pairs=set();issues=[];keys.clear();particles=[]
+            particle_emitters=[dict(e) for e in self.scenes[runtime_scene_index[0]].get("particle_emitters",[])]
+            script_host=ScriptSceneHost(
+                objects,self.scripts,audio_player=self._play_audio_from_script,
+                project_root=self.project or Path.cwd(),
+                scene_name=self.scenes[runtime_scene_index[0]].get("name","Principal")
+            )
+            issues.extend(script_host.start())
+            for index,obj in enumerate(objects):
+                velocities[index]=[float(obj.get("vx",0)),float(obj.get("vy",0))]
+            camera_x=objects[player_index].get("x",0)+objects[player_index].get("size",48)/2
+            camera_y=objects[player_index].get("y",0)+objects[player_index].get("size",48)/2
+            draw()
         def draw():
             if not win.winfo_exists():return
             canvas.delete("all");w=max(canvas.winfo_width(),400);h=max(canvas.winfo_height(),300);ground_y=world_ground
