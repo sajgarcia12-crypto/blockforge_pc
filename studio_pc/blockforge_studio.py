@@ -488,7 +488,7 @@ class Studio(tk.Tk):
         dialog.wait_window()
 
     def start_scene_preview(self):
-        self._sync_scripts_panel()
+        self._sync_active_script_editor()
         if not self.scene_objects:
             messagebox.showinfo("Prueba de escena","Crea al menos un objeto para probar la escena.");return
         win=tk.Toplevel(self);win.title("BlockForge · Prueba y diagnóstico");win.geometry("1100x720");win.minsize(640,420);win.configure(bg=BG)
@@ -1550,13 +1550,28 @@ class Studio(tk.Tk):
 
     def _sync_current_script(self):
         if hasattr(self,"code") and self.current_script:
-            self.scripts[self.current_script]=self.code.get("1.0","end-1c")
+            source=self.code.get("1.0","end-1c")
+            self.scripts[self.current_script]=source
+            if hasattr(self,"script_panel_editor"):
+                current=self.script_panel_editor.get("1.0","end-1c")
+                if current!=source:
+                    self.script_panel_editor.delete("1.0","end")
+                    self.script_panel_editor.insert("1.0",source)
+
+    def _sync_active_script_editor(self):
+        if (hasattr(self,"tabs") and hasattr(self,"scripts_tab")
+                and self.tabs.select()==str(self.scripts_tab)):
+            self._sync_scripts_panel()
+        else:
+            self._sync_current_script()
 
     def change_script(self,event=None):
         target=self.script_choice.get()
         if target not in self.scripts or target==self.current_script:return
         self._sync_current_script();self.current_script=target
         self.code.delete("1.0","end");self.code.insert("1.0",self.scripts[target])
+        if hasattr(self,"script_panel_editor"):
+            self.script_panel_editor.delete("1.0","end");self.script_panel_editor.insert("1.0",self.scripts[target])
 
     def new_script(self):
         self._sync_current_script()
@@ -1832,7 +1847,10 @@ class Studio(tk.Tk):
         self.execute_script_console(self.scripts.get(self.current_script,""),self.current_script)
 
     def open_object_scripts(self):
+        self._sync_current_script()
         self.tabs.select(self.scripts_tab);self.refresh_scripts_panel()
+        self.script_panel_editor.delete("1.0","end")
+        self.script_panel_editor.insert("1.0",self.scripts.get(self.current_script,""))
 
     def build_nodes(self):
         head=tk.Frame(self.nodes_tab,bg=PANEL);head.pack(fill="x")
@@ -2176,8 +2194,7 @@ class Studio(tk.Tk):
     def _project_snapshot(self):
         self.sprite_animations[self.current_animation]=self.frames
         self._store_current_scene()
-        self._sync_current_script()
-        self._sync_scripts_panel()
+        self._sync_active_script_editor()
         return {"nombre":self.project.name,"grafisript":self.code.get("1.0","end-1c"),"scripts":self.scripts,"current_script":self.current_script,"assets":self.assets,"scene_objects":self.scene_objects,"scenes":self.scenes,"current_scene":self.current_scene,"fps":self.fps.get(),"frames":self.frames,"sprite_animations":self.sprite_animations,"current_animation":self.current_animation,"animation_fps":self.animation_fps,"animation_loop":bool(self.loop_var.get()) if hasattr(self,"loop_var") else True,"controls":self._sanitize_controls(getattr(self,"controls_settings",None)),"nodes":getattr(self,"node_data",[]),"node_links":getattr(self,"node_links",[]),"version":"prototipo-0.6-nodes-physics"}
 
     @staticmethod
