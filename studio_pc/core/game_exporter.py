@@ -37,8 +37,10 @@ def prepare_bundle(project_root, snapshot, output_dir, target=None):
     script_errors=[]
     for scene in scenes:
         check_objects=copy.deepcopy(scene.get("objects",[]))
-        check=ScriptSceneHost(check_objects,scripts,project_root=str(root),scene_name=scene.get("name","Principal"))
-        script_errors.extend(check.start())
+        check=ScriptSceneHost(check_objects,scripts,audio_player=lambda _path: None,project_root=str(root),scene_name=scene.get("name","Principal"))
+        check.start()
+        check.update(0.0,{"Tecla_Izquierda":False,"Tecla_Derecha":False,"Tecla_Saltar":False},now=0.0)
+        script_errors.extend(check.errors)
     if script_errors:
         raise ValueError("Errores de scripts detectados antes de exportar:\\n"+"\\n".join(script_errors))
     missing=[]
