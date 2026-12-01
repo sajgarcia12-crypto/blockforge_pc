@@ -29,6 +29,15 @@ class ExportedGameAudioTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"dentro del juego"):
                 callback("../outside.wav")
 
+class ObjectScriptControlTests(unittest.TestCase):
+    def test_disabled_or_missing_object_script_does_not_block_native_controls(self):
+        from runtime_juego import object_script_controls
+        host=SimpleNamespace(runtimes={"PlayerScript":object()})
+        self.assertTrue(object_script_controls({"attached_script":"PlayerScript","script_enabled":True},host))
+        self.assertFalse(object_script_controls({"attached_script":"PlayerScript","script_enabled":False},host))
+        self.assertFalse(object_script_controls({"attached_script":"Missing","script_enabled":True},host))
+        self.assertFalse(object_script_controls({},host))
+
 class RuntimeSceneLookupTests(unittest.TestCase):
     def test_scene_transition_target_resolves_by_name(self):
         game=SimpleNamespace(scenes=[{"name":"Inicio"},{"name":"Nivel 2"}])
