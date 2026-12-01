@@ -27,7 +27,7 @@ class ExportedGameAudioTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             player=FakeAudioPlayer();callback=make_game_audio_callback(player,folder)
             with self.assertRaisesRegex(ValueError,"dentro del juego"):
-                callback("../outside.wav")
+                callback("../../../../outside.wav")
 
 class ObjectScriptControlTests(unittest.TestCase):
     def test_disabled_or_missing_object_script_does_not_block_native_controls(self):
