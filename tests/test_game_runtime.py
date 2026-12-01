@@ -14,10 +14,10 @@ class ExportedGameAudioTests(unittest.TestCase):
     def test_relative_audio_path_resolves_inside_export_bundle(self):
         from runtime_juego import make_game_audio_callback
         with tempfile.TemporaryDirectory() as folder:
-            audio=Path(folder)/"Recursos"/"Otros"/"click.wav"
+            audio=Path(folder)/"Recursos"/"Audio"/"click.wav"
             audio.parent.mkdir(parents=True);audio.write_bytes(b"wav fixture")
             player=FakeAudioPlayer();callback=make_game_audio_callback(player,folder)
-            callback("Recursos/Otros/click.wav")
+            callback("click.wav")
             self.assertEqual(player.played,[(str(audio.resolve()),1.0)])
             callback(None)
             self.assertEqual(player.stops,1)
