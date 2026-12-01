@@ -4,6 +4,31 @@ from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"studio_pc"))
 from runtime_juego import Game, clamp_camera_center, find_transition_zone_request
 
+class FakeAudioPlayer:
+    def __init__(self):self.played=[];self.stops=0
+    def play(self,path,volume=1.0):self.played.append((path,volume))
+    def stop(self):self.stops+=1
+
+
+class ExportedGameAudioTests(unittest.TestCase):
+    def test_relative_audio_path_resolves_inside_export_bundle(self):
+        from runtime_juego import make_game_audio_callback
+        with tempfile.TemporaryDirectory() as folder:
+            audio=Path(folder)/"Recursos"/"Otros"/"click.wav"
+            audio.parent.mkdir(parents=True);audio.write_bytes(b"wav fixture")
+            player=FakeAudioPlayer();callback=make_game_audio_callback(player,folder)
+            callback("Recursos/Otros/click.wav")
+            self.assertEqual(player.played,[(str(audio.resolve()),1.0)])
+            callback(None)
+            self.assertEqual(player.stops,1)
+
+    def test_audio_path_cannot_escape_export_bundle(self):
+        from runtime_juego import make_game_audio_callback
+        with tempfile.TemporaryDirectory() as folder:
+            player=FakeAudioPlayer();callback=make_game_audio_callback(player,folder)
+            with self.assertRaisesRegex(ValueError,"dentro del juego"):
+                callback("../outside.wav")
+
 class RuntimeSceneLookupTests(unittest.TestCase):
     def test_scene_transition_target_resolves_by_name(self):
         game=SimpleNamespace(scenes=[{"name":"Inicio"},{"name":"Nivel 2"}])
