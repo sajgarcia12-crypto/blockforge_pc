@@ -571,7 +571,7 @@ class Studio(tk.Tk):
         def reset():
             nonlocal objects,velocities,collision_pairs,issues,script_host,player_index,particles,particle_emitters,camera_x,camera_y
             objects=[dict(o) for o in originals]
-            player_index=next((i for i,o in enumerate(objects) if o.get("is_player")),0)
+            player_index=next((i for i,o in enumerate(objects) if o.get("is_player")),next((i for i,o in enumerate(objects) if o.get("sprite_role")=="Jugador"),0))
             velocities={i:[float(o.get("vx",0)),float(o.get("vy",0))] for i,o in enumerate(objects)}
             grounded.clear();collision_pairs=set();issues=[];keys.clear();particles=[]
             particle_emitters=[dict(e) for e in self.scenes[runtime_scene_index[0]].get("particle_emitters",[])]
@@ -709,12 +709,12 @@ class Studio(tk.Tk):
                         nonlocal objects,originals,player_index,velocities,camera_cfg,camera_zoom,camera_x,camera_y,world_width,world_height,world_ground,transition_overlay,script_host,issues
                         if not win.winfo_exists():return
                         objects=next_objects;originals=[dict(o) for o in next_objects]
-                        player_index=next((i for i,o in enumerate(objects) if o.get("is_player")),0)
+                        player_index=next((i for i,o in enumerate(objects) if o.get("is_player")),next((i for i,o in enumerate(objects) if o.get("sprite_role")=="Jugador"),0))
                         velocities={i:[float(o.get("vx",0)),float(o.get("vy",0))] for i,o in enumerate(objects)};grounded.clear()
                         camera_cfg=dict(self.scenes[target].get("camera",{"follow":True,"smooth":8.0,"zoom":1.0,"bounds":True,"world_width":2000.0,"world_height":600.0}))
                         camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
                         world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
-                        camera_x,camera_y=object_center(objects[0])
+                        camera_x,camera_y=object_center(objects[player_index])
                         runtime_scene_index[0]=target
                         script_host=ScriptSceneHost(
                             objects,self.scripts,audio_player=self._play_audio_from_script,
@@ -766,7 +766,7 @@ class Studio(tk.Tk):
                 next_objects=[dict(o) for o in self.scenes[target_scene].get("objects",[])] if target_scene is not None else []
                 if target_scene is not None and next_objects and target_scene!=runtime_scene_index[0]:
                     objects=next_objects;originals=[dict(o) for o in next_objects]
-                    player_index=next((i for i,o in enumerate(objects) if o.get("is_player")),0)
+                    player_index=next((i for i,o in enumerate(objects) if o.get("is_player")),next((i for i,o in enumerate(objects) if o.get("sprite_role")=="Jugador"),0))
                     velocities={i:[float(o.get("vx",0)),float(o.get("vy",0))] for i,o in enumerate(objects)}
                     grounded.clear();particles=[]
                     particle_emitters=[dict(e) for e in self.scenes[target_scene].get("particle_emitters",[])]
