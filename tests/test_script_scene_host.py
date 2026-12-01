@@ -338,6 +338,15 @@ class ScriptSceneHostTests(unittest.TestCase):
         self.assertEqual(len(first),1)
         self.assertEqual(len(second),1)
 
+    def test_invalid_actualizar_signature_is_quarantined_at_scene_start(self):
+        scene=[{"name":"Heroe","attached_script":"Bad","script_enabled":True}]
+        host=ScriptSceneHost(scene,{"Bad":"Funcion Actualizar(delta, extra)\\n Mostrar delta\\nFin_funcion"})
+        errors=host.start()
+        self.assertEqual(len(errors),1)
+        self.assertFalse(scene[0]["script_enabled"])
+        self.assertNotIn("Bad",host.runtimes)
+        self.assertIn("Actualizar acepta",errors[0])
+
     def test_transition_request_is_exposed_and_consumed_once(self):
         scene=[{"name":"Player","attached_script":"T","script_enabled":True}]
         scripts={"T":'Transicion a "Nivel 2"'}
