@@ -37,6 +37,9 @@ def clamp_camera_center(cx,cy,viewport_w,viewport_h,zoom,world_w,world_h,bounds=
  cy=wh/2.0 if wh<=vh/zoom else max(top,min(wh-bottom,float(cy)))
  return cx,cy
 
+def object_script_controls(obj, host):
+ return bool(obj.get("script_enabled",True) and obj.get("attached_script") and obj.get("attached_script") in getattr(host,"runtimes",{}))
+
 def find_transition_zone_request(objects, player_index, current_scene_name):
  try:
   if not objects or not isinstance(player_index,int) or not 0<=player_index<len(objects):return None
@@ -167,7 +170,8 @@ class Game:
      self.load_scene(target);self.win.after(16,self.tick);return
     self.runtime_message='Escena solicitada no encontrada: '+str(requested)
    p=self.objects[self.player];v=self.velocities.setdefault(self.player,[0.,0.]);direction=int(bool(self.keys&right))-int(bool(self.keys&left))
-   if p.get("physics",True) and not p.get("attached_script"):
+   script_controls_player=object_script_controls(p,self.host)
+   if p.get("physics",True) and not script_controls_player:
     accel=max(50,float(p.get("move_acceleration",1800)));speed=max(40,float(p.get("move_speed",260)));v[0]=max(-speed,min(speed,v[0]+direction*accel*dt))
     if not direction:v[0]*=max(0,1-float(p.get("move_braking",2200))*dt)
     if self.keys&jump and self.player in self.grounded:v[1]=-float(p.get("jump_force",430));self.grounded.discard(self.player)
