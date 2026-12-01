@@ -1,6 +1,5 @@
 """Comprueba que la ventana principal y sus controles se construyen sin errores."""
 import sys
-import time
 import tkinter as tk
 from pathlib import Path
 
@@ -63,22 +62,16 @@ def main():
         app.report_callback_exception = lambda exc, value, tb: callback_errors.append(f"{exc.__name__}: {value}")
         for job in app.tk.call("after", "info"):
             app.after_cancel(job)
+        def close_toplevels():
+            for child in app.winfo_children():
+                if isinstance(child, tk.Toplevel):
+                    child.destroy()
         app.start_scene_preview()
-        app.update_idletasks()
-        for _ in range(3):
-            app.update()
-            time.sleep(0.02)
-        for child in app.winfo_children():
-            if isinstance(child, tk.Toplevel):
-                child.destroy()
+        app.after(80, close_toplevels)
+        app.update()
         app.preview_particles()
-        app.update_idletasks()
-        for _ in range(3):
-            app.update()
-            time.sleep(0.02)
-        for child in app.winfo_children():
-            if isinstance(child, tk.Toplevel):
-                child.destroy()
+        app.after(80, close_toplevels)
+        app.update()
         assert not callback_errors, "Tk callback failed: " + "; ".join(callback_errors)
     finally:
         app.destroy()
