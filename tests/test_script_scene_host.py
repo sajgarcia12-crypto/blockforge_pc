@@ -340,7 +340,7 @@ class ScriptSceneHostTests(unittest.TestCase):
 
     def test_invalid_actualizar_signature_is_quarantined_at_scene_start(self):
         scene=[{"name":"Heroe","attached_script":"Bad","script_enabled":True}]
-        host=ScriptSceneHost(scene,{"Bad":"Funcion Actualizar(delta, extra)\\n Mostrar delta\\nFin_funcion"})
+        host=ScriptSceneHost(scene,{"Bad":"Funcion Actualizar(delta, extra)\n Mostrar delta\nFin_funcion"})
         errors=host.start()
         self.assertEqual(len(errors),1)
         self.assertFalse(scene[0]["script_enabled"])
