@@ -38,6 +38,43 @@ Fin_si
 class Studio(tk.Tk):
     def __init__(self):
         super().__init__()
+        self._install_crash_reporting()
+
+    def _install_crash_reporting(self):
+        """Registra excepciones de Tkinter y Python sin cerrar silenciosamente el editor."""
+        import logging
+        log_dir = Path.home() / ".blockforge_studio_pc"
+        try:
+            log_dir.mkdir(parents=True, exist_ok=True)
+            self.crash_log_path = log_dir / "blockforge_crash.log"
+            logging.basicConfig(
+                filename=str(self.crash_log_path),
+                level=logging.ERROR,
+                format="%(asctime)s %(levelname)s %(message)s",
+                encoding="utf-8",
+            )
+        except OSError:
+            self.crash_log_path = Path.cwd() / "blockforge_crash.log"
+            logging.basicConfig(
+                filename=str(self.crash_log_path), level=logging.ERROR,
+                format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8"
+            )
+
+        def report_exception(exc_type, exc_value, exc_traceback):
+            import logging
+            logging.error("Excepción no controlada", exc_info=(exc_type, exc_value, exc_traceback))
+            try:
+                messagebox.showerror(
+                    "Error de BlockForge Studio",
+                    "Ocurrió un error inesperado. El editor intentará seguir abierto. "
+                    f"\n\nSe guardó un informe en:\n{self.crash_log_path}"
+                )
+            except Exception:
+                pass
+
+        sys.excepthook = report_exception
+        self.report_callback_exception = lambda exc, val, tb: report_exception(exc, val, tb)
+
         self.title(APP_TITLE); self.geometry("1420x900"); self.minsize(1050,700); self.configure(bg=BG)
         self.audio_player=AudioPlayer(); self.audio_volume=tk.DoubleVar(self,value=0.8); self.project=None; self.controls_settings={"left":["a","left"],"right":["d","right"],"jump":["space","w","up"]}; self.assets=[]; self.scenes=[{"name":"Escena 1","objects":[]}]; self.current_scene=0; self.scene_objects=self.scenes[0]["objects"]; self.selected_object=None; self.sprite_size=32; self.frames=[self.blank_frame()]; self.frame_index=0
         self.sprite_animations={name:[self.blank_frame()] for name in ("Reposo","Caminar","Saltar","Caer","Morir","Golpear")}; self.sprite_animations["Reposo"]=self.frames; self.current_animation="Reposo"
