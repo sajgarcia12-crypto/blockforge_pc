@@ -23,6 +23,10 @@ jobs:
         run: python -m compileall -q studio_pc
       - name: Ejecutar pruebas Grafisript Python
         run: python -m unittest discover -s tests -p "test_*.py" -v
+      - name: Preparar pantalla virtual para pruebas de interfaz
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Probar interacciones reales del editor Tkinter
+        run: xvfb-run -a python tools/comprobar_interfaz.py
       - name: Configurar pruebas del motor C++
         run: cmake -S . -B build
       - name: Compilar pruebas C++ de Grafisript y física
