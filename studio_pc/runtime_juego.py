@@ -22,7 +22,7 @@ def make_game_audio_callback(audio_player, root=None):
   if path in (None,""):
    audio_player.stop();return
   candidate=Path(str(path)).expanduser()
-  if not candidate.is_absolute():candidate=base/candidate
+  if not candidate.is_absolute():candidate=base/"Recursos"/"Audio"/candidate
   candidate=candidate.resolve()
   try:candidate.relative_to(base)
   except ValueError:raise ValueError("La ruta de audio debe permanecer dentro del juego exportado.")
