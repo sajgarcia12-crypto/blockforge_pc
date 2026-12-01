@@ -345,8 +345,11 @@ class Studio(tk.Tk):
         self.set_status("Cámara 2D guardada para esta escena")
 
     def apply_inspector_position(self):
-        try:x=float(self.inspector_x.get());y=float(self.inspector_y.get())
-        except ValueError:messagebox.showerror("Inspector","X e Y deben ser números.");return
+        try:
+            x=float(self.inspector_x.get());y=float(self.inspector_y.get())
+            if not math.isfinite(x) or not math.isfinite(y):raise ValueError
+        except (ValueError,TypeError):
+            messagebox.showerror("Inspector","X e Y deben ser números finitos.");return
         obj=self.get_selected_object()
         if obj:obj["x"]=x;obj["y"]=y;obj["name"]=self.inspector_name.get();self.draw_scene()
         self.insert_code(f"Posicion {self.inspector_name.get()} = {x:g}, {y:g}")
@@ -1115,7 +1118,8 @@ class Studio(tk.Tk):
         try:
             sx=float(simpledialog.askstring("Punto de entrada","X de aparición en destino:",initialvalue="100") or "100")
             sy=float(simpledialog.askstring("Punto de entrada","Y de aparición en destino:",initialvalue="100") or "100")
-        except ValueError:
+            if not math.isfinite(sx) or not math.isfinite(sy):raise ValueError
+        except (ValueError,TypeError):
             messagebox.showerror("Zona de transición","El punto de entrada debe ser numérico.");return
         name="Zona_"+target.replace(" ","_")
         used={str(o.get("name","")).casefold() for o in self.scene_objects};base=name;num=2
