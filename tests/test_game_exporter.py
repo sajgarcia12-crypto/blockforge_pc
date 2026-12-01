@@ -23,20 +23,19 @@ class GameExporterBundleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)/"project";out=Path(tmp)/"bundle";root.mkdir()
             snapshot={"scenes":[{"name":"Main","objects":[{"name":"Player","attached_script":"PlayerScript","script_enabled":True}]}],
-                      "scripts":{"PlayerScript":"Funcion Actualizar(delta, extra)\\n Mostrar delta\\nFin_funcion"}}
+                      "scripts":{"PlayerScript":'Funcion Actualizar(delta, extra)\n Mostrar delta\nFin_funcion'}}
             with self.assertRaisesRegex(ValueError,"Actualizar acepta"):
                 prepare_bundle(root,snapshot,out,target="linux")
 
     def test_preflight_allows_audio_calls_in_script_callbacks(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)/"project";out=Path(tmp)/"bundle";root.mkdir()
-            source=("Funcion Al_iniciar()\\n Reproducir sonido \\"inicio.wav\\"\\nFin_funcion\\n"
-                    "Funcion Actualizar(delta)\\n Reproducir sonido \\"paso.wav\\"\\nFin_funcion")
+            source=('Funcion Al_iniciar()\n Reproducir sonido "inicio.wav"\nFin_funcion\n'
+                    'Funcion Actualizar(delta)\n Reproducir sonido "paso.wav"\nFin_funcion')
             snapshot={"scenes":[{"name":"Main","objects":[{"name":"Player","attached_script":"PlayerScript","script_enabled":True}]}],
                       "scripts":{"PlayerScript":source}}
             data=prepare_bundle(root,snapshot,out,target="linux")
             self.assertEqual(data["scripts"]["PlayerScript"],source)
-
     def test_missing_sprite_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)/"project";out=Path(tmp)/"bundle";root.mkdir()
