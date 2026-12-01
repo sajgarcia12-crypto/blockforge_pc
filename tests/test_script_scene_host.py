@@ -347,6 +347,15 @@ class ScriptSceneHostTests(unittest.TestCase):
         self.assertNotIn("Bad",host.runtimes)
         self.assertIn("Actualizar acepta",errors[0])
 
+    def test_grafisript_audio_commands_reach_the_game_audio_backend(self):
+        scene=[{"name":"Heroe","attached_script":"Audio","script_enabled":True}]
+        played=[]
+        source=("Funcion Al_iniciar()\n Reproducir sonido \"inicio.wav\"\nFin_funcion\n"
+                "Funcion Actualizar(delta)\n Detener sonido\nFin_funcion")
+        host=ScriptSceneHost(scene,{"Audio":source},audio_player=played.append)
+        self.assertEqual(host.start(),[])
+        host.update(1/60)
+        self.assertEqual(played,["inicio.wav",None])
     def test_transition_request_is_exposed_and_consumed_once(self):
         scene=[{"name":"Player","attached_script":"T","script_enabled":True}]
         scripts={"T":'Transicion a "Nivel 2"'}
