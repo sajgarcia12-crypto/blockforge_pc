@@ -1,6 +1,5 @@
 """Comprueba que la ventana principal y sus controles se construyen sin errores."""
 import sys
-import tkinter as tk
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -64,14 +63,15 @@ def main():
             app.after_cancel(job)
         def close_toplevels():
             for child in app.winfo_children():
-                if isinstance(child, tk.Toplevel):
+                if child.winfo_class() == "Toplevel":
                     child.destroy()
-        app.start_scene_preview()
-        app.after(80, close_toplevels)
-        app.update()
-        app.preview_particles()
-        app.after(80, close_toplevels)
-        app.update()
+        def exercise_window(callback):
+            callback()
+            app.after(80, close_toplevels)
+            app.after(100, app.quit)
+            app.mainloop()
+        exercise_window(app.start_scene_preview)
+        exercise_window(app.preview_particles)
         assert not callback_errors, "Tk callback failed: " + "; ".join(callback_errors)
     finally:
         app.destroy()
