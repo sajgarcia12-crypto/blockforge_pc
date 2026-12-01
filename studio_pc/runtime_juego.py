@@ -7,10 +7,27 @@ try:
 except ImportError: Image=ImageTk=None
 from core.script_scene_host import ScriptSceneHost
 from core.physics2d import step_physics,hitbox_rect
+try:
+ from core.audio_assets import AudioPlayer
+except ModuleNotFoundError:
+ from studio_pc.core.audio_assets import AudioPlayer
 
 def bundle_path(rel):
  base=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parent))
  return base/rel
+
+def make_game_audio_callback(audio_player, root=None):
+ base=Path(root or getattr(sys,"_MEIPASS",Path(__file__).resolve().parent)).resolve()
+ def play(path):
+  if path in (None,""):
+   audio_player.stop();return
+  candidate=Path(str(path)).expanduser()
+  if not candidate.is_absolute():candidate=base/candidate
+  candidate=candidate.resolve()
+  try:candidate.relative_to(base)
+  except ValueError:raise ValueError("La ruta de audio debe permanecer dentro del juego exportado.")
+  audio_player.play(str(candidate),1.0)
+ return play
 
 def clamp_camera_center(cx,cy,viewport_w,viewport_h,zoom,world_w,world_h,bounds=True,y_anchor=0.45):
  if not bounds:return cx,cy
@@ -48,9 +65,10 @@ class Game:
  def __init__(self):
   data=json.loads(bundle_path("game_data/game.json").read_text(encoding="utf-8"))
   self.data=data;self.scenes=data.get("scenes",[]);self.scene_index=0;self.scripts=data.get("scripts",{})
+  self.audio_player=AudioPlayer();self.audio_callback=make_game_audio_callback(self.audio_player)
   self.win=tk.Tk();self.win.title(data.get("name","Juego"));self.win.geometry("960x600");self.win.minsize(480,320)
   self.canvas=tk.Canvas(self.win,bg="#18202c",highlightthickness=0);self.canvas.pack(fill="both",expand=True)
-  self.keys=set();self.win.bind("<KeyPress>",lambda e:self.keys.add(e.keysym.lower()));self.win.bind("<KeyRelease>",lambda e:self.keys.discard(e.keysym.lower()));self.win.bind("<Escape>",lambda e:self.win.destroy())
+  self.keys=set();self.win.bind("<KeyPress>",lambda e:self.keys.add(e.keysym.lower()));self.win.bind("<KeyRelease>",lambda e:self.keys.discard(e.keysym.lower()));self.win.bind("<Escape>",lambda e:self.close());self.win.protocol("WM_DELETE_WINDOW",self.close)
   self.objects=[];self.velocities={};self.grounded=set();self.pairs=set();self.particles=[];self.transition_state=None;self.last=time.perf_counter();self.fps_time=self.last;self.fps_count=0;self.fps=0;self.scenehost=None
   if not self.scenes:raise ValueError('El juego exportado no contiene escenas.')
   self.load_scene(0);self.win.after(16,self.tick)
@@ -63,7 +81,7 @@ class Game:
   self.cfg=scene.get("camera",{});self.zoom=max(.5,min(3,float(self.cfg.get("zoom",1))));self.world_w=max(1,float(self.cfg.get("world_width",2000)));self.world_h=max(1,float(self.cfg.get("world_height",600)));self.cx=self.cy=0
   if self.objects:
    o=self.objects[self.player];size=o.get("size",48);sx,sy=size if isinstance(size,(list,tuple)) else (size,size);self.cx=float(o.get("x",0))+sx/2;self.cy=float(o.get("y",0))+sy/2
-  self.host=ScriptSceneHost(self.objects,self.scripts,project_root=str(bundle_path("")),scene_name=scene.get("name","Principal"));self.errors=self.host.start();self.cache={};self.bgphoto=None;self.runtime_message=None
+  self.host=ScriptSceneHost(self.objects,self.scripts,audio_player=self.audio_callback,project_root=str(bundle_path("")),scene_name=scene.get("name","Principal"));self.errors=list(self.host.start());self.cache={};self.bgphoto=None;self.runtime_message=None
  def transition_zone_request(self):
   if not self.objects or not self.host:return None
   return find_transition_zone_request(self.objects,self.player,self.scenes[self.scene_index].get("name",""))
@@ -134,9 +152,8 @@ class Game:
   if self.objects:
    for i,o in enumerate(self.objects):o["on_ground"]=i in self.grounded
    ctl=self.data.get("controls",{});left=set(str(x).lower() for x in ctl.get("left",["a","left"]));right=set(str(x).lower() for x in ctl.get("right",["d","right"]));jump=set(str(x).lower() for x in ctl.get("jump",["space","w","up"]))
-   before_errors=len(self.host.errors)
    self.host.update(dt,{"Tecla_Izquierda":bool(self.keys&left),"Tecla_Derecha":bool(self.keys&right),"Tecla_Saltar":bool(self.keys&jump)},now)
-   self.errors.extend(self.host.errors[before_errors:])
+   self.errors=list(self.host.errors)
    transition=self.host.requested_transition or self.transition_zone_request()
    if transition and not self.transition_state:
     try:duration=max(0.05,min(5.0,float(transition.get("fade_seconds",0.35))))
@@ -165,5 +182,10 @@ class Game:
   self.fps_count+=1
   if now-self.fps_time>=1:self.fps=self.fps_count;self.fps_count=0;self.fps_time=now
   self.draw();self.win.after(16,self.tick)
+ def close(self):
+  try:self.audio_player.stop()
+  except Exception:pass
+  try:self.win.destroy()
+  except tk.TclError:pass
  def run(self):self.win.mainloop()
 if __name__=="__main__":Game().run()
