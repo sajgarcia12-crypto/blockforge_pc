@@ -169,6 +169,8 @@ class ScriptSceneHost:
                 )
                 runtime.project_root = self.project_root
                 runtime.run(self.scripts[script_name])
+                if runtime.has_function("Actualizar") and len(runtime.functions["Actualizar"][0]) > 1:
+                    raise GrafisriptError("Actualizar acepta cero parámetros o solo delta.")
                 self.runtimes[script_name] = runtime
                 if runtime.has_function("Al_iniciar"):
                     self._invoke(runtime, "Al_iniciar")
