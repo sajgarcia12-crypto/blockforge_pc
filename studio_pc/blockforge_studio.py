@@ -354,7 +354,10 @@ class Studio(tk.Tk):
     def add_particle_emitter(self):
         choice=simpledialog.askstring("Sistema de partículas","Elige: Humo, Fuego, Chispas, Lluvia o Explosión")
         if not choice:return
-        from studio_pc.core.particle_system import PRESETS
+        try:
+            from studio_pc.core.particle_system import PRESETS
+        except ModuleNotFoundError:
+            from core.particle_system import PRESETS
         preset=next((name for name in PRESETS if name.casefold()==choice.strip().casefold()),None)
         if not preset:
             messagebox.showwarning("Partículas","Efecto no válido. Elige Humo, Fuego, Chispas, Lluvia o Explosión.");return
@@ -364,7 +367,10 @@ class Studio(tk.Tk):
 
     def preview_particles(self):
         """Ventana de prueba autónoma para verificar los emisores y presets."""
-        from studio_pc.core.particle_system import PRESETS, advance_particles
+        try:
+            from studio_pc.core.particle_system import PRESETS, advance_particles
+        except ModuleNotFoundError:
+            from core.particle_system import PRESETS, advance_particles
         win=tk.Toplevel(self);win.title("Prueba de partículas · BlockForge");win.geometry("700x480");win.configure(bg=BG)
         bar=tk.Frame(win,bg=PANEL);bar.pack(fill="x",pad=8)
         preset_var=tk.StringVar(value=next(iter(PRESETS)))
