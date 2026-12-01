@@ -557,16 +557,16 @@ class Studio(tk.Tk):
         report=tk.Text(diag,bg="#111722",fg=TEXT,wrap="word",height=20,relief="flat");report.pack(fill="both",expand=True,padx=6,pady=5)
         originals=[dict(o) for o in self.scene_objects];objects=[dict(o) for o in originals];particles=[];particle_emitters=[dict(e) for e in self.scenes[self.current_scene].get("particle_emitters",[])];player_index=next((i for i,o in enumerate(objects) if o.get("is_player")), next((i for i,o in enumerate(objects) if o.get("sprite_role")=="Jugador"), self.selected_object if self.selected_object is not None else 0))
         player_index=max(0,min(player_index,len(objects)-1));speed=260;velocities={i:[0.0,0.0] for i in range(len(objects))};grounded=set();world_ground=600.0;last=time.time();fps_epoch=last;keys=set();jump_pressed=[False];controls=self._sanitize_controls(getattr(self,"controls_settings",None));left_keys=set(controls["left"]);right_keys=set(controls["right"]);jump_keys=set(controls["jump"]);collision_pairs=set();issues=[];frame_count=0;fps_value=0
-        camera_cfg=dict(self._camera_settings());camera_x,camera_y=object_center(objects[player_index]);camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
-        world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
-        transition_overlay=False;runtime_scene_index=[self.current_scene]
-        def rect(o):return hitbox_rect(o)
         def object_center(obj):
             raw=obj.get("size",48)
             if isinstance(raw,(list,tuple)) and len(raw)==2:
                 width,height=max(1.0,float(raw[0])),max(1.0,float(raw[1]))
             else:width=height=max(1.0,float(raw))
             return float(obj.get("x",0))+width/2,float(obj.get("y",0))+height/2
+        camera_cfg=dict(self._camera_settings());camera_x,camera_y=object_center(objects[player_index]);camera_zoom=max(.5,min(2.5,float(camera_cfg.get("zoom",1.0))))
+        world_width=max(1.0,min(100000.0,float(camera_cfg.get("world_width",2000.0))));world_height=max(1.0,min(100000.0,float(camera_cfg.get("world_height",600.0))));world_ground=world_height
+        transition_overlay=False;runtime_scene_index=[self.current_scene]
+        def rect(o):return hitbox_rect(o)
         def overlaps(a,b):return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
         def reset():
             nonlocal objects,velocities,collision_pairs,issues,script_host,player_index,particles,particle_emitters,camera_x,camera_y
