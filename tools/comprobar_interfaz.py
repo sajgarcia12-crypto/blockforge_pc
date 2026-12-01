@@ -1,5 +1,7 @@
 """Comprueba que la ventana principal y sus controles se construyen sin errores."""
 import sys
+import time
+import tkinter as tk
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -55,6 +57,29 @@ def main():
 
         app.add_frame()
         assert len(app.frames) == 2 and app.frame_index == 1, "New frame should be created and selected"
+
+        # Exercise the actual scene preview and particle preview event loops.
+        callback_errors = []
+        app.report_callback_exception = lambda exc, value, tb: callback_errors.append(f"{exc.__name__}: {value}")
+        for job in app.tk.call("after", "info"):
+            app.after_cancel(job)
+        app.start_scene_preview()
+        app.update_idletasks()
+        for _ in range(3):
+            app.update()
+            time.sleep(0.02)
+        for child in app.winfo_children():
+            if isinstance(child, tk.Toplevel):
+                child.destroy()
+        app.preview_particles()
+        app.update_idletasks()
+        for _ in range(3):
+            app.update()
+            time.sleep(0.02)
+        for child in app.winfo_children():
+            if isinstance(child, tk.Toplevel):
+                child.destroy()
+        assert not callback_errors, "Tk callback failed: " + "; ".join(callback_errors)
     finally:
         app.destroy()
 
