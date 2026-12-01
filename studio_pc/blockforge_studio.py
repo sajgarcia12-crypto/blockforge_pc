@@ -824,7 +824,10 @@ class Studio(tk.Tk):
                 vel=velocities.setdefault(index,[0.0,0.0])
                 obj["vx"],obj["vy"]=vel[0],vel[1]
                 obj["on_ground"]=index in grounded
-            from studio_pc.core.particle_system import advance_particles
+            try:
+                from studio_pc.core.particle_system import advance_particles
+            except ModuleNotFoundError:
+                from core.particle_system import advance_particles
             _,particles=advance_particles(particle_emitters,particles,0,dt)
             if len(objects)>0:
                 for idx,o in enumerate(objects):
